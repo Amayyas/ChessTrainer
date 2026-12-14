@@ -24,13 +24,43 @@ export interface Analysis {
 export const DEFAULT_SCRIPT_URL = '/stockfish/stockfish.js'
 
 /**
+ * Downloads the engine's wasm into the HTTP cache, so the worker's own request
+ * for it is answered from there.
+ *
+ * The file is ~5.5 MB on the wire. Left to the worker, its download counted
+ * against the boot deadline: on a connection slower than ~4.4 Mbit/s the
+ * deadline fired mid-download, the worker was terminated, the partial response
+ * was never cached, and every later attempt started from zero against the same
+ * deadline. Fetched here first, the download has no deadline of its own — a
+ * slow network is not a wedged worker — and the worker's request comes from
+ * the cache: measured in Chrome on production, a dedicated worker's fetch of a
+ * URL the page had just downloaded reported a transferSize of 0, against
+ * 5.5 MB for one the page had not.
+ */
+export async function downloadEngine(url: string): Promise<void> {
+  const response = await fetch(url, { credentials: 'same-origin' })
+  if (!response.ok) throw new Error(`Stockfish could not be downloaded: HTTP ${response.status}`)
+  // Read to the end: a response is cached once its body has arrived.
+  await response.arrayBuffer()
+}
+
+/** The wasm beside a worker script, as the script itself locates it. */
+function wasmUrlFor(scriptUrl: string): string {
+  return scriptUrl.replace(/\.js$/i, '.wasm')
+}
+
+/**
  * How long a single search may run before the worker is presumed wedged.
  * Single-threaded Stockfish 18 (lite net) finishes the depths this app asks for
  * (the coach's 14, the battle's depth caps) in seconds, so this sits well clear
  * of a legitimate search while still bounding a stalled one.
  */
 const DEFAULT_ANALYSIS_TIMEOUT_MS = 20_000
-/** How long the engine has to report readiness after it is booted. */
+/**
+ * How long the engine has to report readiness after it is booted. The download
+ * is not part of it (see downloadEngine): what this times is the worker
+ * compiling a cached wasm and answering the handshake.
+ */
 const DEFAULT_INIT_TIMEOUT_MS = 10_000
 
 /**
@@ -97,13 +127,25 @@ export class StockfishEngine {
    * generation and does nothing but reject its own promise.
    */
   private generation = 0
+  private readonly download: (url: string) => Promise<void>
+  /**
+   * The download, once it has succeeded. Kept across recycled workers, since
+   * the file is in the cache by then; dropped when it fails, so the next
+   * attempt fetches again.
+   */
+  private downloaded: Promise<void> | null = null
 
   constructor(
     private readonly scriptUrl: string = DEFAULT_SCRIPT_URL,
-    options: { initTimeoutMs?: number; analysisTimeoutMs?: number } = {},
+    options: {
+      initTimeoutMs?: number
+      analysisTimeoutMs?: number
+      download?: (url: string) => Promise<void>
+    } = {},
   ) {
     this.initTimeoutMs = options.initTimeoutMs ?? DEFAULT_INIT_TIMEOUT_MS
     this.analysisTimeoutMs = options.analysisTimeoutMs ?? DEFAULT_ANALYSIS_TIMEOUT_MS
+    this.download = options.download ?? downloadEngine
   }
 
   /** Discards the worker and any pending readiness, so the next call boots afresh. */
@@ -172,9 +214,42 @@ export class StockfishEngine {
     this.send(`setoption name MultiPV value ${weakening?.candidates ?? 1}`)
   }
 
-  /** Boots the engine and resolves once it reports readiness (uciok + readyok). */
+  /** The engine file, downloaded once per engine and again after a failure. */
+  private ensureDownloaded(): Promise<void> {
+    if (!this.downloaded) {
+      const attempt = this.download(wasmUrlFor(this.scriptUrl))
+      this.downloaded = attempt
+      attempt.catch(() => {
+        if (this.downloaded === attempt) this.downloaded = null
+      })
+    }
+    return this.downloaded
+  }
+
+  /**
+   * Downloads the engine, boots it, and resolves once it reports readiness
+   * (uciok + readyok). Rejects when the download fails or the handshake runs
+   * past its deadline; either way the next call starts afresh, which is how a
+   * page offers to try again.
+   */
   init(): Promise<void> {
     if (this.readyPromise) return this.readyPromise
+    const generation = this.generation
+    const booting = this.ensureDownloaded().then(() => {
+      // Disposed or recycled while the file was on its way: booting a worker
+      // now would leave one running that nothing owns.
+      if (this.generation !== generation) throw new Error('Stockfish was shut down while loading')
+      return this.boot(generation)
+    })
+    this.readyPromise = booting
+    booting.catch(() => {
+      if (this.readyPromise === booting) this.readyPromise = null
+    })
+    return booting
+  }
+
+  /** Starts the worker and times its handshake. */
+  private boot(generation: number): Promise<void> {
     this.ensureWorker()
 
     const ready = new Promise<void>((resolve) => {
@@ -195,14 +270,12 @@ export class StockfishEngine {
     // A worker that boots but never reports readiness would hang every
     // analyze() at `await this.init()`. Discard it on timeout so a retry — the
     // coach makes several — gets a fresh one instead of the same dead worker.
-    const generation = this.generation
-    this.readyPromise = withTimeout(
+    return withTimeout(
       ready,
       this.initTimeoutMs,
       () => this.recycleIfCurrent(generation),
       `Stockfish did not report readiness within ${this.initTimeoutMs}ms`,
     )
-    return this.readyPromise
   }
 
   /**
