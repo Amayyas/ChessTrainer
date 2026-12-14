@@ -371,6 +371,19 @@ describe('useAuthStore — deleteAccount with a photo', () => {
     )
   })
 
+  it('shows the piece again when the photo went but the account stayed', async () => {
+    // The folder is emptied first; if the account then refuses to go, the
+    // profile must not keep offering a photo the server no longer has.
+    api.invoke.mockResolvedValue(ok({ photo_path: null }))
+    api.rpc.mockResolvedValue(failed('permission denied'))
+    api.lookup.mockResolvedValue(ok({ id: session.user.id }))
+
+    await expect(useAuthStore.getState().deleteAccount()).resolves.toBe(false)
+
+    expect(useAuthStore.getState().session).toBe(session)
+    expect(useAuthStore.getState().profile?.photo_path).toBeNull()
+  })
+
   it('keeps the account when the photo could not be removed', async () => {
     // The account's cascade does not reach storage: deleted first, the account
     // would leave a photo nobody can ask to have removed any more.

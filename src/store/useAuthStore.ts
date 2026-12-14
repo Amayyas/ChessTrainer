@@ -290,6 +290,13 @@ export const useAuthStore = create<AuthState>()((set, get) => ({
       })
       return false
     }
+    // The photo is gone from the server now, whatever happens to the account.
+    // Should its deletion fail below, the player stays, and their profile must
+    // show the piece rather than offer to change or remove a photo that no
+    // longer exists. Only on the profile of the player who asked.
+    set((state) =>
+      state.profile?.id === userId ? { profile: { ...state.profile, photo_path: null } } : {},
+    )
     // The server takes the account from the session and cascades the delete,
     // so nothing is left behind and nobody can aim this at another account.
     const { error } = await client.rpc('delete_my_account')
