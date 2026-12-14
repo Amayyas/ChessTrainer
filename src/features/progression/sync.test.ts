@@ -1,5 +1,10 @@
 import { describe, expect, it } from 'vitest'
-import { rowToSnapshot, snapshotKey, snapshotToRow } from '@/features/progression/sync'
+import {
+  rowToSnapshot,
+  snapshotKey,
+  snapshotToRow,
+  syncFingerprint,
+} from '@/features/progression/sync'
 import { emptyCounters } from '@/features/progression/challenges'
 import { EMPTY_PROGRESS as EMPTY_PUZZLE_PROGRESS } from '@/features/puzzle/progress'
 import type { ProgressionRow } from '@/lib/supabase'
@@ -336,5 +341,43 @@ describe('normalising the day and the feed', () => {
       row({ activity_feed: [older, null, { id: 'c' }, { ...newer, kind: 'inventé' }, newer] }),
     ).activities
     expect(feed.map((entry) => entry.id)).toEqual(['b', 'a'])
+  })
+})
+
+describe('syncFingerprint', () => {
+  /** Every object's keys in reverse order, as jsonb may hand them back. */
+  function reorder(value: unknown): unknown {
+    if (Array.isArray(value)) return value.map(reorder)
+    if (typeof value !== 'object' || value === null) return value
+    return Object.fromEntries(
+      Object.keys(value)
+        .sort()
+        .reverse()
+        .map((key) => [key, reorder((value as Record<string, unknown>)[key])]),
+    )
+  }
+
+  const snapshot: ProgressionSnapshot = {
+    xp: 420,
+    stats: { ...EMPTY_STATS, gamesWon: 3 },
+    unlockedBadges: ['first-win'],
+    huntScores: {
+      q: [{ champion: 'q', score: 300, captures: 5, playedAt: '2026-10-01T10:00:00.000Z' }],
+    },
+    puzzleProgress: { ...EMPTY_PUZZLE_PROGRESS, streak: 2, seenPuzzleIds: ['a', 'b'] },
+    accuracyHistory: [],
+    daily: emptyCounters(),
+    activities: [],
+  }
+
+  it('matches the row that snapshot reads back as, whatever order jsonb keeps', () => {
+    const stored = reorder(snapshotToRow('player-1', snapshot)) as ProgressionRow
+    // The control: spelled differently, so the plain key cannot see they agree.
+    expect(snapshotKey(rowToSnapshot(stored))).not.toBe(snapshotKey(snapshot))
+    expect(syncFingerprint(rowToSnapshot(stored))).toBe(syncFingerprint(snapshot))
+  })
+
+  it('tells a changed snapshot apart', () => {
+    expect(syncFingerprint({ ...snapshot, xp: 421 })).not.toBe(syncFingerprint(snapshot))
   })
 })

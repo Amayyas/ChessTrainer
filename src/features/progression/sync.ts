@@ -245,3 +245,45 @@ export function snapshotToRow(
 export function snapshotKey(snapshot: ProgressionSnapshot): string {
   return JSON.stringify(snapshotToRow('', snapshot))
 }
+
+/** JSON with every object's keys sorted, so two equal documents spell alike. */
+function canonicalJson(value: unknown): string {
+  if (Array.isArray(value)) return `[${value.map(canonicalJson).join(',')}]`
+  if (typeof value === 'object' && value !== null) {
+    const entries = Object.entries(value)
+      .filter(([, field]) => field !== undefined)
+      .sort(([a], [b]) => (a < b ? -1 : a > b ? 1 : 0))
+    return `{${entries.map(([key, field]) => `${JSON.stringify(key)}:${canonicalJson(field)}`).join(',')}}`
+  }
+  return JSON.stringify(value)
+}
+
+/** cyrb53: a 53-bit string hash, so the fingerprint stays a few bytes in storage. */
+function hash53(text: string): string {
+  let h1 = 0xdeadbeef
+  let h2 = 0x41c6ce57
+  for (let i = 0; i < text.length; i += 1) {
+    const code = text.charCodeAt(i)
+    h1 = Math.imul(h1 ^ code, 2654435761)
+    h2 = Math.imul(h2 ^ code, 1597334677)
+  }
+  h1 = Math.imul(h1 ^ (h1 >>> 16), 2246822507) ^ Math.imul(h2 ^ (h2 >>> 13), 3266489909)
+  h2 = Math.imul(h2 ^ (h2 >>> 16), 2246822507) ^ Math.imul(h1 ^ (h1 >>> 13), 3266489909)
+  return (4294967296 * (2097151 & h2) + (h1 >>> 0)).toString(36)
+}
+
+/**
+ * The snapshot as the server would hand it back, reduced to a short hash: two
+ * snapshots that would read back the same share it.
+ *
+ * Not snapshotKey. A row read back is not spelled like the snapshot that wrote
+ * it: Postgres stores the documents as jsonb, which reorders object keys, and
+ * rowToSnapshot sorts and filters what it reads. So both sides go through the
+ * same reading and are serialised with sorted keys. This is what lets a device
+ * tell whether the account's row is still the copy it last saved, or has been
+ * written by another device since.
+ */
+export function syncFingerprint(snapshot: ProgressionSnapshot): string {
+  const readBack = rowToSnapshot(snapshotToRow('', snapshot) as unknown as ProgressionRow)
+  return hash53(canonicalJson(snapshotToRow('', readBack)))
+}
