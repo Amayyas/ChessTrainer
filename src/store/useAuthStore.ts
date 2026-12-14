@@ -272,7 +272,18 @@ export const useAuthStore = create<AuthState>()((set, get) => ({
     // The photo first: storage is not Postgres, so the account's cascade does
     // not reach it, and once the account is gone nobody could ask for it to
     // be removed. Stopping here keeps the erasure whole rather than partial.
-    if (get().profile?.photo_path && (await get().removePhoto())) {
+    //
+    // Asked every time, whatever this tab believes about the photo. The local
+    // profile can be stale — a photo set from another device after it loaded —
+    // and the folder can hold a replaced photo whose deletion failed at the
+    // time. The function lists the folder itself, so it finds both; gated on
+    // the local photo_path, both outlived the account in a public bucket.
+    // Called directly rather than through removePhoto, which needs a loaded
+    // profile: one that failed to load must not block the erasure.
+    const { error: photoError } = await client.functions.invoke('profile-photo', {
+      method: 'DELETE',
+    })
+    if (photoError) {
       set({
         deleteError:
           "Votre photo n'a pas pu être effacée, la suppression est interrompue. Réessayez dans un instant.",

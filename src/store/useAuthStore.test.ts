@@ -113,6 +113,36 @@ describe('useAuthStore — signUp', () => {
 })
 
 describe('useAuthStore — deleteAccount', () => {
+  beforeEach(() => {
+    // The photo folder is emptied before every erasure, so it always answers.
+    api.invoke.mockResolvedValue(ok({ photo_path: null }))
+  })
+
+  it('empties the photo folder even when this tab knows of no photo', async () => {
+    // The local profile shows the piece, but the folder may not be empty: a
+    // photo set from another device since this tab loaded, or one a failed
+    // replacement left behind. Only the function can see the folder.
+    expect(useAuthStore.getState().profile?.photo_path).toBeUndefined()
+    api.rpc.mockResolvedValue(ok(null))
+
+    await expect(useAuthStore.getState().deleteAccount()).resolves.toBe(true)
+
+    expect(api.invoke).toHaveBeenCalledWith('profile-photo', { method: 'DELETE' })
+    expect(api.invoke.mock.invocationCallOrder[0]).toBeLessThan(
+      api.rpc.mock.invocationCallOrder[0] ?? 0,
+    )
+  })
+
+  it('still erases an account whose profile never loaded', async () => {
+    useAuthStore.setState({ profile: null })
+    api.rpc.mockResolvedValue(ok(null))
+
+    await expect(useAuthStore.getState().deleteAccount()).resolves.toBe(true)
+
+    expect(api.invoke).toHaveBeenCalledWith('profile-photo', { method: 'DELETE' })
+    expect(api.rpc).toHaveBeenCalledWith('delete_my_account')
+  })
+
   it('signs the player out once the account is erased', async () => {
     api.rpc.mockResolvedValue(ok(null))
 
@@ -186,6 +216,7 @@ describe('useAuthStore — deleteAccount', () => {
     useAuthStore.setState({ session: null })
 
     await expect(useAuthStore.getState().deleteAccount()).resolves.toBe(false)
+    expect(api.invoke).not.toHaveBeenCalled()
     expect(api.rpc).not.toHaveBeenCalled()
   })
 })
