@@ -267,6 +267,7 @@ classDiagram
         +Scoreboard huntScores
         +PuzzleProgress puzzleProgress
         +string ownerId
+        +string syncedFingerprint
         +recordBattle(input) void
         +recordPuzzle(input) void
         +recordHunt(input) void
@@ -275,6 +276,7 @@ classDiagram
         +setHuntScores(update) void
         +setPuzzleProgress(update) void
         +hydrate(snapshot) void
+        +markSynced(fingerprint) void
         +adoptOwner(ownerId) void
         +reset() void
     }

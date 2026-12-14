@@ -198,6 +198,28 @@ describe('adoptOwner — progression must never cross accounts', () => {
     expect(store().ownerId).toBeNull()
   })
 
+  it("never carries one account's sync fingerprint to the next", () => {
+    // The fingerprint vouches that the row still holds what this device saved.
+    // Kept across a change of owner, it would vouch for the wrong account's row.
+    progressOwnedBy('user-a')
+    store().markSynced('fingerprint-of-user-a')
+
+    store().adoptOwner(null)
+    expect(store().syncedFingerprint).toBeNull()
+
+    progressOwnedBy('user-b')
+    expect(store().syncedFingerprint).toBeNull()
+  })
+
+  it('keeps the fingerprint across a reload by the same player', () => {
+    progressOwnedBy('user-a')
+    store().markSynced('fingerprint-of-user-a')
+
+    store().adoptOwner('user-a')
+
+    expect(store().syncedFingerprint).toBe('fingerprint-of-user-a')
+  })
+
   it('clears one account progression when another signs in', () => {
     progressOwnedBy('user-a')
     const before = store().xp
