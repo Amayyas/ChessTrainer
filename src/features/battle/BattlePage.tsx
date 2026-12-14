@@ -56,7 +56,12 @@ export default function BattlePage() {
           title="Affrontement"
           subtitle="Choisissez un niveau, votre couleur et une cadence, puis défiez l'IA."
         />
-        <BattleSetup onStart={battle.start} disabled={!battle.isEngineReady} />
+        <BattleSetup
+          onStart={battle.start}
+          disabled={!battle.isEngineReady}
+          engineFailed={battle.isEngineFailed}
+          onRetry={battle.retryEngine}
+        />
       </div>
     )
   }

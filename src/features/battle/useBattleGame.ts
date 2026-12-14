@@ -37,6 +37,9 @@ export interface UseBattleGame {
   /** True while the engine is deciding on its move. */
   isThinking: boolean
   isEngineReady: boolean
+  /** True when the engine could not be loaded; {@link UseBattleGame.retryEngine} tries again. */
+  isEngineFailed: boolean
+  retryEngine: () => void
   /**
    * True once the engine has failed to produce a move often enough that it is
    * not going to. The game cannot go on, and saying so beats a board that will
@@ -121,7 +124,10 @@ export function useBattleGame(): UseBattleGame {
 
   const game = useChessGame()
   const clock = useChessClock(timeControl)
-  const { isReady, analyze, configureLevel } = useStockfish({ enabled: true, depth: level.depth })
+  const { isReady, hasFailed, retry, analyze, configureLevel } = useStockfish({
+    enabled: true,
+    depth: level.depth,
+  })
 
   // Apply the level's strength settings whenever the engine or level changes.
   useEffect(() => {
@@ -338,6 +344,8 @@ export function useBattleGame(): UseBattleGame {
     playerColor,
     isThinking,
     isEngineReady: isReady,
+    isEngineFailed: hasFailed,
+    retryEngine: retry,
     isEngineStalled,
     result,
     start,

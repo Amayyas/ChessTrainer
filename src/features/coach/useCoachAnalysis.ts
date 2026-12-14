@@ -42,6 +42,9 @@ export interface GameSummary {
 
 export interface CoachAnalysis {
   isReady: boolean
+  /** True when the engine could not be loaded; {@link CoachAnalysis.retry} tries again. */
+  hasFailed: boolean
+  retry: () => void
   isAnalyzing: boolean
   currentEval: WhiteEval | null
   bestMove: { from: Square; to: Square } | null
@@ -94,7 +97,7 @@ export function useCoachAnalysis(
   options: { enabled: boolean; depth?: number },
 ): CoachAnalysis {
   const { enabled, depth = 14 } = options
-  const { isReady, isAnalyzing, analyze } = useStockfish({ enabled, depth })
+  const { isReady, hasFailed, retry, isAnalyzing, analyze } = useStockfish({ enabled, depth })
   const [cache, setCache] = useState<Map<string, PositionAnalysis>>(new Map())
   const pending = useRef(new Set<string>())
   /**
@@ -340,6 +343,8 @@ export function useCoachAnalysis(
 
   return {
     isReady,
+    hasFailed,
+    retry,
     isAnalyzing,
     currentEval: current?.eval ?? null,
     bestMove,

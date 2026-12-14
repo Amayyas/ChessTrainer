@@ -2,6 +2,7 @@ import { useId, useState, type ReactNode } from 'react'
 import { ENGINE_LEVELS, type LevelId } from '@/engine/levels'
 import { TIME_CONTROLS, type TimeControlId } from '@/hooks/useChessClock'
 import { Box, Button } from '@/components/UI'
+import Alert from '@/components/UI/Alert'
 import { ToggleGroup, ToggleGroupItem } from '@/components/UI/ToggleGroup'
 import type { BattleConfig, ColorChoice } from '@/features/battle/useBattleGame'
 
@@ -9,6 +10,12 @@ interface BattleSetupProps {
   onStart: (config: BattleConfig) => void
   /** Engine still loading: the game cannot start yet. */
   disabled?: boolean
+  /**
+   * The engine could not be loaded. The start button becomes a retry, since a
+   * game cannot start without it and "loading" would no longer be true.
+   */
+  engineFailed?: boolean
+  onRetry?: () => void
 }
 
 /**
@@ -68,7 +75,12 @@ function Setting<T extends string>({
 }
 
 /** Pre-game settings: level, colour and time control. */
-export default function BattleSetup({ onStart, disabled = false }: BattleSetupProps) {
+export default function BattleSetup({
+  onStart,
+  disabled = false,
+  engineFailed = false,
+  onRetry,
+}: BattleSetupProps) {
   const [levelId, setLevelId] = useState<LevelId>(3)
   const [colorChoice, setColorChoice] = useState<ColorChoice>('white')
   const [timeControlId, setTimeControlId] = useState<TimeControlId>('unlimited')
@@ -134,14 +146,25 @@ export default function BattleSetup({ onStart, disabled = false }: BattleSetupPr
         ))}
       </Setting>
 
-      <Button
-        size="lg"
-        fullWidth
-        disabled={disabled}
-        onClick={() => onStart({ levelId, colorChoice, timeControlId })}
-      >
-        {disabled ? "Chargement de l'IA…" : 'Commencer la partie'}
-      </Button>
+      {engineFailed ? (
+        <>
+          <Alert>
+            L&apos;IA n&apos;a pas pu être chargée. Vérifiez votre connexion, puis réessayez.
+          </Alert>
+          <Button size="lg" fullWidth onClick={onRetry}>
+            Réessayer
+          </Button>
+        </>
+      ) : (
+        <Button
+          size="lg"
+          fullWidth
+          disabled={disabled}
+          onClick={() => onStart({ levelId, colorChoice, timeControlId })}
+        >
+          {disabled ? "Chargement de l'IA…" : 'Commencer la partie'}
+        </Button>
+      )}
     </Box>
   )
 }
