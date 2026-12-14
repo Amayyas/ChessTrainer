@@ -1,5 +1,10 @@
 import { useEffect, useLayoutEffect, useRef } from 'react'
-import { rowToSnapshot, snapshotKey, snapshotToRow } from '@/features/progression/sync'
+import {
+  rowToSnapshot,
+  snapshotKey,
+  snapshotToRow,
+  syncFingerprint,
+} from '@/features/progression/sync'
 import { type ProgressionRow, supabase } from '@/lib/supabase'
 import { useAuthStore } from '@/store/useAuthStore'
 import { type ProgressionSnapshot, useProgressionStore } from '@/store/useProgressionStore'
@@ -48,8 +53,18 @@ function currentSnapshot(): ProgressionSnapshot {
  * been read (a failed pull is retried, never assumed empty), and at most one
  * upsert is ever in flight, with a re-run that always reads the latest state —
  * so the server converges on the newest snapshot and an older one cannot land
- * last. Two devices playing at the very same second still resolve last-write-
- * wins on the whole row, which is the same trade-off as "server is the source
+ * last.
+ *
+ * Nor may a read replace a newer snapshot. The store keeps, across page loads,
+ * the fingerprint of the copy the row last matched. When the pull finds the
+ * row still at that copy and the store ahead of it, the store holds progress
+ * this device made and never sent — the tab closed inside the debounce, a
+ * write was rejected, the player was offline — and it is pushed rather than
+ * read over. When the row has moved on, another device wrote it, and the row
+ * wins as before.
+ *
+ * Two devices playing at the very same second still resolve last-write-wins
+ * on the whole row, which is the same trade-off as "server is the source
  * of truth on sign-in" and does not warrant per-field version vectors here.
  */
 export function useProgressionSync(): void {
@@ -139,6 +154,7 @@ export function useProgressionSync(): void {
             break
           }
           syncedKey.current = key
+          useProgressionStore.getState().markSynced(syncFingerprint(snapshot))
         } while (writeAgain)
       } finally {
         writing = false
@@ -177,7 +193,18 @@ export function useProgressionSync(): void {
 
       if (data) {
         const snapshot = rowToSnapshot(data as ProgressionRow)
-        useProgressionStore.getState().hydrate(snapshot)
+        const rowFingerprint = syncFingerprint(snapshot)
+        const store = useProgressionStore.getState()
+        const unsent =
+          store.syncedFingerprint === rowFingerprint &&
+          syncFingerprint(currentSnapshot()) !== rowFingerprint
+        if (!unsent) {
+          store.hydrate(snapshot)
+          store.markSynced(rowFingerprint)
+        }
+        // Either way the row holds this snapshot, and the write below sends
+        // whatever the store has beyond it: the unsent progress, or after a
+        // hydrate only what it merged in (the solved-puzzle log), if anything.
         syncedKey.current = snapshotKey(snapshot)
       } else {
         // Genuinely no row: seed it from the current progress below. adoptOwner
