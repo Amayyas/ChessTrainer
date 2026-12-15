@@ -11,17 +11,21 @@ import RushView from '@/features/puzzle/RushView'
 import { HINT_COST, scorePuzzle, type PuzzleRunner } from '@/features/puzzle/usePuzzleRunner'
 import { usePuzzleSession } from '@/features/puzzle/usePuzzleSession'
 import { usePracticeSession } from '@/features/puzzle/usePracticeSession'
-import { DIFFICULTIES, DIFFICULTY_LABELS, difficultyOf, themeLabel } from '@/features/puzzle/types'
+import { DIFFICULTIES, difficultyOf, themeLabel } from '@/features/puzzle/types'
 import type { Puzzle } from '@/features/puzzle/types'
 import { cn } from '@/utils/cn'
 import HintList from '@/components/HintList'
+import { PUZZLE_MESSAGES } from '@/features/puzzle/messages'
+import { useMessages } from '@/i18n/locale'
 
-/** Seconds, or m:ss once past a minute. */
-function formatDuration(ms: number): string {
+/** Seconds, or minutes and seconds once past a minute. */
+function formatDuration(ms: number, t: PuzzleText): string {
   const seconds = Math.round(ms / 1000)
-  if (seconds < 60) return `${seconds} s`
-  return `${Math.floor(seconds / 60)} min ${String(seconds % 60).padStart(2, '0')}`
+  if (seconds < 60) return t.seconds(seconds)
+  return t.minutes(Math.floor(seconds / 60), String(seconds % 60).padStart(2, '0'))
 }
+
+type PuzzleText = (typeof PUZZLE_MESSAGES)['fr']
 
 const PANEL_HEAD = 'text-kicker font-semibold uppercase'
 
@@ -36,47 +40,44 @@ function PuzzleBoard({
   solvedActions: ReactNode
 }) {
   const difficulty = difficultyOf(puzzle.rating)
+  const t = useMessages(PUZZLE_MESSAGES)
 
   return (
     <div className="grid gap-y-8 lg:grid-cols-[minmax(0,1fr)_minmax(0,25rem)]">
       <PuzzleBoardColumn
         runner={runner}
         interactive={!runner.isSolved}
-        idleMessage="Ce puzzle est résolu."
+        idleMessage={t.solvedIdle}
       />
 
       <div className="flex flex-col gap-[22px] lg:border-l lg:border-ink/30 lg:pl-11">
         <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
-          <Tag>{themeLabel(puzzle.theme)}</Tag>
-          <Tag>{DIFFICULTY_LABELS[difficulty]}</Tag>
+          <Tag>{themeLabel(puzzle.theme, t)}</Tag>
+          <Tag>{t.difficulties[difficulty]}</Tag>
           <Tag>{puzzle.rating} Elo</Tag>
         </div>
 
-        <p className="text-body italic">
-          {runner.solverColor === 'w' ? 'Les blancs jouent' : 'Les noirs jouent'} et gagnent.
-        </p>
+        <p className="text-body italic">{t.toPlay(runner.solverColor)}</p>
 
         <BoxScore
           phoneColumns={3}
           figures={[
-            { label: 'Temps', value: formatDuration(runner.elapsedMs) },
-            { label: 'Erreurs', value: runner.errors },
-            { label: 'Points', value: scorePuzzle(runner.errors, runner.hintLevel) },
+            { label: t.time, value: formatDuration(runner.elapsedMs, t) },
+            { label: t.errors, value: runner.errors },
+            { label: t.points, value: scorePuzzle(runner.errors, runner.hintLevel) },
           ]}
         />
 
         {runner.isSolved ? (
           <div className="flex flex-col items-start gap-3">
-            <Tag tone="ink">Résolu !</Tag>
+            <Tag tone="ink">{t.solvedTag}</Tag>
             {solvedActions}
           </div>
         ) : (
           <Box className="px-[22px] pb-4 pt-5">
-            <h2 className={cn(PANEL_HEAD, 'mb-2.5')}>Indices</h2>
+            <h2 className={cn(PANEL_HEAD, 'mb-2.5')}>{t.hintsHeading}</h2>
             {runner.hintLevel === 0 ? (
-              <p className="text-caption italic text-ink-soft">
-                Bloqué ? Chaque indice coûte {HINT_COST} points.
-              </p>
+              <p className="text-caption italic text-ink-soft">{t.hintCost(HINT_COST)}</p>
             ) : (
               <HintList hints={runner.hintMessages.slice(0, runner.hintLevel)} />
             )}
@@ -88,10 +89,10 @@ function PuzzleBoard({
               onClick={runner.revealHint}
             >
               {runner.hintLevel === 0
-                ? 'Demander un indice'
+                ? t.askHint
                 : runner.hintLevel >= 3
-                  ? 'Tous les indices révélés'
-                  : `Indice suivant (−${HINT_COST} pts)`}
+                  ? t.allHints
+                  : t.nextHint(HINT_COST)}
             </Button>
           </Box>
         )}
@@ -103,26 +104,25 @@ function PuzzleBoard({
 function DailyView() {
   const session = usePuzzleSession()
   const { puzzle, progress } = session
+  const t = useMessages(PUZZLE_MESSAGES)
 
   const streakBadge = (
-    <Tag tone={progress.streak > 0 ? 'ink' : 'muted'}>
-      Série : {progress.streak} jour{progress.streak > 1 ? 's' : ''}
-    </Tag>
+    <Tag tone={progress.streak > 0 ? 'ink' : 'muted'}>{t.streak(progress.streak)}</Tag>
   )
 
   if (session.isSessionOver || !puzzle) {
     const solved = session.scores.length
     return (
       <div>
-        <PageHeader title="Puzzles" subtitle="Série du jour terminée." actions={streakBadge} />
+        <PageHeader title={t.title} subtitle={t.dailyOver} actions={streakBadge} />
         <Box className="mx-auto flex max-w-xl flex-col gap-4">
-          <h2 className={PANEL_HEAD}>Bilan de la série</h2>
+          <h2 className={PANEL_HEAD}>{t.dailySummary}</h2>
           <BoxScore
             phoneColumns={3}
             figures={[
-              { label: 'Points', value: session.totalPoints },
-              { label: 'Résolus', value: `${solved}/${DAILY_COUNT}` },
-              { label: 'Meilleure série', value: progress.bestStreak },
+              { label: t.points, value: session.totalPoints },
+              { label: t.solved, value: `${solved}/${DAILY_COUNT}` },
+              { label: t.bestStreak, value: progress.bestStreak },
             ]}
           />
 
@@ -132,16 +132,15 @@ function DailyView() {
                 key={score.puzzleId}
                 className="flex items-baseline justify-between gap-3 border-t border-ink/30 py-2 text-caption first:border-t-0"
               >
-                <span className="text-ink-soft">Puzzle {index + 1}</span>
+                <span className="text-ink-soft">{t.puzzleNumber(index + 1)}</span>
                 <span className="tabular-nums lining-nums">
-                  {score.points} pts · {formatDuration(score.elapsedMs)} · {score.errors} erreur
-                  {score.errors > 1 ? 's' : ''}
+                  {t.scoreLine(score.points, formatDuration(score.elapsedMs, t), score.errors)}
                 </span>
               </li>
             ))}
           </ol>
 
-          <Button onClick={session.restart}>Rejouer la série</Button>
+          <Button onClick={session.restart}>{t.replaySeries}</Button>
         </Box>
       </div>
     )
@@ -150,8 +149,8 @@ function DailyView() {
   return (
     <div>
       <PageHeader
-        title="Puzzles"
-        subtitle={`Puzzle ${session.index + 1} sur ${session.puzzles.length} — trouvez le meilleur coup.`}
+        title={t.title}
+        subtitle={t.dailySubtitle(session.index + 1, session.puzzles.length)}
         actions={streakBadge}
       />
       <PuzzleBoard
@@ -159,7 +158,7 @@ function DailyView() {
         puzzle={puzzle}
         solvedActions={
           <Button onClick={session.next}>
-            {session.index + 1 >= session.puzzles.length ? 'Voir le bilan' : 'Puzzle suivant'}
+            {session.index + 1 >= session.puzzles.length ? t.seeSummary : t.nextPuzzle}
           </Button>
         }
       />
@@ -169,6 +168,7 @@ function DailyView() {
 
 function PracticeView() {
   const session = usePracticeSession()
+  const t = useMessages(PUZZLE_MESSAGES)
 
   const picker = (
     <ToggleGroup
@@ -180,12 +180,12 @@ function PracticeView() {
       onValueChange={(next) => {
         if (next) session.setDifficulty(next as (typeof DIFFICULTIES)[number])
       }}
-      aria-label="Difficulté"
+      aria-label={t.difficulty}
       className="flex flex-wrap gap-2"
     >
       {DIFFICULTIES.map((band) => (
         <ToggleGroupItem key={band} value={band} className="min-h-11 py-1 text-center">
-          {DIFFICULTY_LABELS[band]}
+          {t.difficulties[band]}
         </ToggleGroupItem>
       ))}
     </ToggleGroup>
@@ -194,21 +194,20 @@ function PracticeView() {
   return (
     <div>
       <PageHeader
-        title="Puzzles"
-        subtitle={`Entraînement libre — ${session.solved} résolu${session.solved > 1 ? 's' : ''}, ${session.totalPoints} pts.`}
+        title={t.title}
+        subtitle={t.practiceSubtitle(session.solved, session.totalPoints)}
         actions={picker}
       />
       {session.puzzle ? (
         <PuzzleBoard
           runner={session}
           puzzle={session.puzzle}
-          solvedActions={<Button onClick={session.next}>Puzzle suivant</Button>}
+          solvedActions={<Button onClick={session.next}>{t.nextPuzzle}</Button>}
         />
       ) : (
         <Box className="mx-auto max-w-xl text-center">
           <p className="italic text-ink-soft">
-            Vous avez résolu tous les puzzles {DIFFICULTY_LABELS[session.difficulty].toLowerCase()}{' '}
-            de cette session. Changez de difficulté pour continuer.
+            {t.practiceExhausted(t.difficulties[session.difficulty])}
           </p>
         </Box>
       )}
@@ -227,6 +226,7 @@ type PuzzleTab = 'daily' | 'practice' | 'rush' | 'endgames' | 'mistakes'
  */
 export default function PuzzlePage() {
   const [tab, setTab] = useState<PuzzleTab>('daily')
+  const t = useMessages(PUZZLE_MESSAGES)
   // Mount practice and the Rush the first time their tab is opened, then keep
   // every view alive so switching tabs never throws away a series, a practice
   // run or a Rush in progress — a Rush's clock keeps running meanwhile.
@@ -245,12 +245,12 @@ export default function PuzzlePage() {
       onValueChange={(next) => setTab(next as PuzzleTab)}
       className="flex flex-col gap-4"
     >
-      <TabsList aria-label="Mode de jeu">
-        <TabsTrigger value="daily">Série du jour</TabsTrigger>
-        <TabsTrigger value="practice">Entraînement libre</TabsTrigger>
-        <TabsTrigger value="rush">Rush</TabsTrigger>
-        <TabsTrigger value="endgames">Finales</TabsTrigger>
-        <TabsTrigger value="mistakes">Mes erreurs</TabsTrigger>
+      <TabsList aria-label={t.tabs.label}>
+        <TabsTrigger value="daily">{t.tabs.daily}</TabsTrigger>
+        <TabsTrigger value="practice">{t.tabs.practice}</TabsTrigger>
+        <TabsTrigger value="rush">{t.tabs.rush}</TabsTrigger>
+        <TabsTrigger value="endgames">{t.tabs.endgames}</TabsTrigger>
+        <TabsTrigger value="mistakes">{t.tabs.mistakes}</TabsTrigger>
       </TabsList>
 
       {/* forceMount and hidden together, and both are needed. Radix unmounts an

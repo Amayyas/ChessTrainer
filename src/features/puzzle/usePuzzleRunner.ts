@@ -1,7 +1,9 @@
 import { Chess, type Move } from 'chess.js'
 import { useCallback, useEffect, useMemo, useState } from 'react'
 import { parseUciMove } from '@/engine/uci'
+import { PUZZLE_MESSAGES } from '@/features/puzzle/messages'
 import type { Puzzle } from '@/features/puzzle/types'
+import { useMessages } from '@/i18n/locale'
 import type { PieceSymbol, Square } from '@/utils/chess'
 import type { Hint } from '@/components/HintList'
 
@@ -35,15 +37,6 @@ export function deliversMate(fen: string, from: string, to: string, promotion?: 
     return false
   }
   return chess.isCheckmate()
-}
-
-const PIECE_NAMES: Record<string, string> = {
-  p: 'pion',
-  n: 'cavalier',
-  b: 'fou',
-  r: 'tour',
-  q: 'dame',
-  k: 'roi',
 }
 
 export interface PuzzleRunner {
@@ -209,6 +202,7 @@ export function usePuzzleRunner(
     [puzzle, isSolved, board, ply, errors, hintLevel, state.startedAt, onSolved],
   )
 
+  const hints = useMessages(PUZZLE_MESSAGES).hints
   const hintMessages = useMemo(() => {
     if (!puzzle || !board) return []
     const expected = puzzle.solution[ply]
@@ -216,7 +210,7 @@ export function usePuzzleRunner(
     if (!parsed) return []
 
     const piece = board.get(parsed.from as Square)
-    const name = piece ? (PIECE_NAMES[piece.type] ?? 'pièce') : 'pièce'
+    const name = piece ? hints.pieces[piece.type] : hints.somePiece
 
     // Third level spells the move out in algebraic notation.
     let san: string | null = null
@@ -228,11 +222,11 @@ export function usePuzzleRunner(
     }
 
     return [
-      `Cherchez un coup de votre ${name}.`,
-      `La pièce à jouer est en ${parsed.from}.`,
-      san ? { lead: 'Le coup à jouer est', san } : `Jouez ${parsed.from}–${parsed.to}.`,
+      hints.piece(name),
+      hints.from(parsed.from),
+      san ? { lead: hints.moveLead, san } : hints.move(parsed.from, parsed.to),
     ] satisfies Hint[]
-  }, [puzzle, board, ply])
+  }, [puzzle, board, ply, hints])
 
   const revealHint = useCallback(() => {
     setState((s) => (s.isSolved ? s : { ...s, hintLevel: Math.min(3, s.hintLevel + 1) }))

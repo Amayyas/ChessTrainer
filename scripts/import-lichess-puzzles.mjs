@@ -350,7 +350,7 @@ added.forEach((puzzle, index) => {
 })
 const pool = [...EXISTING, ...added]
 
-// Every slug assigned above must have its own label in types.ts — puzzles.test.ts
+// Every slug assigned above must have its own label in messages.ts — puzzles.test.ts
 // ("gives every theme a French label of its own") is what enforces it.
 
 process.stderr.write(

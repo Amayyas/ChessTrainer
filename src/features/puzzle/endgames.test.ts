@@ -1,6 +1,8 @@
 import { Chess } from 'chess.js'
 import { describe, expect, it } from 'vitest'
-import { ENDGAMES, GOAL_LABELS } from '@/features/puzzle/endgames'
+import { ENDGAMES } from '@/features/puzzle/endgames'
+import { PUZZLE_MESSAGES } from '@/features/puzzle/messages'
+import { LOCALES } from '@/i18n/locale'
 
 describe('ENDGAMES', () => {
   it('names each endgame once', () => {
@@ -15,9 +17,19 @@ describe('ENDGAMES', () => {
       expect(chess.isGameOver()).toBe(false)
       expect(chess.isCheck()).toBe(false)
       expect(endgame.principle.length).toBeGreaterThan(40)
-      expect(GOAL_LABELS[endgame.goal]).toBeDefined()
+      for (const locale of LOCALES) {
+        const t = PUZZLE_MESSAGES[locale].endgames
+        expect(t.goals[endgame.goal]).toBeTruthy()
+        expect(t.text[endgame.id]?.title).toBeTruthy()
+        expect(t.text[endgame.id]!.principle.length).toBeGreaterThan(40)
+      }
     },
   )
+
+  it('has no English text for an endgame that does not exist', () => {
+    const ids = ENDGAMES.map((endgame) => endgame.id).sort()
+    expect(Object.keys(PUZZLE_MESSAGES.en.endgames.text).sort()).toEqual(ids)
+  })
 
   it.each(ENDGAMES.filter((endgame) => endgame.goal === 'promote').map((e) => [e.id, e] as const))(
     '%s gives the player a pawn to queen',
