@@ -25,37 +25,21 @@ export function difficultyOf(rating: number): Difficulty {
   return 'expert'
 }
 
-export const DIFFICULTY_LABELS: Record<Difficulty, string> = {
-  debutant: 'Débutant',
-  intermediaire: 'Intermédiaire',
-  avance: 'Avancé',
-  expert: 'Expert',
-}
-
 /** The bands in order, easiest first — for a difficulty picker. */
-export const DIFFICULTIES = Object.keys(DIFFICULTY_LABELS) as Difficulty[]
+export const DIFFICULTIES: Difficulty[] = ['debutant', 'intermediaire', 'avance', 'expert']
 
 /**
- * French labels for the puzzle themes. The slugs are assigned by
- * scripts/import-lichess-puzzles.mjs, which maps a Lichess tag to one of these
- * — mates keep the `mat-en-N` form, since the dataset test reads N back out of
- * it. `gain-materiel` is the catch-all for a tactic with no sharper motif.
+ * A puzzle theme's name. The slugs are assigned by
+ * scripts/import-lichess-puzzles.mjs, which maps a Lichess tag to one of the
+ * names in PUZZLE_MESSAGES — mates keep the `mat-en-N` form, since the dataset
+ * test reads N back out of it. `gain-materiel` is the catch-all for a tactic
+ * with no sharper motif.
  */
-const THEME_LABELS: Record<string, string> = {
-  fourchette: 'Fourchette',
-  clouage: 'Clouage',
-  enfilade: 'Enfilade',
-  'attaque-decouverte': 'Attaque à la découverte',
-  'echec-double': 'Échec double',
-  sacrifice: 'Sacrifice',
-  deviation: 'Déviation',
-  attraction: 'Attraction',
-  'piece-en-prise': 'Pièce en prise',
-  'gain-materiel': 'Gain de matériel',
-}
-
-export function themeLabel(theme: string): string {
+export function themeLabel(
+  theme: string,
+  text: { themes: Record<string, string>; mateIn: (moves: string) => string },
+): string {
   const mate = theme.match(/^mat-en-(\d+)$/)
-  if (mate) return `Mat en ${mate[1]}`
-  return THEME_LABELS[theme] ?? 'Gain de matériel'
+  if (mate) return text.mateIn(mate[1]!)
+  return text.themes[theme] ?? text.themes['gain-materiel']!
 }

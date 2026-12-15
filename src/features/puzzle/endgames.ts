@@ -85,10 +85,3 @@ export const ENDGAMES: readonly Endgame[] = [
       'Gardez votre tour sur votre troisième rangée pour barrer la route au roi. Dès que le pion y avance, passez derrière lui et donnez échec par l’arrière, sans fin.',
   },
 ]
-
-/** The goal as the player reads it. */
-export const GOAL_LABELS: Record<EndgameGoal, string> = {
-  mate: 'Matez',
-  promote: 'Promouvez',
-  hold: 'Tenez la nulle',
-}

@@ -1,7 +1,8 @@
 import { render, screen, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
-import { ENDGAMES, GOAL_LABELS } from '@/features/puzzle/endgames'
+import { ENDGAMES } from '@/features/puzzle/endgames'
+import { PUZZLE_MESSAGES } from '@/features/puzzle/messages'
 import EndgamesView from '@/features/puzzle/EndgamesView'
 import type { UseEndgameSession } from '@/features/puzzle/useEndgameSession'
 import { useProgressionStore } from '@/store/useProgressionStore'
@@ -37,7 +38,7 @@ function playing(overrides: Partial<UseEndgameSession> = {}): Partial<UseEndgame
     game: game as unknown as UseEndgameSession['game'],
     player: 'w',
     status: 'playing',
-    message: null,
+    verdict: null,
     playerMoves: 0,
     isThinking: false,
     isEngineReady: true,
@@ -63,7 +64,7 @@ describe('EndgamesView', () => {
     expect(screen.getAllByRole('listitem')).toHaveLength(ENDGAMES.length)
     expect(screen.getByText(new RegExp(`1 sur ${ENDGAMES.length} maîtrisée`))).toBeInTheDocument()
     const row = screen.getByRole('button', { name: new RegExp(first.title) })
-    expect(row).toHaveTextContent(GOAL_LABELS[first.goal])
+    expect(row).toHaveTextContent(PUZZLE_MESSAGES.fr.endgames.goals[first.goal])
     expect(within(row).getByText('Maîtrisée')).toBeInTheDocument()
   })
 
@@ -93,9 +94,10 @@ describe('EndgamesView', () => {
     await userEvent.click(screen.getByRole('button', { name: new RegExp(philidor.title) }))
     expect(screen.getByText(/Coups tenus : 4 \//)).toBeInTheDocument()
 
-    session = playing({ status: 'won', message: '15 coups tenus : la défense est solide.' })
+    session = playing({ status: 'won', verdict: { won: true, ending: 'moves-held' } })
     view.rerender(<EndgamesView />)
     expect(screen.getByText('Finale maîtrisée')).toBeInTheDocument()
+    expect(screen.getByText(/15 coups tenus/)).toBeInTheDocument()
     expect(screen.getByRole('button', { name: 'Rejouer cette finale' })).toBeInTheDocument()
   })
 })

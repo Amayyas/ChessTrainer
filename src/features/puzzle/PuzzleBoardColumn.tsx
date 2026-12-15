@@ -1,5 +1,7 @@
 import { BoardControls, ChessBoard, MoveInput } from '@/components/Board'
+import { PUZZLE_MESSAGES } from '@/features/puzzle/messages'
 import type { PuzzleRunner } from '@/features/puzzle/usePuzzleRunner'
+import { useMessages } from '@/i18n/locale'
 import { cn } from '@/utils/cn'
 
 interface PuzzleBoardColumnProps {
@@ -19,6 +21,7 @@ export default function PuzzleBoardColumn({
   interactive,
   idleMessage,
 }: PuzzleBoardColumnProps) {
+  const t = useMessages(PUZZLE_MESSAGES)
   return (
     <div className="mx-auto w-full max-w-[600px] self-start lg:pr-12">
       {/* The frame answers the move: ink for a right one, the rubric for a
@@ -57,9 +60,9 @@ export default function PuzzleBoardColumn({
       </BoardControls>
       <p role="status" className="sr-only">
         {runner.feedback === 'correct'
-          ? 'Bon coup.'
+          ? t.goodMove
           : runner.feedback === 'wrong'
-            ? 'Ce n’est pas le coup attendu.'
+            ? t.wrongMove
             : ''}
       </p>
     </div>
