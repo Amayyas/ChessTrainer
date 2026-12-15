@@ -1,6 +1,8 @@
 import { Link } from 'react-router-dom'
 import { Tag } from '@/components/UI'
+import { HOME_MESSAGES } from '@/features/home/messages'
 import { MODES } from '@/features/home/modes'
+import { useMessages } from '@/i18n/locale'
 
 /**
  * The game modes, set as a paper sets its columns: side by side between
@@ -13,6 +15,7 @@ import { MODES } from '@/features/home/modes'
  * to how a mode reads should not have to be made twice.
  */
 export default function ModeGrid() {
+  const text = useMessages(HOME_MESSAGES).modes
   return (
     <ul className="mt-5 grid grid-cols-1 sm:mt-9 sm:grid-cols-2 sm:gap-y-8 lg:grid-cols-4 lg:gap-y-0">
       {MODES.map((mode) => (
@@ -31,10 +34,12 @@ export default function ModeGrid() {
               {mode.glyph}
             </span>
             <h3 className="mb-1 text-heading font-semibold underline decoration-transparent decoration-2 underline-offset-[5px] transition-colors group-hover:decoration-rubric sm:mb-2">
-              {mode.title}
+              {text[mode.id].title}
             </h3>
-            <Tag className="mb-2 sm:mb-3">{mode.badge}</Tag>
-            <p className="col-start-2 text-pretty text-caption sm:text-body">{mode.description}</p>
+            <Tag className="mb-2 sm:mb-3">{text[mode.id].badge}</Tag>
+            <p className="col-start-2 text-pretty text-caption sm:text-body">
+              {text[mode.id].description}
+            </p>
           </Link>
         </li>
       ))}

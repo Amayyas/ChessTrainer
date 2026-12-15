@@ -11,6 +11,7 @@ import UsernameForm from '@/features/profile/UsernameForm'
 import LevelBar from '@/features/progression/LevelBar'
 import { BADGES } from '@/features/progression/badges'
 import { levelFromXp } from '@/features/progression/levels'
+import { PROGRESSION_MESSAGES } from '@/features/progression/messages'
 import {
   AVATAR_GLYPHS,
   AVATAR_PIECES,
@@ -22,7 +23,7 @@ import { useAuthStore } from '@/store/useAuthStore'
 import { useProgressionStore } from '@/store/useProgressionStore'
 import { cn } from '@/utils/cn'
 import { formatDate, formatPercent } from '@/utils/format'
-import { useLocale } from '@/i18n/locale'
+import { useLocale, useMessages } from '@/i18n/locale'
 
 /**
  * Profile: level, global statistics and the badge collection, and for a
@@ -32,6 +33,8 @@ const COLUMN_HEAD = 'text-kicker font-semibold uppercase'
 
 export default function ProfilePage() {
   const locale = useLocale()
+  // The badges are progression's; the rest of this page is translated with the accounts.
+  const badgeText = useMessages(PROGRESSION_MESSAGES).badges
   const xp = useProgressionStore((state) => state.xp)
   const stats = useProgressionStore((state) => state.stats)
   const unlocked = useProgressionStore((state) => state.unlockedBadges)
@@ -266,8 +269,8 @@ export default function ProfilePage() {
                     {badge.glyph}
                   </span>
                   <span className="min-w-0">
-                    <span className="block font-semibold">{badge.label}</span>
-                    <span className="block text-caption">{badge.description}</span>
+                    <span className="block font-semibold">{badgeText[badge.id].label}</span>
+                    <span className="block text-caption">{badgeText[badge.id].description}</span>
                   </span>
                   <span className="sr-only">{isUnlocked ? 'Débloqué' : 'Verrouillé'}</span>
                 </li>
