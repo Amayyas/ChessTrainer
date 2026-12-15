@@ -97,6 +97,19 @@ describe('BattleSetup', () => {
     expect(screen.getByRole('button', { name: /Chargement/ })).toBeDisabled()
   })
 
+  it('says the engine failed and offers to try again, rather than loading for good', async () => {
+    const onStart = vi.fn()
+    const onRetry = vi.fn()
+    render(<BattleSetup onStart={onStart} disabled engineFailed onRetry={onRetry} />)
+
+    expect(screen.getByRole('alert')).toHaveTextContent("L'IA n'a pas pu être chargée")
+    expect(screen.queryByRole('button', { name: /Chargement/ })).not.toBeInTheDocument()
+
+    await userEvent.click(screen.getByRole('button', { name: 'Réessayer' }))
+    expect(onRetry).toHaveBeenCalledTimes(1)
+    expect(onStart).not.toHaveBeenCalled()
+  })
+
   describe('with a position taken up from the coach', () => {
     const resume = {
       fen: 'r1bqkbnr/pppp1ppp/2n5/4p2Q/2B1P3/8/PPPP1PPP/RNB1K1NR b KQkq - 3 3',
