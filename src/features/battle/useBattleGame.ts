@@ -151,6 +151,7 @@ export function useBattleGame(): UseBattleGame {
     start: clockStart,
     stop: clockStop,
     reset: clockReset,
+    expired: clockExpired,
     flagged,
   } = clock
 
@@ -199,12 +200,18 @@ export function useBattleGame(): UseBattleGame {
   const playerMove = useCallback(
     (from: Square, to: Square, promotion?: PieceSymbol) => {
       if (phase !== 'playing' || game.turn !== playerColor || game.status.isOver) return false
+      // A move made after the flag fell does not count: the game ended on time,
+      // in the position the flag fell in. The press raises the flag.
+      if (clockExpired(playerColor)) {
+        clockPress(playerColor)
+        return false
+      }
       const applied = game.move(from, to, promotion)
       if (!applied) return false
       clockPress(playerColor)
       return true
     },
-    [phase, game, playerColor, clockPress],
+    [phase, game, playerColor, clockPress, clockExpired],
   )
 
   // The engine answers after a human-looking pause.
@@ -255,6 +262,8 @@ export function useBattleGame(): UseBattleGame {
             : analysis?.bestMove
         const move = uci ? parseUciMove(uci) : null
         if (!move) return failed()
+        // As for the player: an answer that lands after the flag is not played.
+        if (clockExpired(engineColor)) return clockPress(engineColor)
         const applied = game.move(
           move.from as Square,
           move.to as Square,
@@ -296,6 +305,7 @@ export function useBattleGame(): UseBattleGame {
     analyze,
     level,
     clockPress,
+    clockExpired,
     engineFailures,
     isEngineStalled,
   ])

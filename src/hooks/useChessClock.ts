@@ -49,6 +49,8 @@ export interface UseChessClock {
   reset: () => void
   /** Called after `mover` played: adds their increment and hands the clock over. */
   press: (mover: Color) => void
+  /** Whether `mover`'s time is already gone, counting what has run since the last tick. */
+  expired: (mover: Color) => boolean
 }
 
 const TICK_MS = 100
@@ -132,19 +134,28 @@ export function useChessClock(control: TimeControl): UseChessClock {
     setFlagged(null)
   }, [control.initialMs])
 
+  // The mover's time at `now`: the interval only ticks every 100 ms, so the
+  // time since the last tick is deducted here rather than left to the next one.
+  const remaining = useCallback((mover: Color, now: number) => {
+    const { whiteMs: white, blackMs: black, active: running } = latest.current
+    const elapsed = running === mover ? Math.max(0, now - lastTick.current) : 0
+    return Math.max(0, (mover === 'w' ? white : black) - elapsed)
+  }, [])
+
+  const expired = useCallback(
+    (mover: Color) => enabled && remaining(mover, Date.now()) <= 0,
+    [enabled, remaining],
+  )
+
   const press = useCallback(
     (mover: Color) => {
       if (!enabled) return
 
-      // Settle the mover's clock at the moment of the move: the interval only
-      // ticks every 100 ms, so deduct the time since the last tick before
-      // crediting the increment. Otherwise a fast move gives back free time.
+      // Settle the mover's clock at the moment of the move, before crediting
+      // the increment. Otherwise a fast move gives back free time.
       const now = Date.now()
-      const { whiteMs: white, blackMs: black, active: running } = latest.current
-      const elapsed = running === mover ? Math.max(0, now - lastTick.current) : 0
+      const settled = remaining(mover, now)
       lastTick.current = now
-
-      const settled = Math.max(0, (mover === 'w' ? white : black) - elapsed)
       const setMoverMs = mover === 'w' ? setWhiteMs : setBlackMs
 
       // Running out while moving flags immediately — no increment, no handover.
@@ -158,8 +169,8 @@ export function useChessClock(control: TimeControl): UseChessClock {
       setMoverMs(settled + control.incrementMs)
       setActive(mover === 'w' ? 'b' : 'w')
     },
-    [enabled, control.incrementMs],
+    [enabled, control.incrementMs, remaining],
   )
 
-  return { enabled, whiteMs, blackMs, active, flagged, start, stop, reset, press }
+  return { enabled, whiteMs, blackMs, active, flagged, start, stop, reset, press, expired }
 }
