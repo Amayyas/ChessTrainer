@@ -1,5 +1,6 @@
-import { describe, expect, it } from 'vitest'
+import { afterEach, describe, expect, it, vi } from 'vitest'
 import {
+  rowFingerprint,
   rowToSnapshot,
   snapshotKey,
   snapshotToRow,
@@ -379,5 +380,27 @@ describe('syncFingerprint', () => {
 
   it('tells a changed snapshot apart', () => {
     expect(syncFingerprint({ ...snapshot, xp: 421 })).not.toBe(syncFingerprint(snapshot))
+  })
+})
+
+describe('rowFingerprint', () => {
+  afterEach(() => {
+    vi.useRealTimers()
+  })
+
+  it('agrees with syncFingerprint for a row that carries its day', () => {
+    const dated = row({ xp: 50, daily_counters: { ...emptyCounters(), day: '2026-12-01' } })
+    expect(rowFingerprint(dated)).toBe(syncFingerprint(rowToSnapshot(dated)))
+  })
+
+  it('stays the same across days for a row with no valid day', () => {
+    const undated = row({ xp: 50, daily_counters: {} })
+    vi.useFakeTimers({ now: new Date('2026-12-01T12:00:00') })
+    const before = rowFingerprint(undated)
+    const readBefore = syncFingerprint(rowToSnapshot(undated))
+    vi.setSystemTime(new Date('2026-12-02T12:00:00'))
+    // The control: what the row reads as did move with the date.
+    expect(syncFingerprint(rowToSnapshot(undated))).not.toBe(readBefore)
+    expect(rowFingerprint(undated)).toBe(before)
   })
 })
