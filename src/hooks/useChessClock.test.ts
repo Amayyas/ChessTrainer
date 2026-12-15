@@ -100,6 +100,22 @@ describe('useChessClock', () => {
     expect(result.current.active).toBeNull()
   })
 
+  it('knows a clock has run out before its next tick does', () => {
+    // 50 ms on the clock and the 100 ms interval not yet fired: only the
+    // settling in `expired` can tell the time is gone.
+    const control = { id: 'bullet' as const, label: 'Test (50 ms)', initialMs: 50, incrementMs: 0 }
+    const { result } = renderHook(() => useChessClock(control))
+    act(() => result.current.start('w'))
+    act(() => vi.advanceTimersByTime(30))
+    expect(result.current.expired('w')).toBe(false)
+
+    act(() => vi.advanceTimersByTime(50))
+    expect(result.current.expired('w')).toBe(true)
+    // Asking raises no flag and spares the side whose clock is not running.
+    expect(result.current.flagged).toBeNull()
+    expect(result.current.expired('b')).toBe(false)
+  })
+
   it('flags the side that runs out of time', () => {
     const { result } = renderHook(() => useChessClock(getTimeControl('bullet')))
     act(() => result.current.start('w'))

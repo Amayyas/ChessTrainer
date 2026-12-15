@@ -1,6 +1,12 @@
 import { Chess } from 'chess.js'
 import { describe, expect, it } from 'vitest'
-import { createGame, describeStatus, findKingSquare, getGameStatus } from '@/utils/chess'
+import {
+  canCheckmate,
+  createGame,
+  describeStatus,
+  findKingSquare,
+  getGameStatus,
+} from '@/utils/chess'
 
 describe('getGameStatus', () => {
   it('reports an ongoing game', () => {
@@ -58,5 +64,29 @@ describe('createGame', () => {
 
   it('returns null for an invalid FEN', () => {
     expect(createGame('not-a-fen')).toBeNull()
+  })
+})
+
+describe('canCheckmate', () => {
+  const can = (fen: string, color: 'w' | 'b') => canCheckmate(new Chess(fen), color)
+
+  it('says a lone king can never mate', () => {
+    expect(can('4k3/8/8/8/8/8/8/R3K3 w - - 0 1', 'b')).toBe(false)
+  })
+
+  it('says a king and a single minor piece cannot mate a lone king', () => {
+    expect(can('4k3/8/8/8/8/8/8/2B1K3 w - - 0 1', 'w')).toBe(false)
+    expect(can('4k3/8/8/8/8/8/8/1N2K3 w - - 0 1', 'w')).toBe(false)
+  })
+
+  it('lets a single minor piece mate when the other side has men to block its own king', () => {
+    // FIDE 6.9 asks whether any legal sequence mates, helped or not.
+    expect(can('4k3/4p3/8/8/8/8/8/1N2K3 w - - 0 1', 'w')).toBe(true)
+  })
+
+  it('says a pawn, a rook, or two minor pieces can mate', () => {
+    expect(can('4k3/8/8/8/8/8/4P3/4K3 w - - 0 1', 'w')).toBe(true)
+    expect(can('4k3/8/8/8/8/8/8/R3K3 w - - 0 1', 'w')).toBe(true)
+    expect(can('4k3/8/8/8/8/8/8/1NB1K3 w - - 0 1', 'w')).toBe(true)
   })
 })

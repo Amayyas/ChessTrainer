@@ -518,6 +518,58 @@ describe('useBattleGame verdicts', () => {
     })
   })
 
+  it('calls the player’s flag a draw when the engine has nothing left to mate with', async () => {
+    // FIDE 6.9: a flag loses only if the other side could still mate. The
+    // engine has a lone king here, so the player's flag cannot cost the game.
+    const bullet = getTimeControl('bullet')
+    const { result } = renderHook(() => useBattleGame())
+
+    startGame(result, { timeControlId: 'bullet', startFen: '4k3/8/8/8/8/8/8/R3K3 w - - 0 1' })
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(bullet.initialMs + 1_000)
+    })
+
+    expect(result.current.result).toEqual({
+      outcome: 'draw',
+      label: 'Temps écoulé — nulle, faute de matériel pour mater.',
+    })
+  })
+
+  it('refuses a move played after the player’s time ran out', async () => {
+    // Rxa8 would leave the engine a lone king, and a flag then a draw. Played
+    // after the flag fell, between two ticks of the clock, it must not count:
+    // the game ended on time with the engine's rook still on the board.
+    const bullet = getTimeControl('bullet')
+    const startFen = 'r3k3/8/8/8/8/8/8/R3K3 w - - 0 1'
+    const { result } = renderHook(() => useBattleGame())
+
+    startGame(result, { timeControlId: 'bullet', startFen })
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(bullet.initialMs - 50)
+    })
+    // 100 ms left at the last tick; let 150 ms pass without the next one.
+    vi.setSystemTime(Date.now() + 150)
+
+    expect(playerPlays(result, 'Rxa8+')).toBe(false)
+    expect(result.current.game.fen).toBe(startFen)
+    expect(result.current.result).toEqual({
+      outcome: 'loss',
+      label: 'Temps écoulé — vous perdez.',
+    })
+  })
+
+  it('still calls the player’s flag a loss when the engine could mate', async () => {
+    const bullet = getTimeControl('bullet')
+    const { result } = renderHook(() => useBattleGame())
+
+    startGame(result, { timeControlId: 'bullet', startFen: '3qk3/8/8/8/8/8/8/4K3 w - - 0 1' })
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(bullet.initialMs + 1_000)
+    })
+
+    expect(result.current.result?.outcome).toBe('loss')
+  })
+
   it('calls a resignation a loss', () => {
     const { result } = renderHook(() => useBattleGame())
 
