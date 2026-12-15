@@ -1,6 +1,8 @@
 import { Component, type ErrorInfo, type ReactNode } from 'react'
 import { Link } from 'react-router-dom'
 import { Box, Button } from '@/components/UI'
+import { ERROR_MESSAGES } from '@/components/errorMessages'
+import { LocaleContext, type Locale } from '@/i18n/locale'
 import { reportError } from '@/lib/monitoring'
 import { ROUTES } from '@/routes'
 
@@ -26,6 +28,8 @@ interface State {
  */
 export default class RouteErrorBoundary extends Component<Props, State> {
   state: State = { attempt: 0, failed: false }
+  static contextType = LocaleContext
+  declare context: Locale
 
   static getDerivedStateFromError(): Partial<State> {
     return { failed: true }
@@ -45,18 +49,16 @@ export default class RouteErrorBoundary extends Component<Props, State> {
       // and builds a fresh one, so a lazy route starts its import over.
       return <div key={this.state.attempt}>{this.props.children}</div>
     }
+    const t = ERROR_MESSAGES[this.context]
 
     return (
       <Box className="mx-auto max-w-md text-center">
-        <h1 className="text-title font-semibold">Cette page n'a pas pu s'ouvrir</h1>
-        <p className="mt-2 text-caption italic text-ink-soft">
-          Le chargement a échoué, souvent une simple coupure réseau. Votre progression est
-          conservée.
-        </p>
+        <h1 className="text-title font-semibold">{t.routeTitle}</h1>
+        <p className="mt-2 text-caption italic text-ink-soft">{t.routeBody}</p>
         <div className="mt-6 flex flex-wrap justify-center gap-3">
-          <Button onClick={this.retry}>Réessayer</Button>
+          <Button onClick={this.retry}>{t.retry}</Button>
           <Button asChild variant="quiet">
-            <Link to={ROUTES.home}>Retour à l'accueil</Link>
+            <Link to={ROUTES.home}>{t.backHome}</Link>
           </Button>
         </div>
       </Box>

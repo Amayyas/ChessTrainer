@@ -1,11 +1,7 @@
-import { EDITION_CHOICES, useEditionStore, type EditionChoice } from '@/features/theme/edition'
+import { EDITION_CHOICES, useEditionStore } from '@/features/theme/edition'
 import { cn } from '@/utils/cn'
-
-const LABELS: Record<EditionChoice, string> = {
-  auto: 'Auto',
-  day: 'Jour',
-  night: 'Soir',
-}
+import { LAYOUT_MESSAGES } from '@/components/Layout/messages'
+import { useMessages } from '@/i18n/locale'
 
 /**
  * The edition the page is printed in, as the paper prints a day and an
@@ -19,10 +15,11 @@ const LABELS: Record<EditionChoice, string> = {
 export default function EditionPicker({ className }: { className?: string }) {
   const edition = useEditionStore((state) => state.edition)
   const setEdition = useEditionStore((state) => state.setEdition)
+  const t = useMessages(LAYOUT_MESSAGES)
 
   return (
     <fieldset className={cn('flex items-center gap-x-3', className)}>
-      <legend className="float-left mr-1 text-kicker font-semibold uppercase">Édition</legend>
+      <legend className="float-left mr-1 text-kicker font-semibold uppercase">{t.edition}</legend>
       {EDITION_CHOICES.map((choice) => (
         <label
           key={choice}
@@ -40,7 +37,7 @@ export default function EditionPicker({ className }: { className?: string }) {
             onChange={() => setEdition(choice)}
             className="sr-only"
           />
-          {LABELS[choice]}
+          {t.editions[choice]}
         </label>
       ))}
     </fieldset>

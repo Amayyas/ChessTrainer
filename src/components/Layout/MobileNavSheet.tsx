@@ -4,6 +4,8 @@ import { Sheet, SheetContent, SheetHeader, SheetTitle } from '@/components/UI/Sh
 import { brand } from '@/lib/design-tokens'
 import { ROUTES } from '@/routes'
 import { cn } from '@/utils/cn'
+import { LAYOUT_MESSAGES } from '@/components/Layout/messages'
+import { useMessages } from '@/i18n/locale'
 
 export interface MobileNavSheetProps {
   open: boolean
@@ -22,6 +24,7 @@ export interface MobileNavSheetProps {
  * most of them never tap. Loaded on the tap instead, it is a chunk of its own.
  */
 export default function MobileNavSheet({ open, onOpenChange }: MobileNavSheetProps) {
+  const t = useMessages(LAYOUT_MESSAGES)
   return (
     <Sheet open={open} onOpenChange={onOpenChange}>
       <SheetContent side="bottom" className="max-h-[80dvh] overflow-y-auto pb-8">
@@ -29,7 +32,7 @@ export default function MobileNavSheet({ open, onOpenChange }: MobileNavSheetPro
           <SheetTitle className="text-title font-bold">{brand.name}</SheetTitle>
         </SheetHeader>
 
-        <nav aria-label="Toutes les sections">
+        <nav aria-label={t.allSections}>
           <ul>
             {NAV_ITEMS.map((item) => (
               <li key={item.path} className="border-t border-ink/30 first:border-t-0">
@@ -53,9 +56,9 @@ export default function MobileNavSheet({ open, onOpenChange }: MobileNavSheetPro
                             'font-semibold underline decoration-rubric decoration-2 underline-offset-[6px]',
                         )}
                       >
-                        {item.label}
+                        {t.sections[item.section].label}
                       </span>
-                      <span className="sr-only">{item.description}</span>
+                      <span className="sr-only">{t.sections[item.section].description}</span>
                     </>
                   )}
                 </NavLink>

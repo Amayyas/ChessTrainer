@@ -3,6 +3,8 @@ import DoubleRule from '@/components/UI/DoubleRule'
 import EditionPicker from '@/features/theme/EditionPicker'
 import { brand } from '@/lib/design-tokens'
 import { ROUTES } from '@/routes'
+import { LAYOUT_MESSAGES } from '@/components/Layout/messages'
+import { useMessages } from '@/i18n/locale'
 
 const LINK =
   'inline-block text-kicker font-semibold uppercase leading-[44px] underline-offset-4 transition-colors hover:text-rubric hover:underline'
@@ -17,26 +19,27 @@ const LINK =
  * capitals between middle dots, which become a plain list on a phone.
  */
 export default function Footer() {
+  const t = useMessages(LAYOUT_MESSAGES)
   return (
     <footer className="mt-12 sm:mt-[4.5rem]">
       <DoubleRule />
       <div className="flex flex-wrap items-center justify-between gap-x-8 gap-y-2 pb-3 pt-3.5 sm:pb-7">
         <p className="text-heading font-bold">{brand.fullName}</p>
-        <nav aria-label="Pied de page">
+        <nav aria-label={t.footer}>
           <ul className="flex flex-col items-start sm:flex-row sm:flex-wrap sm:items-center">
             <li>
               <Link to={ROUTES.legal} className={LINK}>
-                Mentions légales
+                {t.legal}
               </Link>
             </li>
             <li className="sm:before:mx-3.5 sm:before:font-bold sm:before:text-ink-faint sm:before:content-['·']">
               <Link to={ROUTES.privacy} className={LINK}>
-                Confidentialité
+                {t.privacy}
               </Link>
             </li>
             <li className="sm:before:mx-3.5 sm:before:font-bold sm:before:text-ink-faint sm:before:content-['·']">
               <a href={brand.sourceUrl} target="_blank" rel="noreferrer" className={LINK}>
-                Code source (AGPL)
+                {t.source}
               </a>
             </li>
           </ul>
