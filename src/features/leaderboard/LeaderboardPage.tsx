@@ -3,7 +3,8 @@ import { PageHeader, Spinner, Tag } from '@/components/UI'
 import Alert from '@/components/UI/Alert'
 import PlayerAvatar from '@/components/UI/PlayerAvatar'
 import { ToggleGroup, ToggleGroupItem } from '@/components/UI/ToggleGroup'
-import { CHAMPION_LABELS, type ChampionType } from '@/features/hunt/board'
+import type { ChampionType } from '@/features/hunt/board'
+import { CHAMPION_LABELS } from '@/features/hunt/championLabels'
 import ReportPhoto from '@/features/leaderboard/ReportPhoto'
 import {
   useLeaderboard,

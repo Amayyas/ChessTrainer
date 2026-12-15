@@ -1,4 +1,6 @@
 import KeyboardField from '@/components/Board/KeyboardField'
+import { HUNT_MESSAGES } from '@/features/hunt/messages'
+import { useMessages } from '@/i18n/locale'
 
 export interface SquareInputProps {
   /** The squares the champion can reach; none while it reappears. */
@@ -10,8 +12,6 @@ export interface SquareInputProps {
   className?: string
 }
 
-const NBSP = '\u00a0'
-
 /**
  * The Hunt's keyboard: the champion has one piece to move, so the field takes
  * only the square to go to, in either case.
@@ -22,26 +22,24 @@ export default function SquareInput({
   onMove,
   className,
 }: SquareInputProps) {
+  const t = useMessages(HUNT_MESSAGES).keyboard
   return (
     <KeyboardField
-      label="Jouer au clavier"
-      example="Tapez la case où aller, par exemple d5."
+      label={t.label}
+      example={t.example}
       enabled={moves.length > 0}
       position={championSquare ?? ''}
       className={className}
       onSubmit={(text) => {
         if (!championSquare) {
-          return { message: 'Votre pièce reparaît dans un instant.', invalid: false }
+          return { message: t.reappearing, invalid: false }
         }
         const square = text.trim().toLowerCase()
         if (!/^[a-h][1-8]$/.test(square)) {
-          return {
-            message: `«${NBSP}${text.trim()}${NBSP}» n’est pas une case${NBSP}: tapez sa colonne puis sa rangée, par exemple d5.`,
-            invalid: true,
-          }
+          return { message: t.notASquare(text.trim()), invalid: true }
         }
         if (!moves.includes(square)) {
-          return { message: `Votre pièce ne peut pas aller en ${square}.`, invalid: true }
+          return { message: t.unreachable(square), invalid: true }
         }
         return onMove(square) ? 'played' : 'refused'
       }}

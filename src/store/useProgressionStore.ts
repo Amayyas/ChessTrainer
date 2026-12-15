@@ -2,6 +2,8 @@ import { create } from 'zustand'
 import { persist } from 'zustand/middleware'
 import { earnedBadgeIds } from '@/features/progression/badges'
 import type { Scoreboard } from '@/features/hunt/scoring'
+import type { ChampionType } from '@/features/hunt/board'
+import { CHAMPION_LABELS } from '@/features/hunt/championLabels'
 import {
   appendEntry,
   mergeHistories,
@@ -170,7 +172,7 @@ interface ProgressionState {
 
   recordBattle: (input: BattleOutcomeInput) => void
   recordPuzzle: (input: { flawless: boolean; streak: number }) => void
-  recordHunt: (input: { score: number; captures: number; championLabel: string }) => void
+  recordHunt: (input: { score: number; captures: number; champion: ChampionType }) => void
   recordCoachAnalysis: (input: {
     battleAccuracy: number | null
     /** Present only for a battle handed over for review. */
@@ -334,10 +336,13 @@ export const useProgressionStore = create<ProgressionState>()(
           )
         },
 
-        recordHunt: ({ score, captures, championLabel }) => {
+        recordHunt: ({ score, captures, champion }) => {
           award(
             huntXp(score),
-            { kind: 'hunt', label: `Chasse terminée : ${score} pts (${championLabel})` },
+            {
+              kind: 'hunt',
+              label: `Chasse terminée : ${score} pts (${CHAMPION_LABELS[champion]})`,
+            },
             (stats) => ({
               ...stats,
               bestHuntScore: Math.max(stats.bestHuntScore, score),
