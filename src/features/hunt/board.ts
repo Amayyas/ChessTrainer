@@ -166,6 +166,12 @@ export function isInDanger(championSquare: string, enemies: EnemyBoard): boolean
   return threateningEnemies(championSquare, enemies).length > 0
 }
 
+/** 0 or 1, the square's colour. A bishop never leaves the one it stands on. */
+function colourOf(square: string): number {
+  const { file, rank } = fromSquare(square)
+  return (file + rank) % 2
+}
+
 /** Free squares no enemy covers — where the champion can safely respawn. */
 export function safeSquares(enemies: EnemyBoard): string[] {
   const coverage = enemyCoverage(enemies)
@@ -183,18 +189,25 @@ function pick<T>(items: readonly T[], rng: Rng): T | null {
  * A square for a new enemy: free, not the champion's, and — as the mode
  * needs — not an immediate ambush, meaning the newcomer must not already
  * attack the champion.
+ *
+ * Against a bishop champion, an enemy bishop only spawns on the champion's
+ * colour. Neither ever changes colour, so one on the other colour could never
+ * be caught, and would hold a slot on the board for good.
  */
 export function spawnSquareFor(
   piece: EnemyType,
   enemies: EnemyBoard,
   championSquare: string,
+  champion: ChampionType | null = null,
   rng: Rng = Math.random,
 ): string | null {
+  const sameColourOnly = piece === 'b' && champion === 'b'
   const occupied = new Set(enemies.keys())
   occupied.add(championSquare)
 
   const candidates = ALL_SQUARES.filter((square) => {
     if (occupied.has(square)) return false
+    if (sameColourOnly && colourOf(square) !== colourOf(championSquare)) return false
     const withNewcomer = new Set(occupied)
     withNewcomer.add(square)
     return !attackedSquares(piece, square, withNewcomer).includes(championSquare)
@@ -238,13 +251,27 @@ export function chooseEnemyMove(
   return pick(targets, rng)
 }
 
-/** A safe respawn square for the champion, preferring squares far from enemies. */
-export function respawnSquare(enemies: EnemyBoard, rng: Rng = Math.random): string | null {
-  const safe = safeSquares(enemies)
+/**
+ * A safe respawn square for the champion, preferring squares far from enemies.
+ *
+ * A bishop comes back on the colour of `eatenSquare`, the square it was eaten
+ * on: on the other one, every enemy bishop on the board, all spawned on its
+ * old colour, would be out of its reach.
+ */
+export function respawnSquare(
+  enemies: EnemyBoard,
+  champion: ChampionType | null = null,
+  eatenSquare: string | null = null,
+  rng: Rng = Math.random,
+): string | null {
+  const keepColourOf = champion === 'b' ? eatenSquare : null
+  const allowed = (square: string) =>
+    keepColourOf === null || colourOf(square) === colourOf(keepColourOf)
+  const safe = safeSquares(enemies).filter(allowed)
   if (safe.length === 0) {
     // Everything is covered: fall back to any free square.
     return pick(
-      ALL_SQUARES.filter((square) => !enemies.has(square)),
+      ALL_SQUARES.filter((square) => !enemies.has(square) && allowed(square)),
       rng,
     )
   }

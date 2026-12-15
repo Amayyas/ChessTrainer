@@ -13,6 +13,7 @@ import {
   spawnSquareFor,
   threateningEnemies,
   toSquare,
+  type ChampionType,
   type EnemyType,
 } from '@/features/hunt/board'
 import { piecesOf } from '@/utils/fen'
@@ -141,7 +142,7 @@ describe('safeSquares and respawnSquare', () => {
 
   it('respawns on a square no enemy covers', () => {
     const enemies = board({ d4: 'q', h8: 'n' })
-    const square = respawnSquare(enemies, () => 0.5)!
+    const square = respawnSquare(enemies, null, null, () => 0.5)!
     expect(safeSquares(enemies)).toContain(square)
   })
 
@@ -157,7 +158,7 @@ describe('safeSquares and respawnSquare', () => {
       g7: 'q',
       h8: 'q',
     })
-    const square = respawnSquare(enemies, () => 0.5)
+    const square = respawnSquare(enemies, null, null, () => 0.5)
     expect(square).not.toBeNull()
     expect(enemies.has(square!)).toBe(false)
   })
@@ -179,6 +180,50 @@ describe('spawnSquareFor', () => {
       const square = spawnSquareFor('n', enemies, 'd4')!
       expect(['a1', 'h8', 'd4']).not.toContain(square)
     }
+  })
+})
+
+/** 0 or 1: a bishop never leaves the colour it stands on. */
+const colourOf = (square: string) => {
+  const { file, rank } = fromSquare(square)
+  return (file + rank) % 2
+}
+
+describe('a bishop champion and the square colours', () => {
+  it('spawns enemy bishops only where the bishop champion can reach them', () => {
+    // A bishop never changes colour, and neither does an enemy bishop: one on
+    // the other colour could never be caught, and would hold its slot for good.
+    for (let i = 0; i < 200; i += 1) {
+      const square = spawnSquareFor('b', board({}), 'd4', 'b')!
+      expect(colourOf(square)).toBe(colourOf('d4'))
+    }
+  })
+
+  it('places other enemies, and bishops against other champions, on either colour', () => {
+    const colours = (piece: EnemyType, champion: ChampionType) =>
+      new Set(
+        Array.from({ length: 200 }, () =>
+          colourOf(spawnSquareFor(piece, board({}), 'd4', champion)!),
+        ),
+      )
+    expect(colours('n', 'b').size).toBe(2)
+    expect(colours('b', 'q').size).toBe(2)
+  })
+
+  it('brings the bishop champion back on the colour it was eaten on', () => {
+    // Back on the other colour, every enemy bishop already placed would be out
+    // of its reach, and every later one on its old colour too.
+    for (let i = 0; i < 200; i += 1) {
+      const square = respawnSquare(board({ h8: 'n' }), 'b', 'e4')!
+      expect(colourOf(square)).toBe(colourOf('e4'))
+    }
+  })
+
+  it('brings any other champion back on either colour', () => {
+    const colours = new Set(
+      Array.from({ length: 200 }, () => colourOf(respawnSquare(board({ h8: 'n' }), 'q', 'e4')!)),
+    )
+    expect(colours.size).toBe(2)
   })
 })
 
