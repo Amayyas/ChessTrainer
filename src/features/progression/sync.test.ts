@@ -1,5 +1,11 @@
-import { describe, expect, it } from 'vitest'
-import { rowToSnapshot, snapshotKey, snapshotToRow } from '@/features/progression/sync'
+import { afterEach, describe, expect, it, vi } from 'vitest'
+import {
+  rowFingerprint,
+  rowToSnapshot,
+  snapshotKey,
+  snapshotToRow,
+  syncFingerprint,
+} from '@/features/progression/sync'
 import { emptyCounters } from '@/features/progression/challenges'
 import { EMPTY_PROGRESS as EMPTY_PUZZLE_PROGRESS } from '@/features/puzzle/progress'
 import type { ProgressionRow } from '@/lib/supabase'
@@ -399,5 +405,65 @@ describe('normalising the day and the feed', () => {
       row({ activity_feed: [older, null, { id: 'c' }, { ...newer, kind: 'inventé' }, newer] }),
     ).activities
     expect(feed.map((entry) => entry.id)).toEqual(['b', 'a'])
+  })
+})
+
+describe('syncFingerprint', () => {
+  /** Every object's keys in reverse order, as jsonb may hand them back. */
+  function reorder(value: unknown): unknown {
+    if (Array.isArray(value)) return value.map(reorder)
+    if (typeof value !== 'object' || value === null) return value
+    return Object.fromEntries(
+      Object.keys(value)
+        .sort()
+        .reverse()
+        .map((key) => [key, reorder((value as Record<string, unknown>)[key])]),
+    )
+  }
+
+  const snapshot: ProgressionSnapshot = {
+    xp: 420,
+    stats: { ...EMPTY_STATS, gamesWon: 3 },
+    unlockedBadges: ['first-win'],
+    huntScores: {
+      q: [{ champion: 'q', score: 300, captures: 5, playedAt: '2026-10-01T10:00:00.000Z' }],
+    },
+    puzzleProgress: { ...EMPTY_PUZZLE_PROGRESS, streak: 2, seenPuzzleIds: ['a', 'b'] },
+    accuracyHistory: [],
+    daily: emptyCounters(),
+    activities: [],
+  }
+
+  it('matches the row that snapshot reads back as, whatever order jsonb keeps', () => {
+    const stored = reorder(snapshotToRow('player-1', snapshot)) as ProgressionRow
+    // The control: spelled differently, so the plain key cannot see they agree.
+    expect(snapshotKey(rowToSnapshot(stored))).not.toBe(snapshotKey(snapshot))
+    expect(syncFingerprint(rowToSnapshot(stored))).toBe(syncFingerprint(snapshot))
+  })
+
+  it('tells a changed snapshot apart', () => {
+    expect(syncFingerprint({ ...snapshot, xp: 421 })).not.toBe(syncFingerprint(snapshot))
+  })
+})
+
+describe('rowFingerprint', () => {
+  afterEach(() => {
+    vi.useRealTimers()
+  })
+
+  it('agrees with syncFingerprint for a row that carries its day', () => {
+    const dated = row({ xp: 50, daily_counters: { ...emptyCounters(), day: '2026-12-01' } })
+    expect(rowFingerprint(dated)).toBe(syncFingerprint(rowToSnapshot(dated)))
+  })
+
+  it('stays the same across days for a row with no valid day', () => {
+    const undated = row({ xp: 50, daily_counters: {} })
+    vi.useFakeTimers({ now: new Date('2026-12-01T12:00:00') })
+    const before = rowFingerprint(undated)
+    const readBefore = syncFingerprint(rowToSnapshot(undated))
+    vi.setSystemTime(new Date('2026-12-02T12:00:00'))
+    // The control: what the row reads as did move with the date.
+    expect(syncFingerprint(rowToSnapshot(undated))).not.toBe(readBefore)
+    expect(rowFingerprint(undated)).toBe(before)
   })
 })
