@@ -9,6 +9,7 @@ import { levelFromXp } from '@/features/progression/levels'
 import { useProgressionStore } from '@/store/useProgressionStore'
 import { formatPercent } from '@/utils/format'
 import { HOME_MESSAGES } from '@/features/home/messages'
+import { sayActivity } from '@/features/progression/activity'
 import { PROGRESSION_MESSAGES } from '@/features/progression/messages'
 import { useLocale, useMessages } from '@/i18n/locale'
 
@@ -104,7 +105,7 @@ export default function HomePage() {
                       <span aria-hidden="true" className="font-figurine">
                         {ACTIVITY_GLYPHS[activity.kind]}
                       </span>
-                      <span className="truncate">{activity.label}</span>
+                      <span className="truncate">{sayActivity(activity.label, locale)}</span>
                     </span>
                     <span className="shrink-0 text-caption font-semibold tabular-nums lining-nums">
                       +{activity.xp} XP

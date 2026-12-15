@@ -4,6 +4,7 @@ import { earnedBadgeIds } from '@/features/progression/badges'
 import type { Scoreboard } from '@/features/hunt/scoring'
 import type { ChampionType } from '@/features/hunt/board'
 import { CHAMPION_LABELS } from '@/features/hunt/championLabels'
+import { ACTIVITY_TEXT } from '@/features/progression/activityText'
 import {
   appendEntry,
   mergeHistories,
@@ -36,7 +37,7 @@ export type ActivityKind = (typeof ACTIVITY_KINDS)[number]
 export interface Activity {
   id: string
   kind: ActivityKind
-  /** French sentence shown in the dashboard feed. */
+  /** The French sentence, as every client stores it; said in the reader's language when shown. */
   label: string
   xp: number
   at: string
@@ -297,12 +298,7 @@ export const useProgressionStore = create<ProgressionState>()(
               : outcome === 'draw'
                 ? XP_REWARDS.battleDraw
                 : XP_REWARDS.battleLoss
-          const label =
-            outcome === 'win'
-              ? `Victoire contre l'IA (${levelLabel})`
-              : outcome === 'draw'
-                ? `Nulle contre l'IA (${levelLabel})`
-                : `Défaite contre l'IA (${levelLabel})`
+          const label = ACTIVITY_TEXT.fr.battle[outcome](levelLabel)
 
           award(
             xp,
@@ -325,7 +321,10 @@ export const useProgressionStore = create<ProgressionState>()(
           const xp = XP_REWARDS.puzzleSolved + (flawless ? XP_REWARDS.puzzleFlawless : 0)
           award(
             xp,
-            { kind: 'puzzle', label: flawless ? `Puzzle résolu sans faute` : `Puzzle résolu` },
+            {
+              kind: 'puzzle',
+              label: flawless ? ACTIVITY_TEXT.fr.flawlessPuzzle : ACTIVITY_TEXT.fr.puzzle,
+            },
             (stats) => ({
               ...stats,
               puzzlesSolved: stats.puzzlesSolved + 1,
@@ -339,10 +338,7 @@ export const useProgressionStore = create<ProgressionState>()(
         recordHunt: ({ score, captures, champion }) => {
           award(
             huntXp(score),
-            {
-              kind: 'hunt',
-              label: `Chasse terminée : ${score} pts (${CHAMPION_LABELS[champion]})`,
-            },
+            { kind: 'hunt', label: ACTIVITY_TEXT.fr.hunt(score, CHAMPION_LABELS[champion]) },
             (stats) => ({
               ...stats,
               bestHuntScore: Math.max(stats.bestHuntScore, score),
@@ -359,7 +355,7 @@ export const useProgressionStore = create<ProgressionState>()(
         recordCoachAnalysis: ({ battleAccuracy, battle }) => {
           award(
             XP_REWARDS.coachGameAnalysed,
-            { kind: 'coach', label: 'Partie analysée dans le Coach' },
+            { kind: 'coach', label: ACTIVITY_TEXT.fr.coach },
             (stats) => {
               // Only a reviewed battle carries an accuracy. A game played in the
               // coach itself passes null and moves no statistic: both sides are
