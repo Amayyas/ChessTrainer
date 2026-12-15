@@ -1,7 +1,9 @@
 import { fireEvent, render, screen, waitFor } from '@testing-library/react'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import UsernameForm from '@/features/profile/UsernameForm'
-import { USERNAME_TAKEN } from '@/lib/username'
+import { USERNAME_TEXT } from '@/lib/username'
+
+const USERNAME_TAKEN = USERNAME_TEXT.fr.taken
 import { useAuthStore } from '@/store/useAuthStore'
 
 const checkUsername = vi.fn()
@@ -55,7 +57,7 @@ describe('UsernameForm', () => {
     // Free when asked, taken by the time of the write: the race the question
     // cannot close, which the unique index does.
     updateProfile.mockImplementation(async () => {
-      useAuthStore.setState({ error: USERNAME_TAKEN })
+      useAuthStore.setState({ error: 'taken' })
       return false
     })
     render(<UsernameForm current="magnus" />)
@@ -69,7 +71,7 @@ describe('UsernameForm', () => {
     // The field is unchanged after a failure, so the retry comes without an
     // edit — which is what cleared the message before.
     updateProfile.mockImplementationOnce(async () => {
-      useAuthStore.setState({ error: 'Une erreur est survenue. Réessayez dans un instant.' })
+      useAuthStore.setState({ error: 'unknown' })
       return false
     })
     render(<UsernameForm current="magnus" />)

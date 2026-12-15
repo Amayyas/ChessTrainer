@@ -4,11 +4,14 @@ import { Button } from '@/components/UI'
 import Input from '@/components/UI/Input'
 import { INLINE_LINK, INLINE_LINK_PLAIN } from '@/components/UI/link'
 import AuthLayout from '@/features/auth/AuthLayout'
+import { ACCOUNT_MESSAGES } from '@/features/auth/messages'
+import { useMessages } from '@/i18n/locale'
 import { ROUTES } from '@/routes'
 import { useAuthStore } from '@/store/useAuthStore'
 import { cn } from '@/utils/cn'
 
 export default function LoginPage() {
+  const t = useMessages(ACCOUNT_MESSAGES)
   const signIn = useAuthStore((state) => state.signIn)
   const navigate = useNavigate()
   const location = useLocation()
@@ -29,20 +32,20 @@ export default function LoginPage() {
 
   return (
     <AuthLayout
-      title="Connexion"
-      subtitle="Retrouvez votre progression et le classement mondial."
+      title={t.login.title}
+      subtitle={t.login.subtitle}
       footer={
         <>
-          Pas encore de compte ?{' '}
+          {t.login.noAccount}{' '}
           <Link to={ROUTES.register} className={INLINE_LINK}>
-            Créer un compte
+            {t.login.register}
           </Link>
         </>
       }
     >
       <form onSubmit={submit} className="flex flex-col gap-3">
         <label className="block">
-          <span className="mb-1.5 block text-caption font-semibold">Email</span>
+          <span className="mb-1.5 block text-caption font-semibold">{t.email}</span>
           <Input
             type="email"
             required
@@ -52,7 +55,7 @@ export default function LoginPage() {
           />
         </label>
         <label className="block">
-          <span className="mb-1.5 block text-caption font-semibold">Mot de passe</span>
+          <span className="mb-1.5 block text-caption font-semibold">{t.password}</span>
           <Input
             type="password"
             required
@@ -62,13 +65,13 @@ export default function LoginPage() {
           />
         </label>
         <Button type="submit" fullWidth isLoading={isSubmitting}>
-          Se connecter
+          {t.login.submit}
         </Button>
         <Link
           to={ROUTES.forgotPassword}
           className={cn(INLINE_LINK_PLAIN, 'text-center text-caption')}
         >
-          Mot de passe oublié ?
+          {t.login.forgot}
         </Link>
       </form>
     </AuthLayout>

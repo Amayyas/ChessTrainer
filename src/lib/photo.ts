@@ -1,3 +1,4 @@
+import { defineMessages } from '@/i18n/locale'
 import { supabase } from '@/lib/supabase'
 import { MAX_PHOTO_BYTES, type PhotoErrorCode } from '../../supabase/functions/profile-photo/rules'
 
@@ -45,17 +46,34 @@ export function photoUrl(path: string): string | null {
   return supabase?.storage.from('avatars').getPublicUrl(path).data.publicUrl ?? null
 }
 
-/** What went wrong, for the player. `unreadable` is the browser's own failure. */
-export const PHOTO_MESSAGES: Record<PhotoErrorCode | 'unreadable', string> = {
-  unreadable: "Cette image n'a pas pu être lue. Essayez une autre photo.",
-  unauthenticated: 'Votre session a expiré. Reconnectez-vous, puis réessayez.',
-  not_jpeg: "Cette image n'a pas pu être lue. Essayez une autre photo.",
-  too_large: 'Cette photo est trop lourde, même réduite. Essayez-en une autre.',
-  rate_limited: "Trop d'essais en une heure. Réessayez un peu plus tard.",
-  under_review:
-    'Votre photo précédente a été signalée et attend une vérification. Vous pourrez en envoyer une nouvelle ensuite.',
-  refused: "Cette photo n'a pas été acceptée : elle ne respecte pas les règles du site.",
-  unavailable:
-    'La vérification des photos est indisponible pour le moment. Réessayez dans un instant.',
-  failed: 'Une erreur est survenue. Réessayez dans un instant.',
-}
+/** What can go wrong with a photo: the function's answers, and `unreadable`, the browser's own. */
+export type PhotoFailure = PhotoErrorCode | 'unreadable'
+
+/** Each failure in the player's words, in each language. */
+export const PHOTO_MESSAGES = defineMessages({
+  fr: {
+    unreadable: "Cette image n'a pas pu être lue. Essayez une autre photo.",
+    unauthenticated: 'Votre session a expiré. Reconnectez-vous, puis réessayez.',
+    not_jpeg: "Cette image n'a pas pu être lue. Essayez une autre photo.",
+    too_large: 'Cette photo est trop lourde, même réduite. Essayez-en une autre.',
+    rate_limited: "Trop d'essais en une heure. Réessayez un peu plus tard.",
+    under_review:
+      'Votre photo précédente a été signalée et attend une vérification. Vous pourrez en envoyer une nouvelle ensuite.',
+    refused: "Cette photo n'a pas été acceptée : elle ne respecte pas les règles du site.",
+    unavailable:
+      'La vérification des photos est indisponible pour le moment. Réessayez dans un instant.',
+    failed: 'Une erreur est survenue. Réessayez dans un instant.',
+  } as Record<PhotoFailure, string>,
+  en: {
+    unreadable: 'This image could not be read. Try another photo.',
+    unauthenticated: 'Your session has expired. Sign in again, then try again.',
+    not_jpeg: 'This image could not be read. Try another photo.',
+    too_large: 'This photo is too large, even reduced. Try another one.',
+    rate_limited: 'Too many attempts in an hour. Try again a little later.',
+    under_review:
+      'Your previous photo was reported and is awaiting review. You can send a new one after that.',
+    refused: 'This photo was not accepted: it breaks the site’s rules.',
+    unavailable: 'Photo checking is unavailable right now. Try again in a moment.',
+    failed: 'Something went wrong. Try again in a moment.',
+  },
+})

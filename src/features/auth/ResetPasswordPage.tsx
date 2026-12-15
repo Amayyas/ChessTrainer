@@ -5,6 +5,8 @@ import Alert from '@/components/UI/Alert'
 import Input from '@/components/UI/Input'
 import { INLINE_LINK } from '@/components/UI/link'
 import AuthLayout from '@/features/auth/AuthLayout'
+import { ACCOUNT_MESSAGES } from '@/features/auth/messages'
+import { useMessages } from '@/i18n/locale'
 import { ROUTES } from '@/routes'
 import { useAuthStore } from '@/store/useAuthStore'
 
@@ -21,23 +23,24 @@ const MIN_LENGTH = 6
  * change-password page — including Google accounts with no password to change.
  */
 export default function ResetPasswordPage() {
+  const t = useMessages(ACCOUNT_MESSAGES)
   const updatePassword = useAuthStore((state) => state.updatePassword)
   const isReady = useAuthStore((state) => state.isReady)
   const isRecovering = useAuthStore((state) => state.isRecovering)
   const navigate = useNavigate()
   const [password, setPassword] = useState('')
   const [confirmation, setConfirmation] = useState('')
-  const [localError, setLocalError] = useState<string | null>(null)
+  const [localError, setLocalError] = useState<'tooShort' | 'mismatch' | null>(null)
   const [isSubmitting, setIsSubmitting] = useState(false)
 
   const submit = async (event: FormEvent) => {
     event.preventDefault()
     if (password.length < MIN_LENGTH) {
-      setLocalError(`Le mot de passe doit faire au moins ${MIN_LENGTH} caractères.`)
+      setLocalError('tooShort')
       return
     }
     if (password !== confirmation) {
-      setLocalError('Les deux mots de passe ne correspondent pas.')
+      setLocalError('mismatch')
       return
     }
     setLocalError(null)
@@ -49,29 +52,32 @@ export default function ResetPasswordPage() {
 
   return (
     <AuthLayout
-      title="Nouveau mot de passe"
-      subtitle="Choisissez un mot de passe, vous serez connecté aussitôt."
+      title={t.reset.title}
+      subtitle={t.reset.subtitle}
       showGoogle={false}
       footer={
         <Link to={ROUTES.login} className={INLINE_LINK}>
-          Retour à la connexion
+          {t.forgot.backToLogin}
         </Link>
       }
     >
       {isReady && !isRecovering ? (
         <Alert>
-          Ce lien n'est plus valide. Les liens de récupération expirent au bout d'une heure et ne
-          servent qu'une fois&nbsp;:{' '}
+          {t.reset.expired}
           <Link to={ROUTES.forgotPassword} className={INLINE_LINK}>
-            demandez-en un nouveau
+            {t.reset.askAgain}
           </Link>
           .
         </Alert>
       ) : (
         <form onSubmit={submit} className="flex flex-col gap-3">
-          {localError && <Alert>{localError}</Alert>}
+          {localError && (
+            <Alert>
+              {localError === 'tooShort' ? t.reset.tooShort(MIN_LENGTH) : t.reset.mismatch}
+            </Alert>
+          )}
           <label className="block">
-            <span className="mb-1.5 block text-caption font-semibold">Nouveau mot de passe</span>
+            <span className="mb-1.5 block text-caption font-semibold">{t.reset.newPassword}</span>
             <Input
               type="password"
               required
@@ -82,7 +88,7 @@ export default function ResetPasswordPage() {
             />
           </label>
           <label className="block">
-            <span className="mb-1.5 block text-caption font-semibold">Confirmation</span>
+            <span className="mb-1.5 block text-caption font-semibold">{t.reset.confirmation}</span>
             <Input
               type="password"
               required
@@ -93,7 +99,7 @@ export default function ResetPasswordPage() {
             />
           </label>
           <Button type="submit" fullWidth isLoading={isSubmitting} disabled={!isReady}>
-            Enregistrer
+            {t.reset.submit}
           </Button>
         </form>
       )}

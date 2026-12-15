@@ -2,6 +2,8 @@ import type { ReactNode } from 'react'
 import { Link } from 'react-router-dom'
 import { Box, Button } from '@/components/UI'
 import Alert from '@/components/UI/Alert'
+import { ACCOUNT_MESSAGES } from '@/features/auth/messages'
+import { useMessages } from '@/i18n/locale'
 import { isSupabaseConfigured } from '@/lib/supabase'
 import { useAuthStore } from '@/store/useAuthStore'
 
@@ -22,6 +24,7 @@ export default function AuthLayout({
   footer,
   showGoogle = true,
 }: AuthLayoutProps) {
+  const t = useMessages(ACCOUNT_MESSAGES)
   const error = useAuthStore((state) => state.error)
   const signInWithGoogle = useAuthStore((state) => state.signInWithGoogle)
 
@@ -31,13 +34,10 @@ export default function AuthLayout({
         <span aria-hidden="true" className="font-figurine text-[2.5rem] leading-none">
           ♜
         </span>
-        <h1 className="mt-3 text-title font-semibold">Comptes indisponibles</h1>
-        <p className="mt-2 text-caption italic text-ink-soft">
-          Aucun serveur n'est configuré sur cette installation. Tous les modes restent jouables en
-          invité ; seul le classement mondial demande un compte.
-        </p>
+        <h1 className="mt-3 text-title font-semibold">{t.unavailable.title}</h1>
+        <p className="mt-2 text-caption italic text-ink-soft">{t.unavailable.body}</p>
         <Button asChild className="mt-5">
-          <Link to="/">Retour à l'accueil</Link>
+          <Link to="/">{t.unavailable.home}</Link>
         </Button>
       </Box>
     )
@@ -50,7 +50,7 @@ export default function AuthLayout({
         <p className="mt-1 text-caption italic text-ink-soft">{subtitle}</p>
       </div>
 
-      {error && <Alert>{error}</Alert>}
+      {error && <Alert>{t.errors[error]}</Alert>}
 
       {children}
 
@@ -58,12 +58,12 @@ export default function AuthLayout({
         <>
           <div className="flex items-center gap-3 text-caption italic text-ink-soft">
             <span className="h-px flex-1 bg-ink/30" />
-            ou
+            {t.or}
             <span className="h-px flex-1 bg-ink/30" />
           </div>
 
           <Button variant="secondary" fullWidth onClick={() => void signInWithGoogle()}>
-            Continuer avec Google
+            {t.google}
           </Button>
         </>
       )}
