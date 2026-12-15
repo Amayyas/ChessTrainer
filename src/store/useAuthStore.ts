@@ -3,7 +3,7 @@ import { create } from 'zustand'
 import type { PhotoFailure } from '@/lib/photo'
 import { isSupabaseConfigured, supabase, type AvatarPiece, type Profile } from '@/lib/supabase'
 import type { UsernameStatus } from '@/lib/username'
-import { ROUTES } from '@/routes'
+import { PATHS, localeOf } from '@/routes'
 import { isPhotoErrorCode } from '../../supabase/functions/profile-photo/rules'
 
 interface AuthState {
@@ -132,6 +132,14 @@ async function photoFailure(error: unknown): Promise<PhotoFailure> {
  * Authentication and the signed-in profile. Every action is
  * a no-op when no backend is configured, so guest play is never blocked.
  */
+/**
+ * The pages in the language the player is reading, for the addresses an email
+ * or a provider sends them back to: an English player lands on English pages.
+ */
+function here() {
+  return PATHS[localeOf(window.location.pathname)]
+}
+
 export const useAuthStore = create<AuthState>()((set, get) => ({
   isReady: !isSupabaseConfigured,
   session: null,
@@ -207,7 +215,7 @@ export const useAuthStore = create<AuthState>()((set, get) => ({
       password,
       options: {
         data: { username },
-        emailRedirectTo: `${window.location.origin}${ROUTES.profile}`,
+        emailRedirectTo: `${window.location.origin}${here().profile}`,
       },
     })
     if (error) {
@@ -234,7 +242,7 @@ export const useAuthStore = create<AuthState>()((set, get) => ({
     set({ error: null })
     const { error } = await supabase.auth.signInWithOAuth({
       provider: 'google',
-      options: { redirectTo: `${window.location.origin}/profile` },
+      options: { redirectTo: `${window.location.origin}${here().profile}` },
     })
     if (error) set({ error: authError(error.message) })
   },
@@ -243,7 +251,7 @@ export const useAuthStore = create<AuthState>()((set, get) => ({
     if (!supabase) return false
     set({ error: null })
     const { error } = await supabase.auth.resetPasswordForEmail(email, {
-      redirectTo: `${window.location.origin}${ROUTES.resetPassword}`,
+      redirectTo: `${window.location.origin}${here().resetPassword}`,
     })
     // No filtering on the message: Supabase already answers an unknown address
     // with success, so anything that comes back here is a real failure — a bad
