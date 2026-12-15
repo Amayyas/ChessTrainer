@@ -5,6 +5,7 @@ import Input from '@/components/UI/Input'
 import StatusLine from '@/components/UI/StatusLine'
 import { ToggleGroup, ToggleGroupItem } from '@/components/UI/ToggleGroup'
 import GameSummary from '@/features/coach/GameSummary'
+import OpeningNote from '@/features/coach/OpeningNote'
 import QualityLegend from '@/features/coach/QualityLegend'
 import ShareDiagram from '@/features/share/ShareDiagram'
 import { useCoachPageState } from '@/features/coach/useCoachPageState'
@@ -167,6 +168,10 @@ export default function CoachPage() {
                   )}
                 </div>
               </section>
+            )}
+
+            {coach.opening && (
+              <OpeningNote reading={coach.opening} sanMoves={coach.viewMoves.map((m) => m.san)} />
             )}
 
             <section aria-labelledby="t-moves">

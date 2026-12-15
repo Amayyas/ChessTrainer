@@ -3,6 +3,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { useLocation } from 'react-router-dom'
 import type { BattleOutcome } from '@/features/battle/useBattleGame'
 import { useCoachAnalysis } from '@/features/coach/useCoachAnalysis'
+import { useOpening } from '@/features/coach/useOpening'
 import { collectMistakes } from '@/features/puzzle/collectMistakes'
 import { addMistakes } from '@/features/puzzle/mistakes'
 import { dayKey } from '@/features/puzzle/progress'
@@ -135,6 +136,13 @@ export function useCoachPageState() {
   const insight = inReplay
     ? analysis.analysisAt(viewFen)
     : { eval: analysis.currentEval, bestMove: analysis.bestMove }
+
+  // The opening as of the position on the board: in replay, the moves up to it.
+  const viewMoves = useMemo(
+    () => (inReplay ? game.history.slice(0, replayPly) : game.history),
+    [game.history, inReplay, replayPly],
+  )
+  const opening = useOpening(viewMoves)
 
   const viewLastMove =
     inReplay && replayPly > 0
@@ -306,6 +314,8 @@ export function useCoachPageState() {
 
     viewFen,
     viewLastMove,
+    viewMoves,
+    opening,
     insight,
     arrows,
     statusLabel,
