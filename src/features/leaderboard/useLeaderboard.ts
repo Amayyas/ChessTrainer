@@ -38,7 +38,8 @@ export function periodStart(period: LeaderboardPeriod, now: Date = new Date()): 
 export function useLeaderboard(piece: LeaderboardPiece, period: LeaderboardPeriod) {
   const [rows, setRows] = useState<LeaderboardRow[]>([])
   const [isLoading, setIsLoading] = useState(true)
-  const [error, setError] = useState<string | null>(null)
+  // Whether the last load failed; the page says so in the reader's language.
+  const [failed, setFailed] = useState(false)
 
   // Bumped by each load, so an answer for a filter no longer selected, which
   // can come back after the current one, is dropped rather than shown.
@@ -63,12 +64,12 @@ export function useLeaderboard(piece: LeaderboardPiece, period: LeaderboardPerio
     })
     if (request !== latest.current) return
     if (queryError) {
-      setError("Le classement n'a pas pu être chargé.")
+      setFailed(true)
       setIsLoading(false)
       return
     }
 
-    setError(null)
+    setFailed(false)
     setRows(
       (data ?? []).map((row) => ({
         id: row.id,
@@ -113,5 +114,5 @@ export function useLeaderboard(piece: LeaderboardPiece, period: LeaderboardPerio
     }
   }, [])
 
-  return { rows, isLoading, error, reload: load }
+  return { rows, isLoading, failed, reload: load }
 }

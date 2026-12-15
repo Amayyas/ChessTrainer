@@ -1,0 +1,51 @@
+import { defineMessages } from '@/i18n/locale'
+
+/** The worldwide leaderboard and the photo report, said in each language. */
+export const LEADERBOARD_MESSAGES = defineMessages({
+  fr: {
+    title: 'Classement mondial',
+    subtitle: 'Les meilleurs scores de la Chasse aux Pièces, mis à jour en direct.',
+    live: 'Temps réel',
+    allPieces: 'Toutes',
+    periods: { today: "Aujourd'hui", week: 'Cette semaine', all: 'Tous les temps' },
+    byPiece: 'Filtrer par pièce',
+    byPeriod: 'Filtrer par période',
+    loadFailed: "Le classement n'a pas pu être chargé.",
+    loading: 'Chargement du classement',
+    empty: 'Aucun score sur cette période. Lancez une manche de Chasse pour ouvrir le classement.',
+    you: 'vous',
+    captures: (captures: number) => `${captures} captures`,
+    report: {
+      done: 'Photo signalée. Merci.',
+      reportOf: (username: string) => `Signaler la photo de ${username}`,
+      action: 'Signaler la photo',
+      failed: "Le signalement n'est pas parti. Réessayez.",
+      confirm: 'Signaler cette photo comme inappropriée ?',
+      send: 'Signaler',
+      cancel: 'Annuler',
+    },
+  },
+  en: {
+    title: 'Worldwide leaderboard',
+    subtitle: 'The best Piece Hunt scores, updated live.',
+    live: 'Live',
+    allPieces: 'All',
+    periods: { today: 'Today', week: 'This week', all: 'All time' },
+    byPiece: 'Filter by piece',
+    byPeriod: 'Filter by period',
+    loadFailed: 'The leaderboard could not be loaded.',
+    loading: 'Loading the leaderboard',
+    empty: 'No scores in this period. Play a round of the Hunt to open the leaderboard.',
+    you: 'you',
+    captures: (captures: number) => `${captures} capture${captures === 1 ? '' : 's'}`,
+    report: {
+      done: 'Photo reported. Thank you.',
+      reportOf: (username: string) => `Report ${username}’s photo`,
+      action: 'Report the photo',
+      failed: 'The report did not go through. Try again.',
+      confirm: 'Report this photo as inappropriate?',
+      send: 'Report',
+      cancel: 'Cancel',
+    },
+  },
+})
