@@ -13,7 +13,7 @@ export interface UseStockfish {
   isReady: boolean
   /**
    * True when the engine could not be loaded: its download failed, or it never
-   * answered. Nothing tries again by itself, so a page says so and offers
+   * answered, at first or after a stuck search had it replaced. Nothing tries again by itself, so a page says so and offers
    * {@link UseStockfish.retry} rather than showing "loading" for good.
    */
   hasFailed: boolean
@@ -84,8 +84,21 @@ export function useStockfish({
       const engine = engineRef.current
       if (!engine) return null
 
+      const mount = mounted.current
       setIsAnalyzing(true)
       try {
+        try {
+          // Resolves at once while the worker lives. After a timeout recycled
+          // it, this boots the replacement, and a replacement that never
+          // answers means the engine is down, not that this search failed.
+          await engine.init()
+        } catch {
+          if (mounted.current === mount && engineRef.current === engine) {
+            setIsReady(false)
+            setHasFailed(true)
+          }
+          return null
+        }
         return await engine.analyze(fen, overrideDepth ?? depth)
       } catch {
         return null

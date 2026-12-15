@@ -175,7 +175,9 @@ export function useBattleGame(): UseBattleGame {
     if (phase === 'playing' && game.sanHistory.length === 0) clockStart('w')
   }, [phase, deal, game.sanHistory.length, clockStart])
 
-  const isEngineStalled = engineFailures >= MAX_ENGINE_FAILURES
+  // An engine that failed to come back after a stuck search answers nothing
+  // more; counting refusals would never get there, since none are asked for.
+  const isEngineStalled = engineFailures >= MAX_ENGINE_FAILURES || hasFailed
 
   // An engine that stopped answering has not lost on time, and the player has
   // not won: stop the clock rather than let it decide a game nobody played.

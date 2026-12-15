@@ -15,6 +15,9 @@ const engines = vi.hoisted(() => ({
 
 vi.mock('@/engine/stockfishEngine', () => ({
   StockfishEngine: class {
+    analyze() {
+      return Promise.resolve({ bestMove: 'e2e4' })
+    }
     init() {
       const answer = engines.answers[Math.min(engines.calls, engines.answers.length - 1)]
       engines.calls += 1
@@ -64,5 +67,23 @@ describe('useStockfish', () => {
     act(() => result.current.retry())
 
     expect(engines.calls).toBe(1)
+  })
+
+  it('reports a replacement worker that never answered, and offers the retry', async () => {
+    // A stuck search has the worker recycled; the next analyze() boots its
+    // replacement. When that one fails, the page used to keep showing a ready
+    // engine with nothing to try again.
+    engines.answers = ['ready', 'fail', 'ready']
+    const { result } = renderHook(() => useStockfish())
+    await waitFor(() => expect(result.current.isReady).toBe(true))
+
+    await act(async () => {
+      expect(await result.current.analyze('fen')).toBeNull()
+    })
+    expect(result.current.hasFailed).toBe(true)
+    expect(result.current.isReady).toBe(false)
+
+    act(() => result.current.retry())
+    await waitFor(() => expect(result.current.isReady).toBe(true))
   })
 })
