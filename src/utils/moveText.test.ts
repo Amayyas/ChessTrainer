@@ -12,17 +12,17 @@ import { FRENCH_LETTERS, type PieceLetter } from '@/utils/notation'
 /** A position as the board hands it over, from a chess.js game. */
 function positionOf(fen: string): MovePosition & { moves: Move[] } {
   const chess = new Chess(fen)
+  const moves = chess.moves({ verbose: true })
+  // The position never changes, and asking chess.js per square for every move
+  // read ran these tests past CI's timeout under coverage.
+  const from = (square: string) => moves.filter((move) => move.from === square)
   return {
-    moves: chess.moves({ verbose: true }),
+    moves,
     fen: chess.fen(),
     turn: chess.turn(),
-    getLegalTargets: (square) => [
-      ...new Set(chess.moves({ square, verbose: true }).map((move) => move.to)),
-    ],
-    isPromotion: (from, to) =>
-      chess
-        .moves({ square: from, verbose: true })
-        .some((move) => move.to === to && Boolean(move.promotion)),
+    getLegalTargets: (square) => [...new Set(from(square).map((move) => move.to))],
+    isPromotion: (square, to) =>
+      from(square).some((move) => move.to === to && Boolean(move.promotion)),
   }
 }
 
