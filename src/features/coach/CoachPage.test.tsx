@@ -125,8 +125,8 @@ describe('CoachPage opening', () => {
     const replay = new Chess()
     replay.loadPgn(pgn)
     const history = replay.history({ verbose: true })
-    const atEnd = readOpening(history)!.opening.name
-    const afterFirst = readOpening(history.slice(0, 1))!.opening.name
+    const atEnd = readOpening(history)!.opening.name.fr
+    const afterFirst = readOpening(history.slice(0, 1))!.opening.name.fr
     // Two different names, or stepping back would prove nothing.
     expect(afterFirst).not.toBe(atEnd)
 

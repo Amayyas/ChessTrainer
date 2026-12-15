@@ -1,5 +1,6 @@
 import Notation from '@/components/UI/Notation'
 import type { OpeningReading } from '@/features/coach/openings'
+import { useLocale } from '@/i18n/locale'
 
 interface OpeningNoteProps {
   reading: OpeningReading
@@ -18,6 +19,7 @@ function moveNumber(ply: number): string {
  * head as the paper prints a game's heading: the ECO code, then the name.
  */
 export default function OpeningNote({ reading, sanMoves, className }: OpeningNoteProps) {
+  const locale = useLocale()
   const { opening, exitPly } = reading
   const exitSan = exitPly === null ? undefined : sanMoves[exitPly]
 
@@ -28,7 +30,7 @@ export default function OpeningNote({ reading, sanMoves, className }: OpeningNot
       </h2>
       <p className="mt-1 text-body">
         <span className="mr-2 text-caption text-ink-soft">{opening.eco}</span>
-        {opening.name}
+        {opening.name[locale]}
       </p>
       <p className="text-caption italic text-ink-soft">
         {exitPly === null || exitSan === undefined ? (

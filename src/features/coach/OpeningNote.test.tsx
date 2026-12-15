@@ -3,7 +3,10 @@ import { describe, expect, it } from 'vitest'
 import OpeningNote from '@/features/coach/OpeningNote'
 import { FIGURINES, FRENCH_LETTERS } from '@/utils/notation'
 
-const opening = { eco: 'C50', name: 'Partie italienne, Giuoco Piano' }
+const opening = {
+  eco: 'C50',
+  name: { fr: 'Partie italienne, Giuoco Piano', en: 'Italian Game: Giuoco Piano' },
+}
 const moves = ['e4', 'e5', 'Nf3', 'Nc6', 'Bc4', 'Bc5', 'Kf1', 'Nf6']
 
 describe('OpeningNote', () => {
