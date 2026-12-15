@@ -2,7 +2,8 @@ import type { CSSProperties } from 'react'
 import { winningChances, type WhiteEval } from '@/utils/evaluation'
 import { formatSigned } from '@/utils/format'
 import { cn } from '@/utils/cn'
-import { useLocale, type Locale } from '@/i18n/locale'
+import { BOARD_MESSAGES } from '@/components/Board/messages'
+import { useLocale, useMessages, type Locale } from '@/i18n/locale'
 
 export interface EvalBarProps {
   evaluation: WhiteEval | null
@@ -12,8 +13,8 @@ export interface EvalBarProps {
 }
 
 /**
- * Formats an evaluation the way a French chess column does: `+1,2`, `−0,4`,
- * `M3`, or `#`.
+ * Formats an evaluation the way a chess column does, in the reader's figures:
+ * `+1,2` or `+1.2`, `−0,4`, `M3`, or `#`.
  */
 function formatEval(evaluation: WhiteEval, locale: Locale): string {
   // A mate that has landed is distance zero, and "M0" reads as a mate in no
@@ -34,11 +35,12 @@ function formatEval(evaluation: WhiteEval, locale: Locale): string {
  */
 export default function EvalBar({ evaluation, orientation = 'white', className }: EvalBarProps) {
   const locale = useLocale()
+  const t = useMessages(BOARD_MESSAGES)
   const whiteShare = evaluation ? winningChances(evaluation.cp) : 0.5
   const blackPercent = 100 - Math.round(whiteShare * 100)
   const label = evaluation ? formatEval(evaluation, locale) : '–'
   // "#" is read out as "number sign", which tells a screen reader user nothing.
-  const spoken = evaluation?.mate === 0 ? 'échec et mat' : label
+  const spoken = evaluation?.mate === 0 ? t.checkmate : label
 
   // Black's end is the top, unless the board is flipped to Black's view.
   const flipped = orientation === 'black'
@@ -46,7 +48,7 @@ export default function EvalBar({ evaluation, orientation = 'white', className }
   return (
     <div
       role="img"
-      aria-label={evaluation ? `Évaluation ${spoken}` : 'Évaluation indisponible'}
+      aria-label={evaluation ? t.evaluation(spoken) : t.noEvaluation}
       style={{ '--black': `${blackPercent}%` } as CSSProperties}
       className={cn(
         'flex shrink-0 items-center gap-3',
