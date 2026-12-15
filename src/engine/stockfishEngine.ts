@@ -128,12 +128,6 @@ export class StockfishEngine {
    */
   private generation = 0
   private readonly download: (url: string) => Promise<void>
-  /**
-   * The download, once it has succeeded. Kept across recycled workers, since
-   * the file is in the cache by then; dropped when it fails, so the next
-   * attempt fetches again.
-   */
-  private downloaded: Promise<void> | null = null
 
   constructor(
     private readonly scriptUrl: string = DEFAULT_SCRIPT_URL,
@@ -214,18 +208,6 @@ export class StockfishEngine {
     this.send(`setoption name MultiPV value ${weakening?.candidates ?? 1}`)
   }
 
-  /** The engine file, downloaded once per engine and again after a failure. */
-  private ensureDownloaded(): Promise<void> {
-    if (!this.downloaded) {
-      const attempt = this.download(wasmUrlFor(this.scriptUrl))
-      this.downloaded = attempt
-      attempt.catch(() => {
-        if (this.downloaded === attempt) this.downloaded = null
-      })
-    }
-    return this.downloaded
-  }
-
   /**
    * Downloads the engine, boots it, and resolves once it reports readiness
    * (uciok + readyok). Rejects when the download fails or the handshake runs
@@ -235,7 +217,10 @@ export class StockfishEngine {
   init(): Promise<void> {
     if (this.readyPromise) return this.readyPromise
     const generation = this.generation
-    const booting = this.ensureDownloaded().then(() => {
+    // Fetched again before every worker, a recycled one included: the cached
+    // copy makes that free, and the cache entry lasts only a day, so a worker
+    // must never be the one to fetch the file inside its boot deadline.
+    const booting = this.download(wasmUrlFor(this.scriptUrl)).then(() => {
       // Disposed or recycled while the file was on its way: booting a worker
       // now would leave one running that nothing owns.
       if (this.generation !== generation) throw new Error('Stockfish was shut down while loading')

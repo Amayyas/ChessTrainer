@@ -42,7 +42,6 @@ classDiagram
         -Promise readyPromise
         -Promise queue
         -string scriptUrl
-        -Promise downloaded
         +init() Promise
         +analyze(fen, depth) Promise~Analysis~
         +configureLevel(level) Promise

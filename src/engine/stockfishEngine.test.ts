@@ -293,7 +293,7 @@ describe('StockfishEngine — downloading the engine', () => {
     expect(workers).toHaveLength(1)
   })
 
-  it('boots again after a handshake that timed out, without downloading twice', async () => {
+  it('fetches the file again before the worker that replaces a timed-out one', async () => {
     behaviour = 'silent'
     const engine = new StockfishEngine('/x/stockfish.js', { initTimeoutMs: 30 })
     await expect(engine.init()).rejects.toThrow(/readiness within 30ms/)
@@ -302,7 +302,8 @@ describe('StockfishEngine — downloading the engine', () => {
     await expect(engine.init()).resolves.toBeUndefined()
 
     expect(workers).toHaveLength(2)
-    expect(download).toHaveBeenCalledTimes(1)
+    // The cache serves the second fetch; the worker must not be the one to make it.
+    expect(download).toHaveBeenCalledTimes(2)
   })
 
   it('starts no worker when it is disposed while the file is on its way', async () => {
