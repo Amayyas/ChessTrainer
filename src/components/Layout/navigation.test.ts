@@ -1,5 +1,7 @@
 import { describe, expect, it } from 'vitest'
+import { LAYOUT_MESSAGES } from '@/components/Layout/messages'
 import { BOTTOM_BAR_ITEMS, NAV_ITEMS } from '@/components/Layout/navigation'
+import { LOCALES } from '@/i18n/locale'
 import { ROUTES } from '@/routes'
 
 describe('navigation', () => {
@@ -51,18 +53,24 @@ describe('navigation', () => {
     expect(onlyInSheet).toEqual([ROUTES.leaderboard, ROUTES.profile])
   })
 
-  it('gives every bottom-bar entry a short label for the 375px layout', () => {
-    // A full label like "Tableau de bord" or "Affrontement" overflows its
-    // ~62px column once there are six items.
-    for (const item of BOTTOM_BAR_ITEMS) {
-      expect((item.shortLabel ?? item.label).length).toBeLessThanOrEqual(8)
-    }
-  })
+  it.each(LOCALES)(
+    'gives every bottom-bar entry a short label for the 375px layout (%s)',
+    (locale) => {
+      // A full label like "Tableau de bord" or "Affrontement" overflows its
+      // ~62px column once there are six items.
+      const sections = LAYOUT_MESSAGES[locale].sections
+      for (const item of BOTTOM_BAR_ITEMS) {
+        const { label, shortLabel } = sections[item.section]
+        expect((shortLabel ?? label).length, item.section).toBeLessThanOrEqual(8)
+      }
+    },
+  )
 
-  it('gives every entry a label and a description (accessibility)', () => {
+  it.each(LOCALES)('gives every entry a label and a description (%s, accessibility)', (locale) => {
+    const sections = LAYOUT_MESSAGES[locale].sections
     for (const item of NAV_ITEMS) {
-      expect(item.label.trim()).not.toBe('')
-      expect(item.description.trim()).not.toBe('')
+      expect(sections[item.section].label.trim()).not.toBe('')
+      expect(sections[item.section].description.trim()).not.toBe('')
       expect(item.glyph.trim()).not.toBe('')
     }
   })

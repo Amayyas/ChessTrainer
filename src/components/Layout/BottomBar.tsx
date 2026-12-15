@@ -3,6 +3,8 @@ import { NavLink } from 'react-router-dom'
 import { BOTTOM_BAR_ITEMS } from '@/components/Layout/navigation'
 import { ROUTES } from '@/routes'
 import { cn } from '@/utils/cn'
+import { LAYOUT_MESSAGES } from '@/components/Layout/messages'
+import { useMessages } from '@/i18n/locale'
 
 /** Tailwind's `lg`, which is where the bar gives way to the masthead's section bar. */
 const SECTION_BAR_QUERY = '(min-width: 1024px)'
@@ -39,6 +41,7 @@ export default function BottomBar() {
    */
   const [mounted, setMounted] = useState(false)
   const [open, setOpen] = useState(false)
+  const t = useMessages(LAYOUT_MESSAGES)
 
   /**
    * The bar is lg:hidden; the sheet is portaled to the body and is not. Opening
@@ -63,7 +66,7 @@ export default function BottomBar() {
   return (
     <>
       <nav
-        aria-label="Navigation principale"
+        aria-label={t.mainNavigation}
         className="fixed inset-x-0 bottom-0 z-10 border-t border-ink bg-paper lg:hidden"
       >
         <ul className="grid grid-cols-6 px-1.5">
@@ -75,8 +78,10 @@ export default function BottomBar() {
                     <span aria-hidden="true" className="font-figurine text-[1.45rem] leading-none">
                       {item.glyph}
                     </span>
-                    <span className={label(isActive)}>{item.shortLabel ?? item.label}</span>
-                    <span className="sr-only">{item.description}</span>
+                    <span className={label(isActive)}>
+                      {t.sections[item.section].shortLabel ?? t.sections[item.section].label}
+                    </span>
+                    <span className="sr-only">{t.sections[item.section].description}</span>
                   </>
                 )}
               </NavLink>
@@ -102,8 +107,8 @@ export default function BottomBar() {
                 <rect x="4" y="11.25" width="16" height="1.5" />
                 <rect x="4" y="15.5" width="16" height="1.5" />
               </svg>
-              <span className={label(open)}>Plus</span>
-              <span className="sr-only">Profil, classement et toutes les sections</span>
+              <span className={label(open)}>{t.more}</span>
+              <span className="sr-only">{t.moreDescription}</span>
             </button>
           </li>
         </ul>

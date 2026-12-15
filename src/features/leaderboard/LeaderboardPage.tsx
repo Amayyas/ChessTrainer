@@ -12,6 +12,8 @@ import {
 } from '@/features/leaderboard/useLeaderboard'
 import { useAuthStore } from '@/store/useAuthStore'
 import { cn } from '@/utils/cn'
+import { useLocale } from '@/i18n/locale'
+import { formatDate } from '@/utils/format'
 
 const PIECES: { value: LeaderboardPiece; label: string }[] = [
   { value: 'all', label: 'Toutes' },
@@ -69,6 +71,7 @@ function Segmented<T extends string>({
  * alone would not set it apart.
  */
 export default function LeaderboardPage() {
+  const locale = useLocale()
   const [piece, setPiece] = useState<LeaderboardPiece>('all')
   const [period, setPeriod] = useState<LeaderboardPeriod>('all')
   const { rows, isLoading, error } = useLeaderboard(piece, period)
@@ -133,7 +136,7 @@ export default function LeaderboardPage() {
                     </span>
                     <span className="block text-caption italic text-ink-soft">
                       {CHAMPION_LABELS[row.piece as ChampionType] ?? row.piece} · {row.captures}{' '}
-                      captures · {new Date(row.playedAt).toLocaleDateString('fr-FR')}
+                      captures · {formatDate(row.playedAt, locale)}
                     </span>
                     {/* Only a signed-in player may report, and not their own. */}
                     {session && !isMe && row.photoPath && (

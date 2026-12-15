@@ -15,6 +15,8 @@ import { ROUTES } from '@/routes'
 import { useAuthStore } from '@/store/useAuthStore'
 import { useProgressionStore } from '@/store/useProgressionStore'
 import { cn } from '@/utils/cn'
+import { useLocale } from '@/i18n/locale'
+import { formatDate } from '@/utils/format'
 
 const CHAMPIONS: ChampionType[] = ['q', 'r', 'b', 'n']
 const GLYPHS: Record<ChampionType, string> = { q: '♛', r: '♜', b: '♝', n: '♞' }
@@ -26,6 +28,7 @@ const PANEL_HEAD = 'text-kicker font-semibold uppercase'
  * seconds with a single champion, without being taken.
  */
 export default function HuntPage() {
+  const locale = useLocale()
   const game = useHuntGame()
   // Held in the progression store rather than a localStorage key of its own, so
   // the board follows the account instead of the browser.
@@ -243,7 +246,7 @@ export default function HuntPage() {
                     className="flex justify-between gap-3 border-t border-ink/30 py-1.5 text-caption first:border-t-0"
                   >
                     <span className="text-ink-soft">
-                      {index + 1}. {new Date(row.playedAt).toLocaleDateString('fr-FR')}
+                      {index + 1}. {formatDate(row.playedAt, locale)}
                     </span>
                     <span className="tabular-nums lining-nums">
                       {row.score} pts · {row.captures} captures

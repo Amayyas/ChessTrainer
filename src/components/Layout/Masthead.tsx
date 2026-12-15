@@ -7,6 +7,8 @@ import { brand } from '@/lib/design-tokens'
 import { ROUTES } from '@/routes'
 import { useAuthStore } from '@/store/useAuthStore'
 import { cn } from '@/utils/cn'
+import { LAYOUT_MESSAGES } from '@/components/Layout/messages'
+import { useMessages } from '@/i18n/locale'
 
 const CAPITALS = 'text-kicker font-semibold uppercase'
 
@@ -20,6 +22,7 @@ function Account({ className }: { className?: string }) {
   const isReady = useAuthStore((state) => state.isReady)
   const session = useAuthStore((state) => state.session)
   const profile = useAuthStore((state) => state.profile)
+  const t = useMessages(LAYOUT_MESSAGES)
   const box = cn('inline-flex min-h-11 items-center', className)
 
   if (!isReady) return <span aria-hidden="true" className={box} />
@@ -34,7 +37,7 @@ function Account({ className }: { className?: string }) {
           photoPath={profile?.photo_path}
           className="size-6"
         />
-        <span className="max-w-[12rem] truncate">{profile?.username ?? 'Mon profil'}</span>
+        <span className="max-w-[12rem] truncate">{profile?.username ?? t.myProfile}</span>
       </NavLink>
     )
   }
@@ -47,7 +50,7 @@ function Account({ className }: { className?: string }) {
         'underline-offset-4 transition-colors hover:text-rubric hover:underline',
       )}
     >
-      Se connecter
+      {t.signIn}
     </NavLink>
   )
 }
@@ -58,8 +61,9 @@ function Account({ className }: { className?: string }) {
  * below, the bottom bar carries the navigation.
  */
 function SectionBar({ compact, className }: { compact: boolean; className?: string }) {
+  const t = useMessages(LAYOUT_MESSAGES)
   return (
-    <nav aria-label="Navigation principale" className={cn('hidden lg:block', className)}>
+    <nav aria-label={t.mainNavigation} className={cn('hidden lg:block', className)}>
       <ul className="flex flex-wrap justify-center">
         {NAV_ITEMS.map((item) => (
           <li
@@ -77,8 +81,8 @@ function SectionBar({ compact, className }: { compact: boolean; className?: stri
                 'aria-[current=page]:decoration-2 aria-[current=page]:underline-offset-[7px]',
               )}
             >
-              {item.label}
-              <span className="sr-only"> — {item.description}</span>
+              {t.sections[item.section].label}
+              <span className="sr-only"> — {t.sections[item.section].description}</span>
             </NavLink>
           </li>
         ))}
@@ -96,6 +100,7 @@ function SectionBar({ compact, className }: { compact: boolean; className?: stri
  * line from 1280 px (on two from 1024), over the double rule.
  */
 export default function Masthead({ variant }: { variant: 'full' | 'compact' }) {
+  const t = useMessages(LAYOUT_MESSAGES)
   if (variant === 'full') {
     return (
       <header className={PAGE_WIDTH}>
@@ -107,7 +112,7 @@ export default function Masthead({ variant }: { variant: 'full' | 'compact' }) {
               'sm:order-none sm:flex sm:min-h-11 sm:items-center sm:border-b sm:border-ink/30 sm:pb-0 sm:text-left',
             )}
           >
-            {brand.promise}.
+            {t.promise}.
           </p>
           <Account className="order-1 self-end sm:order-none sm:border-b sm:border-ink/30" />
           <Link

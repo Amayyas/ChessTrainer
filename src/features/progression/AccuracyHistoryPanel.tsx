@@ -1,6 +1,7 @@
 import { Tag } from '@/components/UI'
 import { recentTrend, type AccuracyEntry } from '@/features/progression/accuracyHistory'
-import { formatPercent, formatSignedWhole } from '@/utils/format'
+import { formatDate, formatPercent, formatSignedWhole } from '@/utils/format'
+import { useLocale } from '@/i18n/locale'
 
 const OUTCOME_LABEL: Record<AccuracyEntry['outcome'], string> = {
   win: 'Victoire',
@@ -8,12 +9,12 @@ const OUTCOME_LABEL: Record<AccuracyEntry['outcome'], string> = {
   draw: 'Nulle',
 }
 
-const dateFormat = new Intl.DateTimeFormat('fr-FR', {
+const DATE_TIME: Intl.DateTimeFormatOptions = {
   day: '2-digit',
   month: '2-digit',
   hour: '2-digit',
   minute: '2-digit',
-})
+}
 
 /**
  * The accuracy of each reviewed game, oldest on the left.
@@ -60,6 +61,7 @@ function Sparkline({ entries }: { entries: readonly AccuracyEntry[] }) {
 }
 
 export default function AccuracyHistoryPanel({ entries }: { entries: readonly AccuracyEntry[] }) {
+  const locale = useLocale()
   if (entries.length === 0) {
     return (
       <section aria-labelledby="t-accuracy">
@@ -84,7 +86,7 @@ export default function AccuracyHistoryPanel({ entries }: { entries: readonly Ac
         </h2>
         {trend !== null && (
           <Tag tone={trend.delta > 0 ? 'ink' : trend.delta < 0 ? 'accent' : 'muted'}>
-            {formatSignedWhole(trend.delta)} pts sur vos 5 dernières
+            {formatSignedWhole(trend.delta, locale)} pts sur vos 5 dernières
           </Tag>
         )}
       </div>
@@ -100,13 +102,13 @@ export default function AccuracyHistoryPanel({ entries }: { entries: readonly Ac
             className="flex items-baseline justify-between gap-3 border-b border-ink/30 py-2 text-caption"
           >
             <span className="tabular-nums lining-nums text-ink-soft">
-              {dateFormat.format(new Date(entry.playedAt))}
+              {formatDate(entry.playedAt, locale, DATE_TIME)}
             </span>
             <span className="min-w-0 flex-1 truncate">
               {entry.level} — {OUTCOME_LABEL[entry.outcome]}
             </span>
             <span className="shrink-0 font-semibold tabular-nums lining-nums">
-              {formatPercent(entry.accuracy)}
+              {formatPercent(entry.accuracy, locale)}
             </span>
           </li>
         ))}

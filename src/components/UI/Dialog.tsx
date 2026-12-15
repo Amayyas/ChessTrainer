@@ -6,6 +6,8 @@ import {
   type HTMLAttributes,
 } from 'react'
 import CloseGlyph from '@/components/UI/CloseGlyph'
+import { LAYOUT_MESSAGES } from '@/components/Layout/messages'
+import { useMessages } from '@/i18n/locale'
 import { cn } from '@/utils/cn'
 
 /**
@@ -98,15 +100,16 @@ const DialogDescription = forwardRef<
   )
 })
 
-/** The corner close button. Its label is copy the player reads, so it is French. */
+/** The corner close button. */
 const DialogCloseButton = forwardRef<
   ElementRef<typeof DialogPrimitive.Close>,
   ComponentPropsWithoutRef<typeof DialogPrimitive.Close>
 >(function DialogCloseButton({ className, ...props }, ref) {
+  const t = useMessages(LAYOUT_MESSAGES)
   return (
     <DialogPrimitive.Close
       ref={ref}
-      aria-label="Fermer"
+      aria-label={t.close}
       className={cn(
         '-mr-3 -mt-3 inline-flex h-11 w-11 shrink-0 items-center justify-center',
         'text-ink-soft transition-colors hover:text-rubric',

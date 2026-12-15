@@ -21,7 +21,8 @@ import { ROUTES } from '@/routes'
 import { useAuthStore } from '@/store/useAuthStore'
 import { useProgressionStore } from '@/store/useProgressionStore'
 import { cn } from '@/utils/cn'
-import { formatPercent } from '@/utils/format'
+import { formatDate, formatPercent } from '@/utils/format'
+import { useLocale } from '@/i18n/locale'
 
 /**
  * Profile: level, global statistics and the badge collection, and for a
@@ -30,6 +31,7 @@ import { formatPercent } from '@/utils/format'
 const COLUMN_HEAD = 'text-kicker font-semibold uppercase'
 
 export default function ProfilePage() {
+  const locale = useLocale()
   const xp = useProgressionStore((state) => state.xp)
   const stats = useProgressionStore((state) => state.stats)
   const unlocked = useProgressionStore((state) => state.unlockedBadges)
@@ -57,11 +59,11 @@ export default function ProfilePage() {
     { label: 'Parties jouées', value: String(stats.gamesPlayed) },
     {
       label: 'Victoires',
-      value: winRate === null ? '—' : `${stats.gamesWon} (${formatPercent(winRate)})`,
+      value: winRate === null ? '—' : `${stats.gamesWon} (${formatPercent(winRate, locale)})`,
     },
     {
       label: 'Précision moyenne',
-      value: stats.battleAccuracy === null ? '—' : formatPercent(stats.battleAccuracy),
+      value: stats.battleAccuracy === null ? '—' : formatPercent(stats.battleAccuracy, locale),
     },
     { label: 'Puzzles résolus', value: String(stats.puzzlesSolved) },
     { label: 'Meilleure série', value: `${stats.bestPuzzleStreak} j` },
@@ -104,7 +106,7 @@ export default function ProfilePage() {
                   <span>
                     <span className="block text-heading font-semibold">{authProfile.username}</span>
                     <span className="block text-caption italic text-ink-soft">
-                      Inscrit le {new Date(authProfile.created_at).toLocaleDateString('fr-FR')}
+                      Inscrit le {formatDate(authProfile.created_at, locale)}
                     </span>
                   </span>
                 </div>

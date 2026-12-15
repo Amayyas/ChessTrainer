@@ -1,4 +1,6 @@
 import Spinner from '@/components/UI/Spinner'
+import { LAYOUT_MESSAGES } from '@/components/Layout/messages'
+import { useMessages } from '@/i18n/locale'
 
 /**
  * Shown while a lazily loaded route chunk is fetched. It reserves a tall,
@@ -8,9 +10,10 @@ import Spinner from '@/components/UI/Spinner'
  * sight meanwhile; see AppLayout.
  */
 export default function RouteFallback() {
+  const t = useMessages(LAYOUT_MESSAGES)
   return (
     <div data-route-fallback="" className="flex min-h-[60vh] items-center justify-center">
-      <Spinner size="lg" className="text-ink" label="Chargement de la page" />
+      <Spinner size="lg" className="text-ink" label={t.loadingPage} />
     </div>
   )
 }

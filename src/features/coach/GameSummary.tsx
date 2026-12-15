@@ -4,6 +4,7 @@ import Notation from '@/components/UI/Notation'
 import type { GameSummary as GameSummaryData } from '@/features/coach/useCoachAnalysis'
 import { MOVE_QUALITY, type MoveQuality } from '@/utils/evaluation'
 import { formatPercent } from '@/utils/format'
+import { useLocale, type Locale } from '@/i18n/locale'
 
 interface GameSummaryProps {
   summary: GameSummaryData
@@ -12,8 +13,8 @@ interface GameSummaryProps {
 }
 
 /** One side's accuracy, or a dash while there is none. */
-function accuracy(value: number | null): string {
-  return value === null ? '—' : formatPercent(value)
+function accuracy(value: number | null, locale: Locale): string {
+  return value === null ? '—' : formatPercent(value, locale)
 }
 
 /**
@@ -28,6 +29,7 @@ function countedNoun(meta: { label: string; plural: string }, count: number): st
 
 /** End-of-game report: accuracy, mistake counts, best move. */
 export default function GameSummary({ summary, statusLabel }: GameSummaryProps) {
+  const locale = useLocale()
   // The three tiers the summary counts, worst last. Not derived from
   // MOVE_QUALITY_ORDER: the approving tiers are not worth counting, and which
   // ones are is an editorial choice rather than a property of the table.
@@ -47,8 +49,8 @@ export default function GameSummary({ summary, statusLabel }: GameSummaryProps) 
       <BoxScore
         size="title"
         figures={[
-          { label: 'Précision blancs', value: accuracy(summary.accuracyWhite) },
-          { label: 'Précision noirs', value: accuracy(summary.accuracyBlack) },
+          { label: 'Précision blancs', value: accuracy(summary.accuracyWhite, locale) },
+          { label: 'Précision noirs', value: accuracy(summary.accuracyBlack, locale) },
         ]}
       />
 

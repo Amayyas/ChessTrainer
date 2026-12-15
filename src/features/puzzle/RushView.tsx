@@ -5,7 +5,9 @@ import type { RushRun } from '@/features/puzzle/progress'
 import { RUSH_DURATION_MS, RUSH_MAX_STRIKES } from '@/features/puzzle/rushSet'
 import { DIFFICULTY_LABELS, difficultyOf } from '@/features/puzzle/types'
 import { useRushSession } from '@/features/puzzle/useRushSession'
+import { useLocale } from '@/i18n/locale'
 import { cn } from '@/utils/cn'
+import { formatDate } from '@/utils/format'
 
 const PANEL_HEAD = 'text-kicker font-semibold uppercase'
 
@@ -15,7 +17,7 @@ function formatClock(ms: number): string {
   return `${Math.floor(seconds / 60)}:${String(seconds % 60).padStart(2, '0')}`
 }
 
-const DAY = new Intl.DateTimeFormat('fr-FR', { day: 'numeric', month: 'long' })
+const DAY: Intl.DateTimeFormatOptions = { day: 'numeric', month: 'long' }
 
 /** "12 puzzles", "1 puzzle". */
 function puzzles(count: number): string {
@@ -30,6 +32,7 @@ const RULES =
 
 /** The player's best runs, the one just ended set in bold. */
 function Ranking({ runs, current }: { runs: readonly RushRun[]; current: RushRun | null }) {
+  const locale = useLocale()
   return (
     <section aria-labelledby="t-ranking">
       <h2 id="t-ranking" className={cn(PANEL_HEAD, 'mb-1')}>
@@ -55,7 +58,7 @@ function Ranking({ runs, current }: { runs: readonly RushRun[]; current: RushRun
                 <span className="tabular-nums lining-nums">
                   {index + 1}. {puzzles(run.score)}
                 </span>
-                <span className="text-ink-soft">{DAY.format(new Date(run.at))}</span>
+                <span className="text-ink-soft">{formatDate(run.at, locale, DAY)}</span>
               </li>
             )
           })}

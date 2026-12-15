@@ -1,5 +1,7 @@
 import { Component, type ErrorInfo, type ReactNode } from 'react'
 import { Box, Button } from '@/components/UI'
+import { ERROR_MESSAGES } from '@/components/errorMessages'
+import { LocaleContext, type Locale } from '@/i18n/locale'
 import { reportError } from '@/lib/monitoring'
 
 interface Props {
@@ -19,6 +21,8 @@ interface State {
  */
 export default class ErrorBoundary extends Component<Props, State> {
   state: State = { hasError: false }
+  static contextType = LocaleContext
+  declare context: Locale
 
   static getDerivedStateFromError(): State {
     return { hasError: true }
@@ -32,18 +36,17 @@ export default class ErrorBoundary extends Component<Props, State> {
 
   render() {
     if (!this.state.hasError) return this.props.children
+    const t = ERROR_MESSAGES[this.context]
 
     return (
       <div className="flex min-h-[60vh] items-center justify-center px-4">
         <Box className="max-w-md text-center">
-          <h1 className="text-title font-semibold">Une erreur est survenue</h1>
-          <p className="mt-2 text-caption italic text-ink-soft">
-            Quelque chose s'est mal passé de notre côté. Votre progression est conservée.
-          </p>
+          <h1 className="text-title font-semibold">{t.crashTitle}</h1>
+          <p className="mt-2 text-caption italic text-ink-soft">{t.crashBody}</p>
           {/* A full reload rather than a state reset: whatever broke the render
               may well have left the rest of the app in the same bad state. */}
           <Button className="mt-6" onClick={() => window.location.reload()}>
-            Recharger la page
+            {t.reload}
           </Button>
         </Box>
       </div>
