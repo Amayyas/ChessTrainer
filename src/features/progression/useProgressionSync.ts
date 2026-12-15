@@ -3,6 +3,7 @@ import {
   rowToSnapshot,
   snapshotKey,
   snapshotToRow,
+  rowFingerprint,
   syncFingerprint,
 } from '@/features/progression/sync'
 import { type ProgressionRow, supabase } from '@/lib/supabase'
@@ -193,14 +194,14 @@ export function useProgressionSync(): void {
 
       if (data) {
         const snapshot = rowToSnapshot(data as ProgressionRow)
-        const rowFingerprint = syncFingerprint(snapshot)
+        const pulledFingerprint = rowFingerprint(data as ProgressionRow)
         const store = useProgressionStore.getState()
         const unsent =
-          store.syncedFingerprint === rowFingerprint &&
-          syncFingerprint(currentSnapshot()) !== rowFingerprint
+          store.syncedFingerprint === pulledFingerprint &&
+          syncFingerprint(currentSnapshot()) !== pulledFingerprint
         if (!unsent) {
           store.hydrate(snapshot)
-          store.markSynced(rowFingerprint)
+          store.markSynced(pulledFingerprint)
         }
         // Either way the row holds this snapshot, and the write below sends
         // whatever the store has beyond it: the unsent progress, or after a

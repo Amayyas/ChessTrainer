@@ -287,3 +287,19 @@ export function syncFingerprint(snapshot: ProgressionSnapshot): string {
   const readBack = rowToSnapshot(snapshotToRow('', snapshot) as unknown as ProgressionRow)
   return hash53(canonicalJson(snapshotToRow('', readBack)))
 }
+
+/**
+ * The fingerprint of a row as it was pulled. Equal to syncFingerprint of what
+ * it reads as, except for a row with no valid day: that one reads as today's,
+ * and would otherwise look changed tomorrow while nothing on the server moved.
+ */
+export function rowFingerprint(row: ProgressionRow): string {
+  const read = rowToSnapshot(row)
+  const stored = row.daily_counters as Record<string, unknown> | null
+  if (typeof stored === 'object' && stored !== null && isDayKey(stored.day)) {
+    return syncFingerprint(read)
+  }
+  return hash53(
+    canonicalJson(snapshotToRow('', { ...read, daily: { ...read.daily, day: 'undated' } })),
+  )
+}
