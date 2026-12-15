@@ -70,7 +70,7 @@ export type GradeTone = 'ink' | 'rubric'
 export interface MoveQualityMeta {
   /** Chess annotation symbol shown next to the move. */
   symbol: string
-  /** French label for the UI. */
+  /** French label; the page says it in the reader's language through GRADE_TEXT. */
   label: string
   /**
    * Plural of the label, for the summary that counts them.

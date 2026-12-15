@@ -1,4 +1,6 @@
 import GradeKey from '@/components/UI/GradeKey'
+import { useMessages } from '@/i18n/locale'
+import { GRADE_TEXT } from '@/utils/gradeText'
 
 /**
  * What the marks beside each move mean, folded under the move list.
@@ -8,6 +10,7 @@ import GradeKey from '@/components/UI/GradeKey'
  * anyone should be asked to infer.
  */
 export default function QualityLegend() {
+  const t = useMessages(GRADE_TEXT)
   return (
     <details className="group border-t border-ink/30">
       <summary className="flex min-h-12 cursor-pointer list-none items-center gap-3 text-caption italic transition-colors hover:text-rubric [&::-webkit-details-marker]:hidden">
@@ -18,7 +21,7 @@ export default function QualityLegend() {
           <span className="group-open:hidden">+</span>
           <span className="hidden group-open:inline">–</span>
         </span>
-        Que signifient les symboles ?
+        {t.legend}
       </summary>
       <GradeKey className="pb-2.5" />
     </details>
