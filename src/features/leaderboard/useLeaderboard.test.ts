@@ -1,37 +1,38 @@
 import { renderHook, waitFor } from '@testing-library/react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import {
-  bestPerPlayer,
   periodStart,
   useLeaderboard,
   type LeaderboardPeriod,
   type LeaderboardPiece,
-  type LeaderboardRow,
 } from '@/features/leaderboard/useLeaderboard'
 
 const channelName = vi.fn()
 const removeChannel = vi.fn()
-const fromCalls = vi.fn()
 
-/** A query builder that is chainable and awaitable, resolving to no rows. */
-function fakeQuery() {
-  const query = {
-    select: () => query,
-    order: () => query,
-    limit: () => query,
-    eq: () => query,
-    gte: () => query,
-    then: (onResolved: (value: { data: unknown[]; error: null }) => unknown) =>
-      Promise.resolve({ data: [], error: null }).then(onResolved),
-  }
-  return query
+/** What the leaderboard function answers: a server row, before the hook maps it. */
+interface ServerRow {
+  id: number
+  user_id: string
+  piece: string
+  score: number
+  captures: number
+  played_at: string
+  username: string
+  avatar_piece: string
+  photo_path: string | null
 }
+
+type Answer = { data: ServerRow[] | null; error: { message: string } | null }
+
+/** Each call to the leaderboard, with the answer the test hands back when it chooses. */
+const calls: { args: unknown; answer: (value: Answer) => void }[] = []
 
 vi.mock('@/lib/supabase', () => ({
   supabase: {
-    from: (table: string) => {
-      fromCalls(table)
-      return fakeQuery()
+    rpc: (name: string, args: unknown) => {
+      if (name !== 'leaderboard') throw new Error(`unexpected rpc ${name}`)
+      return new Promise<Answer>((resolve) => calls.push({ args, answer: resolve }))
     },
     channel: (name: string) => {
       channelName(name)
@@ -42,16 +43,26 @@ vi.mock('@/lib/supabase', () => ({
   },
 }))
 
-const row = (id: number, userId: string, score: number, captures = 0): LeaderboardRow => ({
+const serverRow = (id: number, userId: string, score: number): ServerRow => ({
   id,
-  userId,
-  username: userId,
-  avatarPiece: 'n',
-  photoPath: null,
+  user_id: userId,
   piece: 'q',
   score,
-  captures,
-  playedAt: '2026-07-11T10:00:00.000Z',
+  captures: 3,
+  played_at: '2026-07-11T10:00:00.000Z',
+  username: userId,
+  avatar_piece: 'n',
+  photo_path: null,
+})
+
+beforeEach(() => {
+  calls.length = 0
+  channelName.mockClear()
+  removeChannel.mockClear()
+})
+
+afterEach(() => {
+  vi.clearAllMocks()
 })
 
 describe('periodStart', () => {
@@ -74,35 +85,54 @@ describe('periodStart', () => {
   })
 })
 
-describe('bestPerPlayer', () => {
-  it('keeps only each player’s best round', () => {
-    const rows = bestPerPlayer([row(1, 'alice', 100), row(2, 'alice', 300), row(3, 'bob', 200)])
-    expect(rows.map((r) => r.userId)).toEqual(['alice', 'bob'])
-    expect(rows[0]!.score).toBe(300)
+describe('useLeaderboard', () => {
+  it('asks the server for each player’s best, filtered, ten at most', async () => {
+    // The best row per player is chosen on the server, over every matching row.
+    // The client used to take the 200 highest rows and pick among those, so a
+    // player holding all 200 left nobody else on the board.
+    const { result } = renderHook(() => useLeaderboard('q', 'all'))
+    await waitFor(() => expect(calls).toHaveLength(1))
+    expect(calls[0]!.args).toStrictEqual({ p_piece: 'q', p_since: undefined, p_limit: 10 })
+
+    calls[0]!.answer({ data: [serverRow(1, 'alice', 900), serverRow(2, 'bob', 40)], error: null })
+
+    await waitFor(() => expect(result.current.isLoading).toBe(false))
+    expect(result.current.rows.map((row) => [row.userId, row.score])).toEqual([
+      ['alice', 900],
+      ['bob', 40],
+    ])
   })
 
-  it('sorts by score, then by captures', () => {
-    const rows = bestPerPlayer([row(1, 'a', 100, 2), row(2, 'b', 100, 9), row(3, 'c', 150)])
-    expect(rows.map((r) => r.userId)).toEqual(['c', 'b', 'a'])
+  it('asks for every piece and the period’s start when told to', async () => {
+    renderHook(() => useLeaderboard('all', 'today'))
+    await waitFor(() => expect(calls).toHaveLength(1))
+    expect(calls[0]!.args).toStrictEqual({
+      p_piece: undefined,
+      p_since: expect.any(String),
+      p_limit: 10,
+    })
   })
 
-  it('caps the table at the top ten', () => {
-    const many = Array.from({ length: 25 }, (_, i) => row(i, `p${i}`, i * 10))
-    expect(bestPerPlayer(many)).toHaveLength(10)
+  it('ignores an answer that arrives after the filter has changed', async () => {
+    const { result, rerender } = renderHook(
+      ({ piece }: { piece: LeaderboardPiece }) => useLeaderboard(piece, 'all'),
+      { initialProps: { piece: 'q' } },
+    )
+    await waitFor(() => expect(calls).toHaveLength(1))
+    rerender({ piece: 'r' })
+    await waitFor(() => expect(calls).toHaveLength(2))
+
+    // The rook's board comes back first, then the queen's, late.
+    calls[1]!.answer({ data: [serverRow(2, 'rook-player', 300)], error: null })
+    await waitFor(() => expect(result.current.rows).toHaveLength(1))
+    calls[0]!.answer({ data: [serverRow(1, 'queen-player', 500)], error: null })
+    await new Promise((resolve) => setTimeout(resolve, 0))
+
+    expect(result.current.rows.map((row) => row.userId)).toEqual(['rook-player'])
   })
 })
 
 describe('useLeaderboard realtime subscription', () => {
-  beforeEach(() => {
-    channelName.mockClear()
-    removeChannel.mockClear()
-    fromCalls.mockClear()
-  })
-
-  afterEach(() => {
-    vi.clearAllMocks()
-  })
-
   it('holds one channel across filter changes, and still reloads on each', async () => {
     const { rerender } = renderHook(
       ({ piece, period }: { piece: LeaderboardPiece; period: LeaderboardPeriod }) =>
@@ -111,14 +141,14 @@ describe('useLeaderboard realtime subscription', () => {
     )
 
     await waitFor(() => expect(channelName).toHaveBeenCalledTimes(1))
-    const queriesAfterMount = fromCalls.mock.calls.length
+    const queriesAfterMount = calls.length
 
     rerender({ piece: 'q', period: 'today' })
     rerender({ piece: 'r', period: 'week' })
-    await waitFor(() => expect(fromCalls.mock.calls.length).toBeGreaterThan(queriesAfterMount))
+    await waitFor(() => expect(calls.length).toBeGreaterThan(queriesAfterMount))
 
     // The board still refetched for the new filters...
-    expect(fromCalls.mock.calls.length).toBeGreaterThanOrEqual(queriesAfterMount + 2)
+    expect(calls.length).toBeGreaterThanOrEqual(queriesAfterMount + 2)
     // ...but the websocket was never resubscribed.
     expect(channelName).toHaveBeenCalledTimes(1)
     expect(removeChannel).not.toHaveBeenCalled()

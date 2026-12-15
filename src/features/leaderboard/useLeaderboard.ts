@@ -31,18 +31,6 @@ export function periodStart(period: LeaderboardPeriod, now: Date = new Date()): 
   return start.toISOString()
 }
 
-/** Keeps only each player's best row, so one person cannot fill the table. */
-export function bestPerPlayer(rows: LeaderboardRow[], limit = 10): LeaderboardRow[] {
-  const best = new Map<string, LeaderboardRow>()
-  for (const row of rows) {
-    const current = best.get(row.userId)
-    if (!current || row.score > current.score) best.set(row.userId, row)
-  }
-  return [...best.values()]
-    .sort((a, b) => b.score - a.score || b.captures - a.captures)
-    .slice(0, limit)
-}
-
 /**
  * The worldwide Piece Hunt leaderboard: top ten per piece or
  * overall, filtered by period, and refreshed live through Supabase Realtime.
@@ -52,26 +40,28 @@ export function useLeaderboard(piece: LeaderboardPiece, period: LeaderboardPerio
   const [isLoading, setIsLoading] = useState(true)
   const [error, setError] = useState<string | null>(null)
 
+  // Bumped by each load, so an answer for a filter no longer selected, which
+  // can come back after the current one, is dropped rather than shown.
+  const latest = useRef(0)
+
   const load = useCallback(async () => {
     if (!supabase) {
       setIsLoading(false)
       return
     }
+    const request = (latest.current += 1)
     setIsLoading(true)
 
-    let query = supabase
-      .from('scores')
-      .select(
-        'id, user_id, piece, score, captures, played_at, profiles(username, avatar_piece, photo_path)',
-      )
-      .order('score', { ascending: false })
-      .limit(200)
-
-    if (piece !== 'all') query = query.eq('piece', piece)
-    const since = periodStart(period)
-    if (since) query = query.gte('played_at', since)
-
-    const { data, error: queryError } = await query
+    // Each player's best row is chosen on the server, over every row that
+    // matches, and only then is the table cut to ten: limiting rows first let
+    // one player who held them all fill the board alone.
+    const { data, error: queryError } = await supabase.rpc('leaderboard', {
+      // Left out rather than null: the function's defaults mean "any".
+      p_piece: piece === 'all' ? undefined : piece,
+      p_since: periodStart(period) ?? undefined,
+      p_limit: 10,
+    })
+    if (request !== latest.current) return
     if (queryError) {
       setError("Le classement n'a pas pu être chargé.")
       setIsLoading(false)
@@ -80,19 +70,17 @@ export function useLeaderboard(piece: LeaderboardPiece, period: LeaderboardPerio
 
     setError(null)
     setRows(
-      bestPerPlayer(
-        (data ?? []).map((row) => ({
-          id: row.id,
-          userId: row.user_id,
-          username: row.profiles?.username ?? 'Joueur',
-          avatarPiece: row.profiles?.avatar_piece ?? 'n',
-          photoPath: row.profiles?.photo_path ?? null,
-          piece: row.piece,
-          score: row.score,
-          captures: row.captures,
-          playedAt: row.played_at,
-        })),
-      ),
+      (data ?? []).map((row) => ({
+        id: row.id,
+        userId: row.user_id,
+        username: row.username,
+        avatarPiece: row.avatar_piece,
+        photoPath: row.photo_path,
+        piece: row.piece,
+        score: row.score,
+        captures: row.captures,
+        playedAt: row.played_at,
+      })),
     )
     setIsLoading(false)
   }, [piece, period])
