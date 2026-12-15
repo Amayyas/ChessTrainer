@@ -1,0 +1,44 @@
+import { ENGINE_LEVELS, type LevelId } from '@/engine/levels'
+import { defineMessages } from '@/i18n/locale'
+
+interface LevelText {
+  label: string
+  description: string
+}
+
+/**
+ * Each level's name and what it plays like, per language. The French is read
+ * from ENGINE_LEVELS rather than written again: the calibration script and the
+ * activity feed know a level by that name, so it stays where they find it.
+ */
+export const LEVEL_TEXT = defineMessages({
+  fr: Object.fromEntries(
+    ENGINE_LEVELS.map(({ id, label, description }) => [id, { label, description }]),
+  ) as Record<LevelId, LevelText>,
+  en: {
+    1: {
+      label: 'Novice',
+      description: 'Plays somewhat at random: often leaves pieces hanging and misses mates.',
+    },
+    2: {
+      label: 'Beginner',
+      description: 'Takes what it is given, but still loses pieces and falls into traps.',
+    },
+    3: {
+      label: 'Intermediate',
+      description: 'Guards its pieces and sees short tactics, but plays without a plan.',
+    },
+    4: {
+      label: 'Advanced',
+      description: 'Plays cleanly and punishes mistakes, but sometimes misses a long combination.',
+    },
+    5: {
+      label: 'Master',
+      description: 'Calculates far ahead and rarely errs: it takes a very good game to beat it.',
+    },
+    6: {
+      label: 'Grandmaster',
+      description: 'Almost never errs: the slightest inaccuracy on your part is punished.',
+    },
+  },
+})
