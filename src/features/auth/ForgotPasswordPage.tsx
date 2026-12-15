@@ -4,6 +4,8 @@ import { Button } from '@/components/UI'
 import Input from '@/components/UI/Input'
 import { INLINE_LINK } from '@/components/UI/link'
 import AuthLayout from '@/features/auth/AuthLayout'
+import { ACCOUNT_MESSAGES } from '@/features/auth/messages'
+import { useMessages } from '@/i18n/locale'
 import { ROUTES } from '@/routes'
 import { useAuthStore } from '@/store/useAuthStore'
 
@@ -16,6 +18,7 @@ import { useAuthStore } from '@/store/useAuthStore'
  * real name and a ranking.
  */
 export default function ForgotPasswordPage() {
+  const t = useMessages(ACCOUNT_MESSAGES)
   const requestPasswordReset = useAuthStore((state) => state.requestPasswordReset)
   const [email, setEmail] = useState('')
   const [isSubmitting, setIsSubmitting] = useState(false)
@@ -31,24 +34,23 @@ export default function ForgotPasswordPage() {
 
   return (
     <AuthLayout
-      title="Mot de passe oublié"
-      subtitle="Nous vous envoyons un lien pour en choisir un nouveau."
+      title={t.forgot.title}
+      subtitle={t.forgot.subtitle}
       showGoogle={false}
       footer={
         <Link to={ROUTES.login} className={INLINE_LINK}>
-          Retour à la connexion
+          {t.forgot.backToLogin}
         </Link>
       }
     >
       {isSent ? (
         <p role="status" className="border-y border-ink py-3 text-caption">
-          Si un compte existe avec cette adresse, un lien vient d'être envoyé. Pensez à regarder vos
-          spams, et gardez cette page ouverte&nbsp;: le lien s'ouvre dans le même navigateur.
+          {t.forgot.sent}
         </p>
       ) : (
         <form onSubmit={submit} className="flex flex-col gap-3">
           <label className="block">
-            <span className="mb-1.5 block text-caption font-semibold">Email</span>
+            <span className="mb-1.5 block text-caption font-semibold">{t.email}</span>
             <Input
               type="email"
               required
@@ -58,7 +60,7 @@ export default function ForgotPasswordPage() {
             />
           </label>
           <Button type="submit" fullWidth isLoading={isSubmitting}>
-            Envoyer le lien
+            {t.forgot.submit}
           </Button>
         </form>
       )}

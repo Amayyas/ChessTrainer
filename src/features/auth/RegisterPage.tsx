@@ -4,12 +4,16 @@ import { Button } from '@/components/UI'
 import Input from '@/components/UI/Input'
 import { INLINE_LINK } from '@/components/UI/link'
 import AuthLayout from '@/features/auth/AuthLayout'
+import { ACCOUNT_MESSAGES } from '@/features/auth/messages'
 import { useUsernameCheck } from '@/features/auth/useUsernameCheck'
-import { USERNAME_FORMAT, USERNAME_MAX_LENGTH, USERNAME_MIN_LENGTH } from '@/lib/username'
+import { useMessages } from '@/i18n/locale'
+import { USERNAME_MAX_LENGTH, USERNAME_MIN_LENGTH, USERNAME_TEXT } from '@/lib/username'
 import { ROUTES } from '@/routes'
 import { useAuthStore } from '@/store/useAuthStore'
 
 export default function RegisterPage() {
+  const t = useMessages(ACCOUNT_MESSAGES)
+  const usernameText = useMessages(USERNAME_TEXT)
   const signUp = useAuthStore((state) => state.signUp)
   const navigate = useNavigate()
   const [email, setEmail] = useState('')
@@ -40,26 +44,27 @@ export default function RegisterPage() {
 
   return (
     <AuthLayout
-      title="Créer un compte"
-      subtitle="Pour figurer au classement mondial et retrouver vos progrès partout."
+      title={t.register.title}
+      subtitle={t.register.subtitle}
       footer={
         <>
-          Déjà inscrit ?{' '}
+          {t.register.already}{' '}
           <Link to={ROUTES.login} className={INLINE_LINK}>
-            Se connecter
+            {t.register.login}
           </Link>
         </>
       }
     >
       {awaitingConfirmation ? (
         <div role="status" className="border-y border-ink py-3 text-caption">
-          <p className="font-semibold">Votre compte est créé. Une dernière étape&nbsp;:</p>
+          <p className="font-semibold">{t.register.created}</p>
           <p className="mt-1">
-            Nous venons d'envoyer un message à <strong>{email}</strong>. Ouvrez-le et suivez le lien
-            pour confirmer votre adresse — vous serez alors connecté et amené à votre profil.
+            {t.register.sent.before}
+            <strong>{email}</strong>
+            {t.register.sent.after}
           </p>
           <p className="mt-2 italic text-ink-soft">
-            Rien reçu&nbsp;? Regardez vos spams, le message part de{' '}
+            {t.register.spam}
             <code>noreply@mail.app.supabase.io</code>.
           </p>
         </div>
@@ -67,7 +72,7 @@ export default function RegisterPage() {
         <form onSubmit={submit} className="flex flex-col gap-3">
           <div>
             <label className="block">
-              <span className="mb-1.5 block text-caption font-semibold">Pseudo</span>
+              <span className="mb-1.5 block text-caption font-semibold">{t.register.username}</span>
               <Input
                 type="text"
                 required
@@ -96,12 +101,12 @@ export default function RegisterPage() {
               </span>
             ) : (
               <span id="username-note" className="mt-1.5 block text-caption italic text-ink-soft">
-                {USERNAME_FORMAT} Modifiable ensuite depuis votre profil.
+                {usernameText.format} {t.register.usernameNote}
               </span>
             )}
           </div>
           <label className="block">
-            <span className="mb-1.5 block text-caption font-semibold">Email</span>
+            <span className="mb-1.5 block text-caption font-semibold">{t.email}</span>
             <Input
               type="email"
               required
@@ -111,7 +116,7 @@ export default function RegisterPage() {
             />
           </label>
           <label className="block">
-            <span className="mb-1.5 block text-caption font-semibold">Mot de passe</span>
+            <span className="mb-1.5 block text-caption font-semibold">{t.password}</span>
             <Input
               type="password"
               required
@@ -121,11 +126,11 @@ export default function RegisterPage() {
               onChange={(event) => setPassword(event.target.value)}
             />
             <span className="mt-1.5 block text-caption italic text-ink-soft">
-              Six caractères au minimum.
+              {t.register.passwordNote}
             </span>
           </label>
           <Button type="submit" fullWidth isLoading={isSubmitting}>
-            Créer mon compte
+            {t.register.submit}
           </Button>
         </form>
       )}

@@ -4,7 +4,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest'
 import ForgotPasswordPage from '@/features/auth/ForgotPasswordPage'
 import RegisterPage from '@/features/auth/RegisterPage'
 import ResetPasswordPage from '@/features/auth/ResetPasswordPage'
-import { USERNAME_FORMAT, USERNAME_TAKEN } from '@/lib/username'
+import { USERNAME_TEXT } from '@/lib/username'
 import { useAuthStore } from '@/store/useAuthStore'
 
 // No environment is configured under test, so the real client is null. A stand
@@ -154,7 +154,7 @@ describe('RegisterPage', () => {
     renderPage(<RegisterPage />)
     fillIn('magnus')
 
-    expect(await screen.findByRole('alert')).toHaveTextContent(USERNAME_TAKEN)
+    expect(await screen.findByRole('alert')).toHaveTextContent(USERNAME_TEXT.fr.taken)
     expect(signUp).not.toHaveBeenCalled()
   })
 
@@ -165,7 +165,7 @@ describe('RegisterPage', () => {
     renderPage(<RegisterPage />)
     fillIn('Ré mi')
 
-    expect(await screen.findByRole('alert')).toHaveTextContent(USERNAME_FORMAT)
+    expect(await screen.findByRole('alert')).toHaveTextContent(USERNAME_TEXT.fr.format)
     expect(checkUsername).not.toHaveBeenCalled()
     expect(signUp).not.toHaveBeenCalled()
   })

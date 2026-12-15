@@ -1,3 +1,4 @@
+import { fileURLToPath } from 'node:url'
 import { defineConfig } from 'vitest/config'
 
 /**
@@ -8,6 +9,12 @@ import { defineConfig } from 'vitest/config'
  * runs on its own, in CI and on demand.
  */
 export default defineConfig({
+  // The tests import the app's own rules from src/, which reach each other through `@/`.
+  resolve: {
+    alias: {
+      '@': fileURLToPath(new URL('./src', import.meta.url)),
+    },
+  },
   test: {
     environment: 'node',
     include: ['supabase/tests/**/*.test.ts'],

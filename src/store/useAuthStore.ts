@@ -1,8 +1,8 @@
 import type { Session } from '@supabase/supabase-js'
 import { create } from 'zustand'
-import { PHOTO_MESSAGES } from '@/lib/photo'
+import type { PhotoFailure } from '@/lib/photo'
 import { isSupabaseConfigured, supabase, type AvatarPiece, type Profile } from '@/lib/supabase'
-import { USERNAME_FORMAT, USERNAME_TAKEN, type UsernameStatus } from '@/lib/username'
+import type { UsernameStatus } from '@/lib/username'
 import { ROUTES } from '@/routes'
 import { isPhotoErrorCode } from '../../supabase/functions/profile-photo/rules'
 
@@ -21,13 +21,14 @@ interface AuthState {
    */
   departures: number
   profile: Profile | null
-  error: string | null
+  /** What went wrong, kept as a code: the page says it in its own language. */
+  error: AuthError | null
   /**
    * Kept apart from `error`: the deletion panel would otherwise open showing a
    * stale failure from an avatar change, and keep showing its own after being
    * cancelled and reopened.
    */
-  deleteError: string | null
+  deleteError: DeleteError | null
 
   initialise: () => () => void
   signUp: (input: { email: string; password: string; username: string }) => Promise<SignUpOutcome>
@@ -62,11 +63,11 @@ interface AuthState {
   /**
    * Sends a JPEG, already squared and re-encoded, to the profile-photo
    * function, which checks it before anyone sees it. Resolves to null once it
-   * is on the profile, or to what went wrong, in the player's words.
+   * is on the profile, or to what went wrong.
    */
-  setPhoto: (jpeg: Blob) => Promise<string | null>
+  setPhoto: (jpeg: Blob) => Promise<PhotoFailure | null>
   /** Takes the photo off the profile, and out of storage. Null on success. */
-  removePhoto: () => Promise<string | null>
+  removePhoto: () => Promise<PhotoFailure | null>
   /** Reports another player's current photo. */
   reportPhoto: (target: string) => Promise<boolean>
   /** Erases the account and everything filed under it. Irreversible. */
@@ -85,36 +86,46 @@ interface AuthState {
  */
 export type SignUpOutcome = 'signed-in' | 'awaiting-confirmation' | 'failed'
 
-/** Supabase messages are technical and in English; these are for the player. */
-function friendlyError(message: string): string {
+/**
+ * What an account action failed on. `format` and `taken` are the username's
+ * own problems, as the database reports them.
+ */
+export type AuthError =
+  'credentials' | 'exists' | 'password' | 'email' | 'format' | 'taken' | 'unknown'
+
+/** Why the deletion stopped: the photo could not be erased first, or the account itself. */
+export type DeleteError = 'photo' | 'failed'
+
+/** Supabase messages are technical and in English; this is what each one means for the player. */
+function authError(message: string): AuthError {
   const text = message.toLowerCase()
-  if (text.includes('invalid login credentials')) return 'Email ou mot de passe incorrect.'
-  if (text.includes('already registered')) return 'Un compte existe déjà avec cet email.'
-  if (text.includes('password')) return 'Le mot de passe doit faire au moins 6 caractères.'
-  if (text.includes('email')) return 'Adresse email invalide.'
+  if (text.includes('invalid login credentials')) return 'credentials'
+  if (text.includes('already registered')) return 'exists'
+  if (text.includes('password')) return 'password'
+  if (text.includes('email')) return 'email'
   // Before the duplicate test: the format check's name also starts
   // "profiles_username".
-  if (text.includes('profiles_username_format')) return USERNAME_FORMAT
-  if (text.includes('duplicate key') || text.includes('profiles_username')) return USERNAME_TAKEN
-  return 'Une erreur est survenue. Réessayez dans un instant.'
+  if (text.includes('profiles_username_format')) return 'format'
+  if (text.includes('duplicate key') || text.includes('profiles_username')) return 'taken'
+  return 'unknown'
 }
 
 /**
  * The failure code the profile-photo function answered with. A response that
  * never arrived, or one in another shape, is a plain failure.
  */
-async function photoFailure(error: unknown): Promise<string> {
+async function photoFailure(error: unknown): Promise<PhotoFailure> {
   const context = (error as { context?: unknown }).context
   if (context instanceof Response) {
     try {
       const body: unknown = await context.json()
       const code = (body as { error?: unknown } | null)?.error
-      if (isPhotoErrorCode(code)) return PHOTO_MESSAGES[code]
+      if (isPhotoErrorCode(code)) return code
     } catch {
       // Not JSON: fall through.
     }
   }
-  return PHOTO_MESSAGES.failed
+  return 'failed'
 }
 
 /**
@@ -200,7 +211,7 @@ export const useAuthStore = create<AuthState>()((set, get) => ({
       },
     })
     if (error) {
-      set({ error: friendlyError(error.message) })
+      set({ error: authError(error.message) })
       return 'failed'
     }
     // No session means the project asks for the address to be confirmed first.
@@ -212,7 +223,7 @@ export const useAuthStore = create<AuthState>()((set, get) => ({
     set({ error: null })
     const { error } = await supabase.auth.signInWithPassword({ email, password })
     if (error) {
-      set({ error: friendlyError(error.message) })
+      set({ error: authError(error.message) })
       return false
     }
     return true
@@ -225,7 +236,7 @@ export const useAuthStore = create<AuthState>()((set, get) => ({
       provider: 'google',
       options: { redirectTo: `${window.location.origin}/profile` },
     })
-    if (error) set({ error: friendlyError(error.message) })
+    if (error) set({ error: authError(error.message) })
   },
 
   requestPasswordReset: async (email) => {
@@ -239,7 +250,7 @@ export const useAuthStore = create<AuthState>()((set, get) => ({
     // redirect URL, a misconfigured key, a network problem. Swallowing those
     // would show a confirmation for an email that was never sent.
     if (error) {
-      set({ error: friendlyError(error.message) })
+      set({ error: authError(error.message) })
       return false
     }
     return true
@@ -250,7 +261,7 @@ export const useAuthStore = create<AuthState>()((set, get) => ({
     set({ error: null })
     const { error } = await supabase.auth.updateUser({ password })
     if (error) {
-      set({ error: friendlyError(error.message) })
+      set({ error: authError(error.message) })
       return false
     }
     // Spent: the link worked once and must not leave the screen reachable.
@@ -284,10 +295,7 @@ export const useAuthStore = create<AuthState>()((set, get) => ({
       method: 'DELETE',
     })
     if (photoError) {
-      set({
-        deleteError:
-          "Votre photo n'a pas pu être effacée, la suppression est interrompue. Réessayez dans un instant.",
-      })
+      set({ deleteError: 'photo' })
       return false
     }
     // The photo is gone from the server now, whatever happens to the account.
@@ -321,7 +329,7 @@ export const useAuthStore = create<AuthState>()((set, get) => ({
       // Either the account is still there, or the network is down and there is
       // no honest answer. Report the failure; a retry is harmless, since
       // deleting an account that has already gone succeeds quietly.
-      set({ deleteError: 'La suppression a échoué. Réessayez dans un instant.' })
+      set({ deleteError: 'failed' })
       return false
     }
     // The account is gone; the session that outlived it would only produce
@@ -344,7 +352,7 @@ export const useAuthStore = create<AuthState>()((set, get) => ({
       .single()
 
     if (error) {
-      set({ error: friendlyError(error.message) })
+      set({ error: authError(error.message) })
       return false
     }
     set({ profile: data as Profile })
@@ -360,7 +368,7 @@ export const useAuthStore = create<AuthState>()((set, get) => ({
 
   setPhoto: async (jpeg) => {
     const { session, profile } = get()
-    if (!supabase || !session || !profile) return PHOTO_MESSAGES.failed
+    if (!supabase || !session || !profile) return 'failed'
     const { data, error } = await supabase.functions.invoke<{ photo_path: string | null }>(
       'profile-photo',
       { body: jpeg, headers: { 'Content-Type': 'image/jpeg' } },
@@ -378,7 +386,7 @@ export const useAuthStore = create<AuthState>()((set, get) => ({
 
   removePhoto: async () => {
     const { session, profile } = get()
-    if (!supabase || !session || !profile) return PHOTO_MESSAGES.failed
+    if (!supabase || !session || !profile) return 'failed'
     const { error } = await supabase.functions.invoke('profile-photo', { method: 'DELETE' })
     if (error) return photoFailure(error)
     set((state) =>

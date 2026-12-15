@@ -1,14 +1,17 @@
 import { useState, type FormEvent } from 'react'
 import { Button } from '@/components/UI'
 import Input from '@/components/UI/Input'
+import { ACCOUNT_MESSAGES } from '@/features/auth/messages'
 import { useUsernameCheck } from '@/features/auth/useUsernameCheck'
+import { PROFILE_MESSAGES } from '@/features/profile/messages'
+import { useMessages } from '@/i18n/locale'
 import {
   normalizeUsername,
-  USERNAME_FORMAT,
   USERNAME_MAX_LENGTH,
   USERNAME_MIN_LENGTH,
+  USERNAME_TEXT,
 } from '@/lib/username'
-import { useAuthStore } from '@/store/useAuthStore'
+import { useAuthStore, type AuthError } from '@/store/useAuthStore'
 
 /**
  * Renaming, from the profile. The same checks as on the sign-up form, then the
@@ -16,15 +19,18 @@ import { useAuthStore } from '@/store/useAuthStore'
  * the write still comes back as a message rather than a silent failure.
  */
 export default function UsernameForm({ current }: { current: string }) {
+  const t = useMessages(PROFILE_MESSAGES).username
+  const errors = useMessages(ACCOUNT_MESSAGES).errors
+  const usernameText = useMessages(USERNAME_TEXT)
   const updateProfile = useAuthStore((state) => state.updateProfile)
   const usernameCheck = useUsernameCheck()
   const [draft, setDraft] = useState(current)
   const [isSaving, setIsSaving] = useState(false)
-  const [saveError, setSaveError] = useState<string | null>(null)
+  const [saveError, setSaveError] = useState<AuthError | null>(null)
   const [saved, setSaved] = useState(false)
 
   const unchanged = normalizeUsername(draft) === current
-  const problem = usernameCheck.problem ?? saveError
+  const problem = usernameCheck.problem ?? (saveError && errors[saveError])
 
   const submit = async (event: FormEvent) => {
     event.preventDefault()
@@ -47,7 +53,7 @@ export default function UsernameForm({ current }: { current: string }) {
   return (
     <form onSubmit={submit}>
       <label htmlFor="profile-username" className="mb-1.5 block text-caption font-semibold">
-        Pseudo
+        {t.label}
       </label>
       <div className="flex gap-2.5">
         <Input
@@ -73,7 +79,7 @@ export default function UsernameForm({ current }: { current: string }) {
           disabled={unchanged || isSaving}
           isLoading={isSaving}
         >
-          Enregistrer
+          {t.save}
         </Button>
       </div>
       {problem ? (
@@ -86,11 +92,11 @@ export default function UsernameForm({ current }: { current: string }) {
         </p>
       ) : saved ? (
         <p id="profile-username-note" role="status" className="mt-1.5 text-caption italic">
-          Pseudo enregistré.
+          {t.saved}
         </p>
       ) : (
         <p id="profile-username-note" className="mt-1.5 text-caption italic text-ink-soft">
-          {USERNAME_FORMAT}
+          {usernameText.format}
         </p>
       )}
     </form>
