@@ -21,7 +21,7 @@ describe('BADGES', () => {
   })
 
   it('looks a badge up by id', () => {
-    expect(badgeById('first-mate')?.label).toBe('Premier mat')
+    expect(badgeById('first-mate')?.glyph).toBe('♚')
     expect(badgeById('nope')).toBeUndefined()
   })
 })

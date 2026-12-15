@@ -50,9 +50,12 @@ export function emptyCounters(day: string = dayKey()): DailyCounters {
   return { day, battleWins: 0, puzzlesSolved: 0, huntScore: 0, huntCaptures: 0, coachAnalyses: 0 }
 }
 
+export type ChallengeId =
+  'puzzles-3' | 'battle-win' | 'hunt-150' | 'hunt-captures-15' | 'coach-analysis' | 'puzzles-5'
+
+/** A daily challenge; what it asks for is said in messages.ts. */
 export interface Challenge {
-  id: string
-  label: string
+  id: ChallengeId
   target: number
   /** Reads how far the day has got. */
   progressOf: (counters: DailyCounters) => number
@@ -62,37 +65,31 @@ export interface Challenge {
 export const CHALLENGE_POOL: readonly Challenge[] = [
   {
     id: 'puzzles-3',
-    label: 'Résoudre 3 puzzles',
     target: 3,
     progressOf: (counters) => counters.puzzlesSolved,
   },
   {
     id: 'battle-win',
-    label: "Gagner une partie contre l'IA",
     target: 1,
     progressOf: (counters) => counters.battleWins,
   },
   {
     id: 'hunt-150',
-    label: 'Marquer 150 points à la Chasse',
     target: 150,
     progressOf: (counters) => counters.huntScore,
   },
   {
     id: 'hunt-captures-15',
-    label: 'Capturer 15 pièces à la Chasse',
     target: 15,
     progressOf: (counters) => counters.huntCaptures,
   },
   {
     id: 'coach-analysis',
-    label: 'Analyser une partie dans le Coach',
     target: 1,
     progressOf: (counters) => counters.coachAnalyses,
   },
   {
     id: 'puzzles-5',
-    label: 'Terminer la série de 5 puzzles',
     target: 5,
     progressOf: (counters) => counters.puzzlesSolved,
   },

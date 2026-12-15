@@ -63,7 +63,7 @@ describe('useProgressionSync — ownership', () => {
   it('keeps the day of a signed-in player across a re-render', () => {
     render(<Harness />)
     act(() => {
-      useProgressionStore.getState().recordHunt({ score: 890, captures: 12, championLabel: 'Dame' })
+      useProgressionStore.getState().recordHunt({ score: 890, captures: 12, champion: 'q' })
     })
     expect(localOnly()).toEqual({ huntScore: 890, activities: 1 })
 
@@ -78,7 +78,7 @@ describe('useProgressionSync — ownership', () => {
     // hiding the loss everywhere except the day's challenges and the feed.
     render(<Harness />)
     act(() => {
-      useProgressionStore.getState().recordHunt({ score: 890, captures: 12, championLabel: 'Dame' })
+      useProgressionStore.getState().recordHunt({ score: 890, captures: 12, champion: 'q' })
     })
 
     act(() => useAuthStore.setState({ session: null }))
@@ -92,7 +92,7 @@ describe('useProgressionSync — ownership', () => {
     // the next person on this browser must not inherit the last one's progress.
     render(<Harness />)
     act(() => {
-      useProgressionStore.getState().recordHunt({ score: 890, captures: 12, championLabel: 'Dame' })
+      useProgressionStore.getState().recordHunt({ score: 890, captures: 12, champion: 'q' })
     })
 
     act(() => useAuthStore.setState({ session: null, departures: 1 }))
@@ -103,7 +103,7 @@ describe('useProgressionSync — ownership', () => {
   it('still clears everything when a different account signs in', () => {
     render(<Harness />)
     act(() => {
-      useProgressionStore.getState().recordHunt({ score: 890, captures: 12, championLabel: 'Dame' })
+      useProgressionStore.getState().recordHunt({ score: 890, captures: 12, champion: 'q' })
     })
 
     act(() => useAuthStore.setState({ session: other }))

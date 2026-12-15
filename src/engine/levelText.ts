@@ -1,5 +1,5 @@
 import { ENGINE_LEVELS, type LevelId } from '@/engine/levels'
-import { defineMessages } from '@/i18n/locale'
+import { defineMessages, type Locale } from '@/i18n/locale'
 
 interface LevelText {
   label: string
@@ -42,3 +42,13 @@ export const LEVEL_TEXT = defineMessages({
     },
   },
 })
+
+/**
+ * A level as the progression stores it — its French name, written by every
+ * client since the first release — said in `locale`. A name no level carries
+ * any more is shown as it was stored.
+ */
+export function levelLabelIn(stored: string, locale: Locale): string {
+  const level = ENGINE_LEVELS.find((candidate) => candidate.label === stored)
+  return level ? LEVEL_TEXT[locale][level.id].label : stored
+}

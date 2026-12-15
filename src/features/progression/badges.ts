@@ -1,9 +1,18 @@
 import type { ProgressionStats } from '@/store/useProgressionStore'
 
+export type BadgeId =
+  | 'first-mate'
+  | 'streak-7'
+  | 'puzzles-100'
+  | 'perfect-score'
+  | 'first-win'
+  | 'veteran'
+  | 'hunter'
+  | 'precision'
+
+/** A badge; what it is called and asks for is in messages.ts. */
 export interface Badge {
-  id: string
-  label: string
-  description: string
+  id: BadgeId
   glyph: string
   /** Whether the player's stats have earned it. */
   isEarned: (stats: ProgressionStats) => boolean
@@ -20,57 +29,41 @@ export interface Badge {
 export const BADGES: readonly Badge[] = [
   {
     id: 'first-mate',
-    label: 'Premier mat',
-    description: "Gagner une partie par échec et mat contre l'IA.",
     glyph: '♚',
     isEarned: (stats) => stats.checkmatesDelivered >= 1,
   },
   {
     id: 'streak-7',
-    label: 'Série de 7 jours',
-    description: 'Résoudre des puzzles sept jours de suite.',
     glyph: '✓',
     isEarned: (stats) => stats.bestPuzzleStreak >= 7,
   },
   {
     id: 'puzzles-100',
-    label: '100 puzzles',
-    description: 'Résoudre cent puzzles tactiques.',
     glyph: '♝',
     isEarned: (stats) => stats.puzzlesSolved >= 100,
   },
   {
     id: 'perfect-score',
-    label: 'Score parfait',
-    description: 'Résoudre un puzzle sans indice ni erreur.',
     glyph: '★',
     isEarned: (stats) => stats.flawlessPuzzles >= 1,
   },
   {
     id: 'first-win',
-    label: 'Première victoire',
-    description: "Battre l'IA pour la première fois.",
     glyph: '♔',
     isEarned: (stats) => stats.gamesWon >= 1,
   },
   {
     id: 'veteran',
-    label: 'Vétéran',
-    description: "Disputer vingt-cinq parties contre l'IA.",
     glyph: '♜',
     isEarned: (stats) => stats.gamesPlayed >= 25,
   },
   {
     id: 'hunter',
-    label: 'Chasseur',
-    description: 'Capturer cinquante pièces à la Chasse.',
     glyph: '♟',
     isEarned: (stats) => stats.huntCaptures >= 50,
   },
   {
     id: 'precision',
-    label: 'Précision',
-    description: 'Tenir 80 % de précision sur au moins trois parties analysées.',
     glyph: '♞',
     isEarned: (stats) => stats.battleAccuracySamples >= 3 && (stats.battleAccuracy ?? 0) >= 80,
   },

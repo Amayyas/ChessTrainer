@@ -62,8 +62,8 @@ describe('useProgressionStore', () => {
   })
 
   it('keeps the best hunt score and totals the captures', () => {
-    store().recordHunt({ score: 250, captures: 6, championLabel: 'Dame' })
-    store().recordHunt({ score: 120, captures: 4, championLabel: 'Dame' })
+    store().recordHunt({ score: 250, captures: 6, champion: 'q' })
+    store().recordHunt({ score: 120, captures: 4, champion: 'q' })
 
     expect(store().stats.bestHuntScore).toBe(250)
     expect(store().stats.huntCaptures).toBe(10)
@@ -143,7 +143,7 @@ describe('useProgressionStore', () => {
   it('advances the daily counters the challenges read', () => {
     store().recordBattle({ outcome: 'win', byCheckmate: false, levelId: 1 })
     store().recordPuzzle({ flawless: false, streak: 1 })
-    store().recordHunt({ score: 180, captures: 5, championLabel: 'Dame' })
+    store().recordHunt({ score: 180, captures: 5, champion: 'q' })
     store().recordCoachAnalysis({ battleAccuracy: 70 })
 
     expect(store().daily).toMatchObject({
@@ -156,8 +156,8 @@ describe('useProgressionStore', () => {
   })
 
   it('keeps the best hunt score of the day, not the latest', () => {
-    store().recordHunt({ score: 200, captures: 4, championLabel: 'Tour' })
-    store().recordHunt({ score: 50, captures: 2, championLabel: 'Tour' })
+    store().recordHunt({ score: 200, captures: 4, champion: 'r' })
+    store().recordHunt({ score: 50, captures: 2, champion: 'r' })
     expect(store().daily.huntScore).toBe(200)
   })
 
@@ -184,7 +184,7 @@ describe('adoptOwner — progression must never cross accounts', () => {
   const progressOwnedBy = (owner: string | null) => {
     store().adoptOwner(owner)
     store().recordPuzzle({ flawless: true, streak: 3 })
-    store().recordHunt({ score: 4860, captures: 20, championLabel: 'Tour' })
+    store().recordHunt({ score: 4860, captures: 20, champion: 'r' })
   }
 
   it('clears an account progression on sign-out', () => {
@@ -564,13 +564,13 @@ describe('hydrating the day and the feed', () => {
     // A same-device loss, distinct from the cross-device race this row accepts:
     // a genuine local action, taken before any conflicting write, was erased by
     // the server copy and then persisted stale.
-    store().recordHunt({ score: 500, captures: 4, championLabel: 'Dame' })
+    store().recordHunt({ score: 500, captures: 4, champion: 'q' })
     store().hydrate({ ...blank(), daily: { ...emptyCounters(dayKey()), huntScore: 200 } })
     expect(store().daily.huntScore).toBe(500)
   })
 
   it("takes the account's figure when it is ahead of this device", () => {
-    store().recordHunt({ score: 200, captures: 2, championLabel: 'Dame' })
+    store().recordHunt({ score: 200, captures: 2, champion: 'q' })
     store().hydrate({ ...blank(), daily: { ...emptyCounters(dayKey()), huntScore: 900 } })
     expect(store().daily.huntScore).toBe(900)
   })
@@ -627,7 +627,7 @@ describe('hydrating the day and the feed', () => {
 
   it('merges the feed rather than replacing it', () => {
     // A game finished while the pull was in flight must survive it.
-    store().recordHunt({ score: 100, captures: 2, championLabel: 'Dame' })
+    store().recordHunt({ score: 100, captures: 2, champion: 'q' })
     const localId = store().activities[0]!.id
     store().hydrate({
       ...blank(),

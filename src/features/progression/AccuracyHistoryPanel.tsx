@@ -1,13 +1,16 @@
 import { Tag } from '@/components/UI'
-import { recentTrend, type AccuracyEntry } from '@/features/progression/accuracyHistory'
+import {
+  TREND_WINDOW,
+  recentTrend,
+  type AccuracyEntry,
+} from '@/features/progression/accuracyHistory'
 import { formatDate, formatPercent, formatSignedWhole } from '@/utils/format'
-import { useLocale } from '@/i18n/locale'
+import { levelLabelIn } from '@/engine/levelText'
+import { PROGRESSION_MESSAGES } from '@/features/progression/messages'
+import { useLocale, useMessages } from '@/i18n/locale'
 
-const OUTCOME_LABEL: Record<AccuracyEntry['outcome'], string> = {
-  win: 'Victoire',
-  loss: 'Défaite',
-  draw: 'Nulle',
-}
+/** Games listed under the line. */
+const SHOWN = 10
 
 const DATE_TIME: Intl.DateTimeFormatOptions = {
   day: '2-digit',
@@ -24,6 +27,7 @@ const DATE_TIME: Intl.DateTimeFormatOptions = {
  * the entire error-reporting SDK.
  */
 function Sparkline({ entries }: { entries: readonly AccuracyEntry[] }) {
+  const t = useMessages(PROGRESSION_MESSAGES).accuracy
   // Oldest first, so the line reads left to right like the passage of time.
   const points = [...entries].reverse()
   const width = 100
@@ -46,7 +50,7 @@ function Sparkline({ entries }: { entries: readonly AccuracyEntry[] }) {
       preserveAspectRatio="none"
       className="h-16 w-full"
       role="img"
-      aria-label={`Évolution de la précision sur les ${points.length} dernières parties analysées`}
+      aria-label={t.chart(points.length)}
     >
       <line x1="0" y1={height / 2} x2={width} y2={height / 2} className="stroke-ink/20" />
       <path
@@ -62,16 +66,14 @@ function Sparkline({ entries }: { entries: readonly AccuracyEntry[] }) {
 
 export default function AccuracyHistoryPanel({ entries }: { entries: readonly AccuracyEntry[] }) {
   const locale = useLocale()
+  const t = useMessages(PROGRESSION_MESSAGES).accuracy
   if (entries.length === 0) {
     return (
       <section aria-labelledby="t-accuracy">
         <h2 id="t-accuracy" className="mb-2 text-kicker font-semibold uppercase">
-          Précision par partie
+          {t.heading}
         </h2>
-        <p className="text-caption italic text-ink-soft">
-          Jouez une partie en Affrontement, puis analysez-la dans le Coach : sa précision
-          s'affichera ici, et vous pourrez suivre vos progrès d'une partie à l'autre.
-        </p>
+        <p className="text-caption italic text-ink-soft">{t.empty}</p>
       </section>
     )
   }
@@ -82,11 +84,11 @@ export default function AccuracyHistoryPanel({ entries }: { entries: readonly Ac
     <section aria-labelledby="t-accuracy">
       <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
         <h2 id="t-accuracy" className="text-kicker font-semibold uppercase">
-          Précision par partie
+          {t.heading}
         </h2>
         {trend !== null && (
           <Tag tone={trend.delta > 0 ? 'ink' : trend.delta < 0 ? 'accent' : 'muted'}>
-            {formatSignedWhole(trend.delta, locale)} pts sur vos 5 dernières
+            {t.trend(formatSignedWhole(trend.delta, locale), TREND_WINDOW)}
           </Tag>
         )}
       </div>
@@ -94,7 +96,7 @@ export default function AccuracyHistoryPanel({ entries }: { entries: readonly Ac
       <Sparkline entries={entries} />
 
       <ul className="mt-3 border-t border-ink/30">
-        {entries.slice(0, 10).map((entry, index) => (
+        {entries.slice(0, SHOWN).map((entry, index) => (
           // The timestamp alone is not unique: two games can land in the same
           // millisecond, and a hydrated row can carry a duplicate.
           <li
@@ -105,7 +107,7 @@ export default function AccuracyHistoryPanel({ entries }: { entries: readonly Ac
               {formatDate(entry.playedAt, locale, DATE_TIME)}
             </span>
             <span className="min-w-0 flex-1 truncate">
-              {entry.level} — {OUTCOME_LABEL[entry.outcome]}
+              {levelLabelIn(entry.level, locale)} — {t.outcomes[entry.outcome]}
             </span>
             <span className="shrink-0 font-semibold tabular-nums lining-nums">
               {formatPercent(entry.accuracy, locale)}
@@ -114,10 +116,8 @@ export default function AccuracyHistoryPanel({ entries }: { entries: readonly Ac
         ))}
       </ul>
 
-      {entries.length > 10 && (
-        <p className="mt-2 text-caption italic text-ink-soft">
-          Les 10 dernières parties sur {entries.length} enregistrées.
-        </p>
+      {entries.length > SHOWN && (
+        <p className="mt-2 text-caption italic text-ink-soft">{t.lastOf(SHOWN, entries.length)}</p>
       )}
     </section>
   )
