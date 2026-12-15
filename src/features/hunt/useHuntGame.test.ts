@@ -227,6 +227,32 @@ describe('useHuntGame', () => {
     expect(result.current.championSquare).not.toBe(eatenSquare)
   })
 
+  it("never leaves an enemy bishop out of the bishop champion's reach", () => {
+    // Played idle, so enemies keep spawning: where a bishop on the other colour
+    // used to appear. The respawn's colour is covered in board.test.ts, since
+    // an idle champion is never threatened and so never eaten here.
+    const colourOf = (square: string) => (square.charCodeAt(0) + Number(square[1])) % 2
+    const { result } = renderHook(() => useHuntGame())
+
+    let checked = 0
+    // Several rounds, since each is dealt at random and one may meet few bishops.
+    for (let round = 0; round < 6; round += 1) {
+      act(() => result.current.start('b'))
+      for (let second = 0; second < 50 && result.current.phase === 'playing'; second += 1) {
+        act(() => vi.advanceTimersByTime(1_000))
+        const champion = result.current.championSquare
+        if (!champion) continue
+        for (const [square, type] of result.current.enemies) {
+          if (type !== 'b') continue
+          expect(colourOf(square), square).toBe(colourOf(champion))
+          checked += 1
+        }
+      }
+    }
+    // The control: a run that never met an enemy bishop proved nothing.
+    expect(checked).toBeGreaterThan(0)
+  })
+
   it('ends the round when the clock runs out', () => {
     const { result } = renderHook(() => useHuntGame())
     act(() => result.current.start('b'))
