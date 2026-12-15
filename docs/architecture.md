@@ -47,6 +47,8 @@ classDiagram
         +configureLevel(level) Promise
         +dispose() void
         -applyLevel() void
+        -ensureDownloaded() Promise
+        -boot(generation) Promise
         -ensureWorker() Worker
         -send(command) void
     }
@@ -99,13 +101,15 @@ classDiagram
     class useStockfish {
         <<hook>>
         +boolean isReady
+        +boolean hasFailed
         +boolean isAnalyzing
+        +retry() void
         +analyze(fen, depth) Promise~Analysis~
         +configureLevel(level) Promise
     }
 
     useStockfish *-- StockfishEngine : owns and disposes
-    StockfishEngine o-- Worker : creates on demand
+    StockfishEngine o-- Worker : creates on demand, once the wasm is downloaded
     StockfishEngine ..> uci : delegates parsing
     uci ..> UciInfo : produces
     StockfishEngine ..> Analysis : produces
@@ -221,6 +225,8 @@ classDiagram
     class useStockfish {
         <<hook>>
         +boolean isReady
+        +boolean hasFailed
+        +retry() void
         +analyze(fen, depth) Promise~Analysis~
     }
 

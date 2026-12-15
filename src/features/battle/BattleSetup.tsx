@@ -2,6 +2,7 @@ import { useId, useState, type ReactNode } from 'react'
 import { ENGINE_LEVELS, type LevelId } from '@/engine/levels'
 import { TIME_CONTROLS, type TimeControlId } from '@/hooks/useChessClock'
 import { Box, Button } from '@/components/UI'
+import Alert from '@/components/UI/Alert'
 import Notation from '@/components/UI/Notation'
 import { ToggleGroup, ToggleGroupItem } from '@/components/UI/ToggleGroup'
 import type { Resume } from '@/features/battle/resume'
@@ -12,6 +13,12 @@ interface BattleSetupProps {
   onStart: (config: BattleConfig) => void
   /** Engine still loading: the game cannot start yet. */
   disabled?: boolean
+  /**
+   * The engine could not be loaded. The start button becomes a retry, since a
+   * game cannot start without it and "loading" would no longer be true.
+   */
+  engineFailed?: boolean
+  onRetry?: () => void
   /** A position taken up from the coach, to play from instead of the opening one. */
   resume?: Resume | null
   /** Drops the resume, for a game from the opening position. */
@@ -86,6 +93,8 @@ export default function BattleSetup({
   disabled = false,
   resume = null,
   onDropResume,
+  engineFailed = false,
+  onRetry,
 }: BattleSetupProps) {
   const [levelId, setLevelId] = useState<LevelId>(resume?.levelId ?? 3)
   const [colorChoice, setColorChoice] = useState<ColorChoice>('white')
@@ -200,9 +209,24 @@ export default function BattleSetup({
         )}
       </div>
 
-      <Button size="lg" fullWidth disabled={disabled} onClick={start}>
-        {disabled ? "Chargement de l'IA…" : resume ? 'Reprendre la partie' : 'Commencer la partie'}
-      </Button>
+      {engineFailed ? (
+        <>
+          <Alert>
+            L&apos;IA n&apos;a pas pu être chargée. Vérifiez votre connexion, puis réessayez.
+          </Alert>
+          <Button size="lg" fullWidth onClick={onRetry}>
+            Réessayer
+          </Button>
+        </>
+      ) : (
+        <Button size="lg" fullWidth disabled={disabled} onClick={start}>
+          {disabled
+            ? "Chargement de l'IA…"
+            : resume
+              ? 'Reprendre la partie'
+              : 'Commencer la partie'}
+        </Button>
+      )}
     </Box>
   )
 }
