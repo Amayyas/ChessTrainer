@@ -1,4 +1,4 @@
-import { renderHook, waitFor } from '@testing-library/react'
+import { act, renderHook, waitFor } from '@testing-library/react'
 import { Chess } from 'chess.js'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import type { Analysis } from '@/engine/stockfishEngine'
@@ -55,11 +55,14 @@ const analyze = vi.fn(async (fen: string): Promise<Analysis | null> => {
   }
 })
 
+const engineRetry = vi.fn()
+
 vi.mock('@/engine/useStockfish', () => ({
   useStockfish: () => ({
     isReady: true,
     isAnalyzing: false,
     analyze: (fen: string) => analyze(fen),
+    retry: () => engineRetry(),
     configureLevel: vi.fn(),
   }),
 }))
@@ -240,6 +243,24 @@ describe('useCoachAnalysis when the engine refuses a position', () => {
     expect(calls.get(game.history[0]!.after)).toBe(3)
     // The refused move cannot be graded, so the game must not be recorded.
     expect(result.current.summary.isComplete).toBe(false)
+  })
+})
+
+describe('useCoachAnalysis after the engine is retried', () => {
+  it('gives the positions it gave up on another chance', async () => {
+    // Refusals from an engine that was down are not the positions' fault. Kept,
+    // they would leave the game ungraded for good after the engine came back.
+    const { game } = buildGame(LOPSIDED)
+    const start = game.history[0]!.before
+    refused = new Set([start])
+    const { result } = renderAnalysis(game)
+    await waitFor(() => expect(calls.get(start)).toBe(3))
+
+    refused = new Set()
+    act(() => result.current.retry())
+
+    expect(engineRetry).toHaveBeenCalled()
+    await waitFor(() => expect(calls.get(start)).toBe(4))
   })
 })
 

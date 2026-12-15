@@ -97,7 +97,13 @@ export function useCoachAnalysis(
   options: { enabled: boolean; depth?: number },
 ): CoachAnalysis {
   const { enabled, depth = 14 } = options
-  const { isReady, hasFailed, retry, isAnalyzing, analyze } = useStockfish({ enabled, depth })
+  const {
+    isReady,
+    hasFailed,
+    retry: retryEngine,
+    isAnalyzing,
+    analyze,
+  } = useStockfish({ enabled, depth })
   const [cache, setCache] = useState<Map<string, PositionAnalysis>>(new Map())
   const pending = useRef(new Set<string>())
   /**
@@ -209,6 +215,13 @@ export function useCoachAnalysis(
       active = false
     }
   }, [desiredFens, cache, refusals, enabled, isReady, analyze])
+
+  // The positions given up on were refused by an engine that was down. Once it
+  // is back they deserve their chance, or the summary stays incomplete for good.
+  const retry = useCallback(() => {
+    setRefusals(new Map())
+    retryEngine()
+  }, [retryEngine])
 
   const current = cache.get(fen) ?? null
   const bestMove = useMemo(() => uciToSquares(current?.bestMoveUci ?? null), [current])
