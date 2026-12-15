@@ -380,3 +380,95 @@ describe('useProgressionSync — network', () => {
     expect(net.upsert).not.toHaveBeenCalled()
   })
 })
+
+describe('useProgressionSync — progress this device never sent', () => {
+  // A mount stands for a page load: the hook's refs start afresh, while the
+  // store keeps what localStorage would have restored.
+  beforeEach(() => {
+    vi.useFakeTimers()
+    net.client = net.fake
+    net.pull.mockReset()
+    net.upsert.mockReset().mockResolvedValue(ok(null))
+    useProgressionStore.getState().reset()
+    useAuthStore.setState({ isReady: true, session: player, departures: 0 })
+  })
+
+  afterEach(() => {
+    vi.useRealTimers()
+    vi.restoreAllMocks()
+  })
+
+  /** One page load that reads `row`, then leaves the store with one gain unsent. */
+  async function loadThenCloseInsideTheDebounce(row: ReturnType<typeof serverRow>) {
+    net.pull.mockResolvedValue(ok(row))
+    const page = render(<Harness />)
+    await advance()
+    expect(useProgressionStore.getState().xp).toBe(row.xp)
+
+    gain()
+    // Closed before WRITE_DELAY_MS: the gain lives only on this device.
+    page.unmount()
+    await advance(LONG_AFTER)
+    expect(net.upsert).not.toHaveBeenCalled()
+    return useProgressionStore.getState().xp
+  }
+
+  it('keeps and sends the progress when the row is still the copy it last saved', async () => {
+    const row = serverRow(500)
+    const earned = await loadThenCloseInsideTheDebounce(row)
+    expect(earned).toBeGreaterThan(500)
+
+    // Next load: the row has not moved, so the store is simply ahead of it.
+    render(<Harness />)
+    await advance()
+
+    expect(useProgressionStore.getState().xp).toBe(earned)
+    expect(writtenXp()).toEqual([earned])
+  })
+
+  it('keeps and sends progress whose write was rejected', async () => {
+    const row = serverRow(500)
+    net.pull.mockResolvedValue(ok(row))
+    net.upsert.mockResolvedValue(failed)
+    vi.spyOn(console, 'error').mockImplementation(() => {})
+    const page = render(<Harness />)
+    await advance()
+    gain()
+    await advance(LONG_AFTER)
+    expect(net.upsert).toHaveBeenCalledTimes(1)
+    const earned = useProgressionStore.getState().xp
+    page.unmount()
+
+    net.upsert.mockReset().mockResolvedValue(ok(null))
+    render(<Harness />)
+    await advance()
+
+    expect(useProgressionStore.getState().xp).toBe(earned)
+    expect(writtenXp()).toEqual([earned])
+  })
+
+  it('lets the row win when another device has written it since', async () => {
+    // The control: the same unsent gain, but the row moved on meanwhile. Both
+    // copies changed, and the account's row is the one kept, as before.
+    await loadThenCloseInsideTheDebounce(serverRow(500))
+
+    net.pull.mockResolvedValue(ok(serverRow(800)))
+    render(<Harness />)
+    await advance(LONG_AFTER)
+
+    expect(useProgressionStore.getState().xp).toBe(800)
+    expect(net.upsert).not.toHaveBeenCalled()
+  })
+
+  it('reads the row over a store that has never synced on this device', async () => {
+    // No fingerprint, as on a device upgraded from before it was kept: the
+    // store cannot vouch for anything, so the row is read as it always was.
+    gain()
+    net.pull.mockResolvedValue(ok(serverRow(500)))
+    render(<Harness />)
+    await advance(LONG_AFTER)
+
+    expect(useProgressionStore.getState().xp).toBe(500)
+    expect(net.upsert).not.toHaveBeenCalled()
+  })
+})
