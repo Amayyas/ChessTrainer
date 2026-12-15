@@ -7,7 +7,6 @@ export type TimeControlId = 'bullet' | 'blitz' | 'rapid' | 'unlimited'
 
 export interface TimeControl {
   id: TimeControlId
-  label: string
   /** Starting time per side, in ms. Zero means no clock. */
   initialMs: number
   /** Added to a player's clock after each of their moves, in ms. */
@@ -16,10 +15,10 @@ export interface TimeControl {
 
 /** The optional time controls. */
 export const TIME_CONTROLS: readonly TimeControl[] = [
-  { id: 'bullet', label: 'Bullet (1+0)', initialMs: 60_000, incrementMs: 0 },
-  { id: 'blitz', label: 'Blitz (5+0)', initialMs: 300_000, incrementMs: 0 },
-  { id: 'rapid', label: 'Rapide (10+5)', initialMs: 600_000, incrementMs: 5_000 },
-  { id: 'unlimited', label: 'Sans limite', initialMs: 0, incrementMs: 0 },
+  { id: 'bullet', initialMs: 60_000, incrementMs: 0 },
+  { id: 'blitz', initialMs: 300_000, incrementMs: 0 },
+  { id: 'rapid', initialMs: 600_000, incrementMs: 5_000 },
+  { id: 'unlimited', initialMs: 0, incrementMs: 0 },
 ]
 
 export function getTimeControl(id: TimeControlId): TimeControl {

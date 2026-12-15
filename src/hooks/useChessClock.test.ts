@@ -4,12 +4,7 @@ import { TIME_CONTROLS, formatClock, getTimeControl, useChessClock } from '@/hoo
 
 describe('TIME_CONTROLS', () => {
   it('matches the documented list', () => {
-    expect(TIME_CONTROLS.map((c) => c.label)).toEqual([
-      'Bullet (1+0)',
-      'Blitz (5+0)',
-      'Rapide (10+5)',
-      'Sans limite',
-    ])
+    expect(TIME_CONTROLS.map((c) => c.id)).toEqual(['bullet', 'blitz', 'rapid', 'unlimited'])
     expect(getTimeControl('rapid')).toMatchObject({ initialMs: 600_000, incrementMs: 5_000 })
     expect(getTimeControl('unlimited').initialMs).toBe(0)
   })

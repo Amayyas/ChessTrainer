@@ -7,6 +7,7 @@ import { HOLD_MOVES, useEndgameSession } from '@/features/puzzle/useEndgameSessi
 import { useProgressionStore } from '@/store/useProgressionStore'
 import { describeStatus } from '@/utils/chess'
 import { cn } from '@/utils/cn'
+import { useLocale } from '@/i18n/locale'
 
 const PANEL_HEAD = 'text-kicker font-semibold uppercase'
 
@@ -61,6 +62,7 @@ function EndgameList({
 /** One endgame on the board, against the engine. */
 function EndgameBoard({ endgame, onBack }: { endgame: Endgame; onBack: () => void }) {
   const session = useEndgameSession(endgame)
+  const locale = useLocale()
   const { game, player, status } = session
   const playing = status === 'playing'
   const yourTurn = playing && game.turn === player && !session.isThinking
@@ -76,7 +78,7 @@ function EndgameBoard({ endgame, onBack }: { endgame: Endgame; onBack: () => voi
               ? 'Chargement de l’IA…'
               : session.isThinking
                 ? 'L’IA réfléchit…'
-                : describeStatus(game.status, game.turn)}
+                : describeStatus(game.status, game.turn, locale)}
           </StatusLine>
         }
       />

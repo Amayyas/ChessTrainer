@@ -13,6 +13,7 @@ import { useChessGame } from '@/hooks/useChessGame'
 import { useProgressionStore } from '@/store/useProgressionStore'
 import { createGame, describeStatus, type Color, type Square } from '@/utils/chess'
 import type { Hint } from '@/components/HintList'
+import { useLocale } from '@/i18n/locale'
 
 const PIECE_NAMES: Record<string, string> = {
   p: 'pion',
@@ -36,6 +37,7 @@ type CoachMode = 'game' | 'analysis'
  * this returns and holds no logic of its own.
  */
 export function useCoachPageState() {
+  const locale = useLocale()
   const game = useChessGame()
   const analysis = useCoachAnalysis(game, { enabled: true })
 
@@ -241,7 +243,7 @@ export function useCoachPageState() {
     setPuzzleProgress,
   ])
 
-  const statusLabel = describeStatus(game.status, game.turn)
+  const statusLabel = describeStatus(game.status, game.turn, locale)
   const statusTone: 'ink' | 'alert' | 'muted' = game.status.isOver
     ? 'ink'
     : game.status.isCheck

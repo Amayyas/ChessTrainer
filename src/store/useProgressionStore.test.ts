@@ -3,6 +3,7 @@ import { XP_REWARDS, huntXp } from '@/features/progression/levels'
 import { emptyCounters } from '@/features/progression/challenges'
 import { EMPTY_PROGRESS, dayKey } from '@/features/puzzle/progress'
 import { EMPTY_STATS, useProgressionStore } from '@/store/useProgressionStore'
+import { getLevel } from '@/engine/levels'
 
 const store = () => useProgressionStore.getState()
 
@@ -34,7 +35,7 @@ describe('useProgressionStore', () => {
   })
 
   it('awards XP for a win and records the checkmate', () => {
-    store().recordBattle({ outcome: 'win', byCheckmate: true, levelLabel: 'Novice' })
+    store().recordBattle({ outcome: 'win', byCheckmate: true, levelId: 1 })
 
     expect(store().xp).toBe(XP_REWARDS.battleWin)
     expect(store().stats).toMatchObject({ gamesPlayed: 1, gamesWon: 1, checkmatesDelivered: 1 })
@@ -42,7 +43,10 @@ describe('useProgressionStore', () => {
   })
 
   it('pays a loss less than a win', () => {
-    store().recordBattle({ outcome: 'loss', byCheckmate: false, levelLabel: 'Maître' })
+    store().recordBattle({ outcome: 'loss', byCheckmate: false, levelId: 5 })
+    // The feed keeps the French sentence the synced rows already hold, the
+    // level named as ENGINE_LEVELS names it, whatever the page was read in.
+    expect(store().activities[0]?.label).toBe(`Défaite contre l'IA (${getLevel(5).label})`)
     expect(store().xp).toBe(XP_REWARDS.battleLoss)
     expect(store().stats.gamesWon).toBe(0)
   })
@@ -130,14 +134,14 @@ describe('useProgressionStore', () => {
     expect(store().unlockedBadges).toEqual([])
 
     // A win by checkmate earns both the first win and the first mate.
-    store().recordBattle({ outcome: 'win', byCheckmate: true, levelLabel: 'Novice' })
+    store().recordBattle({ outcome: 'win', byCheckmate: true, levelId: 1 })
 
     expect(store().unlockedBadges).toEqual(expect.arrayContaining(['first-win', 'first-mate']))
     expect(store().pendingBadges).toEqual(expect.arrayContaining(['first-mate']))
   })
 
   it('advances the daily counters the challenges read', () => {
-    store().recordBattle({ outcome: 'win', byCheckmate: false, levelLabel: 'Novice' })
+    store().recordBattle({ outcome: 'win', byCheckmate: false, levelId: 1 })
     store().recordPuzzle({ flawless: false, streak: 1 })
     store().recordHunt({ score: 180, captures: 5, championLabel: 'Dame' })
     store().recordCoachAnalysis({ battleAccuracy: 70 })

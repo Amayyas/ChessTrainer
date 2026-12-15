@@ -8,6 +8,9 @@ import { ToggleGroup, ToggleGroupItem } from '@/components/UI/ToggleGroup'
 import type { Resume } from '@/features/battle/resume'
 import { moveNumberIn } from '@/utils/notation'
 import type { BattleConfig, ColorChoice } from '@/features/battle/useBattleGame'
+import { LEVEL_TEXT } from '@/engine/levelText'
+import { BATTLE_MESSAGES } from '@/features/battle/messages'
+import { useMessages } from '@/i18n/locale'
 
 interface BattleSetupProps {
   onStart: (config: BattleConfig) => void
@@ -29,10 +32,10 @@ interface BattleSetupProps {
  * The kings stand for the two colours. Random has no figure: the die it used
  * to carry is no chess sign, and the figurine face does not hold one.
  */
-const COLOR_CHOICES: { value: ColorChoice; label: string; glyph?: string }[] = [
-  { value: 'white', label: 'Blancs', glyph: '♔' },
-  { value: 'black', label: 'Noirs', glyph: '♚' },
-  { value: 'random', label: 'Aléatoire' },
+const COLOR_CHOICES: { value: ColorChoice; glyph?: string }[] = [
+  { value: 'white', glyph: '♔' },
+  { value: 'black', glyph: '♚' },
+  { value: 'random' },
 ]
 
 /**
@@ -100,6 +103,8 @@ export default function BattleSetup({
   const [colorChoice, setColorChoice] = useState<ColorChoice>('white')
   const [timeControlId, setTimeControlId] = useState<TimeControlId>('unlimited')
   const [board, setBoard] = useState<'visible' | 'blind'>('visible')
+  const t = useMessages(BATTLE_MESSAGES)
+  const levels = useMessages(LEVEL_TEXT)
 
   const start = () =>
     onStart(
@@ -119,24 +124,22 @@ export default function BattleSetup({
       {resume && (
         <section aria-labelledby="t-resume">
           <h2 id="t-resume" className="mb-1 text-kicker font-semibold uppercase">
-            Reprise
+            {t.resumeHeading}
           </h2>
           <p className="text-body">
-            La partie reprend juste avant {moveNumberIn(resume.fen)}
-            <Notation san={resume.san} />, avec les {resume.color === 'w' ? 'blancs' : 'noirs'}.
-            Trouvez mieux.
+            {t.resumeBefore(moveNumberIn(resume.fen))}
+            <Notation san={resume.san} />
+            {t.resumeAfter(resume.color)}
           </p>
-          <p className="mt-1 text-caption italic text-ink-soft">
-            Une partie reprise sert à s’entraîner : elle ne compte pas pour la progression.
-          </p>
+          <p className="mt-1 text-caption italic text-ink-soft">{t.resumePractice}</p>
           <Button variant="quiet" size="sm" className="mt-1.5" onClick={onDropResume}>
-            Partir de la position initiale
+            {t.fromStart}
           </Button>
         </section>
       )}
 
       <Setting
-        title="Niveau de l'IA"
+        title={t.levelHeading}
         value={String(levelId)}
         onChange={(next) => setLevelId(Number(next) as LevelId)}
         className="sm:grid-cols-2"
@@ -149,12 +152,10 @@ export default function BattleSetup({
             value={String(level.id)}
             className="flex flex-col items-start justify-start"
           >
-            <span className="block">
-              Niveau {level.id} — {level.label}
-            </span>
+            <span className="block">{t.levelName(level.id, levels[level.id].label)}</span>
             <span className="text-caption opacity-80">
               <span className="font-semibold tabular-nums lining-nums">~{level.elo} Elo</span> ·{' '}
-              {level.description}
+              {levels[level.id].description}
             </span>
           </ToggleGroupItem>
         ))}
@@ -162,7 +163,7 @@ export default function BattleSetup({
 
       {!resume && (
         <Setting
-          title="Votre couleur"
+          title={t.colorHeading}
           value={colorChoice}
           onChange={setColorChoice}
           className="grid-cols-3"
@@ -177,54 +178,45 @@ export default function BattleSetup({
                   {choice.glyph}
                 </span>
               )}
-              {choice.label}
+              {t.colors[choice.value]}
             </ToggleGroupItem>
           ))}
         </Setting>
       )}
 
       <Setting
-        title="Cadence"
+        title={t.timeControlHeading}
         value={timeControlId}
         onChange={setTimeControlId}
         className="sm:grid-cols-2"
       >
         {TIME_CONTROLS.map((control) => (
           <ToggleGroupItem key={control.id} value={control.id}>
-            {control.label}
+            {t.timeControls[control.id]}
           </ToggleGroupItem>
         ))}
       </Setting>
 
       <div>
-        <Setting title="Plateau" value={board} onChange={setBoard} className="grid-cols-2">
-          <ToggleGroupItem value="visible">Visible</ToggleGroupItem>
-          <ToggleGroupItem value="blind">À l’aveugle</ToggleGroupItem>
+        <Setting title={t.boardHeading} value={board} onChange={setBoard} className="grid-cols-2">
+          <ToggleGroupItem value="visible">{t.boardVisible}</ToggleGroupItem>
+          <ToggleGroupItem value="blind">{t.boardBlind}</ToggleGroupItem>
         </Setting>
         {board === 'blind' && (
-          <p className="mt-2 text-caption italic text-ink-soft">
-            Le plateau est masqué : vous suivez la partie de tête, voyez le dernier coup joué, et
-            jouez en tapant vos coups. Il réapparaît à la fin de la partie.
-          </p>
+          <p className="mt-2 text-caption italic text-ink-soft">{t.blindNote}</p>
         )}
       </div>
 
       {engineFailed ? (
         <>
-          <Alert>
-            L&apos;IA n&apos;a pas pu être chargée. Vérifiez votre connexion, puis réessayez.
-          </Alert>
+          <Alert>{t.engineFailed}</Alert>
           <Button size="lg" fullWidth onClick={onRetry}>
-            Réessayer
+            {t.retry}
           </Button>
         </>
       ) : (
         <Button size="lg" fullWidth disabled={disabled} onClick={start}>
-          {disabled
-            ? "Chargement de l'IA…"
-            : resume
-              ? 'Reprendre la partie'
-              : 'Commencer la partie'}
+          {disabled ? t.loadingEngine : resume ? t.resumeGame : t.startGame}
         </Button>
       )}
     </Box>

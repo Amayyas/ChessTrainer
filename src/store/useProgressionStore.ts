@@ -21,6 +21,7 @@ import {
   mergeSeenPuzzleIds,
   type PuzzleProgress,
 } from '@/features/puzzle/progress'
+import { getLevel, type LevelId } from '@/engine/levels'
 
 /**
  * The runtime list is the source of truth and the type follows it, as the hunt
@@ -104,7 +105,7 @@ export function mergeActivities(
 export interface BattleOutcomeInput {
   outcome: 'win' | 'loss' | 'draw'
   byCheckmate: boolean
-  levelLabel: string
+  levelId: LevelId
 }
 
 /**
@@ -282,7 +283,12 @@ export const useProgressionStore = create<ProgressionState>()(
         ...blankProgress(),
         ownerId: null,
 
-        recordBattle: ({ outcome, byCheckmate, levelLabel }) => {
+        recordBattle: ({ outcome, byCheckmate, levelId }) => {
+          // The feed stores the French sentence, as every client before it
+          // did and as the synced rows already hold; it is said in the
+          // reader's language when shown. So the level is named in French
+          // here, whatever language the game was played in.
+          const levelLabel = getLevel(levelId).label
           const xp =
             outcome === 'win'
               ? XP_REWARDS.battleWin

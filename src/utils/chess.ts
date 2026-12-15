@@ -1,4 +1,5 @@
 import { Chess, type Color, type Square } from 'chess.js'
+import { defineMessages, type Locale } from '@/i18n/locale'
 
 export type { Color, PieceSymbol, Square } from 'chess.js'
 
@@ -72,30 +73,49 @@ export function getGameStatus(chess: Chess): GameStatus {
   return { isOver: true, isCheck, winner: null, reason }
 }
 
-/** French label for a status, shown to the user (spec targets French personas). */
-export function describeStatus(status: GameStatus, turn: Color): string {
-  const sideToMove = turn === 'w' ? 'aux blancs' : 'aux noirs'
+const STATUS_TEXT = defineMessages({
+  fr: {
+    toMove: (side: Color) => (side === 'w' ? 'Trait aux blancs' : 'Trait aux noirs'),
+    check: (side: Color) => (side === 'w' ? 'Échec — trait aux blancs' : 'Échec — trait aux noirs'),
+    checkmate: (winner: Color | null) =>
+      winner === 'w' ? 'Échec et mat — les blancs gagnent' : 'Échec et mat — les noirs gagnent',
+    stalemate: (side: Color) => `Pat — partie nulle (${side === 'w' ? 'aux blancs' : 'aux noirs'})`,
+    threefold: 'Nulle par triple répétition',
+    fiftyMove: 'Nulle par la règle des 50 coups',
+    insufficient: 'Nulle — matériel insuffisant',
+    draw: 'Partie nulle',
+  },
+  en: {
+    toMove: (side: Color) => (side === 'w' ? 'White to move' : 'Black to move'),
+    check: (side: Color) => (side === 'w' ? 'Check — White to move' : 'Check — Black to move'),
+    checkmate: (winner: Color | null) =>
+      winner === 'w' ? 'Checkmate — White wins' : 'Checkmate — Black wins',
+    stalemate: (side: Color) => `Stalemate — a draw (${side === 'w' ? 'White' : 'Black'} to move)`,
+    threefold: 'Draw by threefold repetition',
+    fiftyMove: 'Draw by the 50-move rule',
+    insufficient: 'Draw — insufficient material',
+    draw: 'Draw',
+  },
+})
 
-  if (!status.isOver) {
-    const trait = turn === 'w' ? 'Trait aux blancs' : 'Trait aux noirs'
-    return status.isCheck ? `Échec — ${trait.toLowerCase()}` : trait
-  }
+/** A status, said in the reader's language. */
+export function describeStatus(status: GameStatus, turn: Color, locale: Locale): string {
+  const text = STATUS_TEXT[locale]
+  if (!status.isOver) return status.isCheck ? text.check(turn) : text.toMove(turn)
 
   switch (status.reason) {
     case 'checkmate':
-      return status.winner === 'w'
-        ? 'Échec et mat — les blancs gagnent'
-        : 'Échec et mat — les noirs gagnent'
+      return text.checkmate(status.winner)
     case 'stalemate':
-      return `Pat — partie nulle (${sideToMove})`
+      return text.stalemate(turn)
     case 'threefold':
-      return 'Nulle par triple répétition'
+      return text.threefold
     case 'fifty-move':
-      return 'Nulle par la règle des 50 coups'
+      return text.fiftyMove
     case 'insufficient':
-      return 'Nulle — matériel insuffisant'
+      return text.insufficient
     default:
-      return 'Partie nulle'
+      return text.draw
   }
 }
 
