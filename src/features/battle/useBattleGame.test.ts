@@ -78,9 +78,13 @@ function currentAnalyze() {
 // `analyze` and `configureLevel` are handed over by reference, as the real hook
 // does through useCallback. A fresh closure per render would restart the engine
 // effect on every render and hide whatever the effect's own dependencies do.
+/** The engine as a whole gone: a replacement worker that never answered. */
+let engineDown = false
+
 vi.mock('@/engine/useStockfish', () => ({
   useStockfish: () => ({
-    isReady: true,
+    isReady: !engineDown,
+    hasFailed: engineDown,
     isAnalyzing: false,
     analyze: currentAnalyze(),
     configureLevel,
@@ -531,6 +535,7 @@ describe('useBattleGame when the engine will not answer', () => {
     engineMoves.clear()
     engineCandidates.clear()
     refusals = 0
+    engineDown = false
     illegalAnswers = 0
     hangs = false
     answerDelayMs = 0
@@ -567,6 +572,18 @@ describe('useBattleGame when the engine will not answer', () => {
 
     await letEngineThink()
     expect(result.current.game.sanHistory).toEqual(['f3'])
+  })
+
+  it('says so when the engine itself goes down in the middle of a game', async () => {
+    // A failed replacement takes readiness away, so no search is asked for and
+    // no refusal is counted: the board would simply stop, without a word.
+    const { result, rerender } = renderHook(() => useBattleGame())
+    startGame(result, { colorChoice: 'white' })
+
+    engineDown = true
+    rerender()
+
+    expect(result.current.isEngineStalled).toBe(true)
   })
 
   it('gives up rather than leaving the player at a board that cannot move', async () => {

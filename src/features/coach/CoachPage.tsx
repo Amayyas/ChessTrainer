@@ -50,7 +50,16 @@ export default function CoachPage() {
         title="Coach"
         subtitle="Jouez les deux camps ; l'IA évalue la position, classe chaque coup et suggère le meilleur."
         actions={
-          analysis.isAnalyzing ? (
+          analysis.hasFailed ? (
+            // Said in the rubric, with the way out beside it: left on
+            // "loading", the page would wait for an engine that is not coming.
+            <span className="inline-flex items-center gap-3">
+              <StatusLine alert>IA indisponible</StatusLine>
+              <Button variant="secondary" size="sm" onClick={analysis.retry}>
+                Réessayer
+              </Button>
+            </span>
+          ) : analysis.isAnalyzing ? (
             <StatusLine busy>Analyse…</StatusLine>
           ) : analysis.isReady ? (
             <StatusLine>IA prête</StatusLine>
