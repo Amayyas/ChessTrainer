@@ -32,10 +32,20 @@ export interface BattleConfig {
   blindfold?: boolean
 }
 
+/** How a game ended, which the page says in the reader's language. */
+export type BattleEnding =
+  | 'checkmate-win'
+  | 'checkmate-loss'
+  | 'stalemate'
+  | 'draw'
+  | 'time-draw'
+  | 'time-loss'
+  | 'time-win'
+  | 'resigned'
+
 export interface BattleResult {
   outcome: BattleOutcome
-  /** French sentence shown to the player. */
-  label: string
+  ending: BattleEnding
 }
 
 export interface UseBattleGame {
@@ -320,14 +330,15 @@ export function useBattleGame(): UseBattleGame {
       const { reason, winner } = game.status
       if (reason === 'checkmate') {
         const playerWon = winner === playerColor
-        setResult({
-          outcome: playerWon ? 'win' : 'loss',
-          label: playerWon ? 'Échec et mat — vous gagnez !' : "Échec et mat — l'IA gagne.",
-        })
+        setResult(
+          playerWon
+            ? { outcome: 'win', ending: 'checkmate-win' }
+            : { outcome: 'loss', ending: 'checkmate-loss' },
+        )
       } else if (reason === 'stalemate') {
-        setResult({ outcome: 'draw', label: 'Pat — partie nulle.' })
+        setResult({ outcome: 'draw', ending: 'stalemate' })
       } else {
-        setResult({ outcome: 'draw', label: 'Partie nulle.' })
+        setResult({ outcome: 'draw', ending: 'draw' })
       }
       return
     }
@@ -338,13 +349,14 @@ export function useBattleGame(): UseBattleGame {
       // A flag loses only if the other side could still mate (FIDE 6.9).
       const chess = createGame(game.fen)
       if (chess && !canCheckmate(chess, flagged === 'w' ? 'b' : 'w')) {
-        setResult({ outcome: 'draw', label: 'Temps écoulé — nulle, faute de matériel pour mater.' })
+        setResult({ outcome: 'draw', ending: 'time-draw' })
         return
       }
-      setResult({
-        outcome: playerFlagged ? 'loss' : 'win',
-        label: playerFlagged ? 'Temps écoulé — vous perdez.' : "Temps écoulé — l'IA perd au temps.",
-      })
+      setResult(
+        playerFlagged
+          ? { outcome: 'loss', ending: 'time-loss' }
+          : { outcome: 'win', ending: 'time-win' },
+      )
     }
   }, [phase, game.status, game.fen, flagged, clockStop, playerColor])
 
@@ -352,7 +364,7 @@ export function useBattleGame(): UseBattleGame {
     if (phase !== 'playing') return
     clockStop()
     setPhase('over')
-    setResult({ outcome: 'loss', label: 'Vous avez abandonné.' })
+    setResult({ outcome: 'loss', ending: 'resigned' })
   }, [phase, clockStop])
 
   const backToSetup = useCallback(() => {

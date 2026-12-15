@@ -1,6 +1,7 @@
 import { formatClock } from '@/hooks/useChessClock'
 import { cn } from '@/utils/cn'
-import { useLocale } from '@/i18n/locale'
+import { BATTLE_MESSAGES } from '@/features/battle/messages'
+import { useLocale, useMessages } from '@/i18n/locale'
 
 interface ClockDisplayProps {
   label: string
@@ -20,6 +21,7 @@ const LOW_TIME_MS = 20_000
  */
 export default function ClockDisplay({ label, ms, isActive }: ClockDisplayProps) {
   const locale = useLocale()
+  const t = useMessages(BATTLE_MESSAGES)
   const isLow = ms <= LOW_TIME_MS
 
   return (
@@ -32,7 +34,7 @@ export default function ClockDisplay({ label, ms, isActive }: ClockDisplayProps)
     >
       <span className="text-kicker font-semibold uppercase">{label}</span>
       <span
-        aria-label={`${label} : ${formatClock(ms, locale)}`}
+        aria-label={t.clock(label, formatClock(ms, locale))}
         className="text-title font-semibold tabular-nums lining-nums"
       >
         {formatClock(ms, locale)}

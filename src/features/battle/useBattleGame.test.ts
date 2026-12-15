@@ -465,7 +465,7 @@ describe('useBattleGame verdicts', () => {
     expect(result.current.phase).toBe('over')
     expect(result.current.result).toEqual({
       outcome: 'win',
-      label: 'Échec et mat — vous gagnez !',
+      ending: 'checkmate-win',
     })
   })
 
@@ -482,7 +482,7 @@ describe('useBattleGame verdicts', () => {
     expect(result.current.phase).toBe('over')
     expect(result.current.result).toEqual({
       outcome: 'loss',
-      label: "Échec et mat — l'IA gagne.",
+      ending: 'checkmate-loss',
     })
   })
 
@@ -498,7 +498,7 @@ describe('useBattleGame verdicts', () => {
 
     expect(result.current.game.status.reason).toBe('threefold')
     expect(result.current.phase).toBe('over')
-    expect(result.current.result).toEqual({ outcome: 'draw', label: 'Partie nulle.' })
+    expect(result.current.result).toEqual({ outcome: 'draw', ending: 'draw' })
   })
 
   it('calls the player’s flag a loss on time', async () => {
@@ -514,7 +514,7 @@ describe('useBattleGame verdicts', () => {
     expect(result.current.phase).toBe('over')
     expect(result.current.result).toEqual({
       outcome: 'loss',
-      label: 'Temps écoulé — vous perdez.',
+      ending: 'time-loss',
     })
   })
 
@@ -531,7 +531,7 @@ describe('useBattleGame verdicts', () => {
 
     expect(result.current.result).toEqual({
       outcome: 'draw',
-      label: 'Temps écoulé — nulle, faute de matériel pour mater.',
+      ending: 'time-draw',
     })
   })
 
@@ -554,7 +554,7 @@ describe('useBattleGame verdicts', () => {
     expect(result.current.game.fen).toBe(startFen)
     expect(result.current.result).toEqual({
       outcome: 'loss',
-      label: 'Temps écoulé — vous perdez.',
+      ending: 'time-loss',
     })
   })
 
@@ -577,7 +577,7 @@ describe('useBattleGame verdicts', () => {
     act(() => result.current.resign())
 
     expect(result.current.phase).toBe('over')
-    expect(result.current.result).toEqual({ outcome: 'loss', label: 'Vous avez abandonné.' })
+    expect(result.current.result).toEqual({ outcome: 'loss', ending: 'resigned' })
   })
 })
 
@@ -751,7 +751,7 @@ describe('useBattleGame corners the earlier tests left out', () => {
     }
 
     expect(result.current.game.status.reason).toBe('stalemate')
-    expect(result.current.result).toEqual({ outcome: 'draw', label: 'Pat — partie nulle.' })
+    expect(result.current.result).toEqual({ outcome: 'draw', ending: 'stalemate' })
   })
 
   /*

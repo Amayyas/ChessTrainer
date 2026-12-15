@@ -117,7 +117,7 @@ describe('BattlePage with a game taken up from the coach', () => {
     color: 'b',
     san: 'Nf6',
   }
-  const won = { outcome: 'win' as const, label: 'Échec et mat — vous gagnez !' }
+  const won = { outcome: 'win' as const, ending: 'checkmate-win' as const }
   const recordBattle = vi.fn()
 
   /** Where "Analyser dans le Coach" lands, showing the state it was handed. */
@@ -224,7 +224,7 @@ describe('BattlePage blindfold', () => {
     const view = await startBlind()
     battle = playing({
       phase: 'over',
-      result: { outcome: 'loss', label: 'Vous avez abandonné.' },
+      result: { outcome: 'loss', ending: 'resigned' },
     })
     view.rerender(page())
     expect(screen.getByText('plateau dessiné')).toBeInTheDocument()
