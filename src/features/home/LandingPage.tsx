@@ -10,12 +10,14 @@ import GradeSign from '@/components/UI/GradeSign'
 import { INLINE_LINK_PLAIN } from '@/components/UI/link'
 import Notation from '@/components/UI/Notation'
 import { ENGINE_LEVELS } from '@/engine/levels'
+import { LEVEL_TEXT } from '@/engine/levelText'
+import { LANDING_MESSAGES } from '@/features/home/messages'
+import { useLocale, useMessages } from '@/i18n/locale'
 import ModeGrid from '@/features/home/ModeGrid'
 import { COACH_PROPOSAL, DIAGRAM, SAMPLE_GAME, moveNumber } from '@/features/home/sampleGame'
-import { brand } from '@/lib/design-tokens'
 import { ROUTES } from '@/routes'
 import type { Square } from '@/utils/chess'
-import { MOVE_QUALITY } from '@/utils/evaluation'
+import { GRADE_TEXT } from '@/utils/gradeText'
 
 /**
  * The public front door on '/', set as the front page of a paper.
@@ -27,7 +29,7 @@ import { MOVE_QUALITY } from '@/utils/evaluation'
  *
  * Every figure on the page is read from the data it describes — the level
  * count, the Elo range and each level's rating from ENGINE_LEVELS, the grading
- * tiers from MOVE_QUALITY — and the prose around them is written so it states no
+ * tiers from MOVE_QUALITY, through GRADE_TEXT — and the prose around them is written so it states no
  * count of its own to fall out of step. The home page once advertised "cinq
  * niveaux, de 800 à 2200 Elo" for two releases after the ladder had six with
  * measured figures, because those numbers were prose. LandingPage.test.tsx
@@ -73,6 +75,7 @@ function SectionHead({ id, title, aside }: { id: string; title: string; aside?: 
 
 /** The game as a book prints one: running text, numbered, the grades beside. */
 function GameText() {
+  const grades = useMessages(GRADE_TEXT).names
   return (
     <>
       {SAMPLE_GAME.map((move, index) => (
@@ -83,7 +86,7 @@ function GameText() {
             {move.grade && (
               <>
                 <GradeSign quality={move.grade} />
-                <span className="sr-only">, {MOVE_QUALITY[move.grade].label.toLowerCase()}</span>
+                <span className="sr-only">, {grades[move.grade].label.toLowerCase()}</span>
               </>
             )}
           </span>{' '}
@@ -97,6 +100,9 @@ export default function LandingPage() {
   // chessground is fetched once the page has loaded: the frame already shows
   // the squares, so the page's first paint, its largest, needs none of it.
   const boardWanted = useAfterLoad()
+  const locale = useLocale()
+  const t = useMessages(LANDING_MESSAGES)
+  const grades = useMessages(GRADE_TEXT).names
   const frame = <BoardFrame style={boardStyle('hatched', false)} />
 
   return (
@@ -107,24 +113,23 @@ export default function LandingPage() {
       >
         <div className="lg:pr-14 lg:pt-1.5">
           <p className="mb-3 text-kicker font-semibold uppercase text-rubric sm:mb-[18px]">
-            Le coach
+            {t.kicker}
           </p>
           <h1
             id="t-lead"
             className="mb-[18px] text-balance text-title font-medium sm:mb-7 sm:text-display sm:font-medium"
           >
-            {brand.tagline}
+            {t.tagline}
           </h1>
           <p className="mb-6 max-w-[30em] text-pretty text-body sm:mb-9 sm:text-lead">
-            Analysez vos parties coup par coup avec Stockfish, affrontez une IA calibrée sur{' '}
-            {ENGINE_LEVELS.length}&nbsp;niveaux et entraînez votre tactique — sans créer de compte.
+            {t.lead(ENGINE_LEVELS.length)}
           </p>
           <div className="flex flex-wrap items-center gap-x-4 gap-y-3.5">
             <Button asChild size="lg" className="max-sm:w-full">
-              <Link to={ROUTES.coach}>Essayer le coach</Link>
+              <Link to={ROUTES.coach}>{t.tryCoach}</Link>
             </Button>
             <Button asChild variant="secondary" size="lg" className="max-sm:w-full">
-              <Link to={ROUTES.register}>Créer un compte</Link>
+              <Link to={ROUTES.register}>{t.register}</Link>
             </Button>
           </div>
         </div>
@@ -138,7 +143,7 @@ export default function LandingPage() {
               {boardWanted ? (
                 <ChessBoard
                   diagram
-                  label="Diagramme 1"
+                  label={t.diagram}
                   fen={DIAGRAM.fen}
                   turn="w"
                   interactive={false}
@@ -154,8 +159,8 @@ export default function LandingPage() {
             </Suspense>
           </div>
           <figcaption className="mx-auto mt-5 max-w-[30rem] text-pretty text-caption italic text-ink-soft">
-            <b className="font-semibold not-italic text-ink">Diagramme 1</b> ·{' '}
-            {(LAST_PLY + 1) % 2 === 0 ? 'Les Blancs jouent' : 'Les Noirs jouent'}. Le coach a noté{' '}
+            <b className="font-semibold not-italic text-ink">{t.diagram}</b> ·{' '}
+            {t.toMove[(LAST_PLY + 1) % 2 === 0 ? 'w' : 'b']}. {t.caption.graded}{' '}
             <span className="whitespace-nowrap">
               {moveNumber(LAST_PLY)}
               <Notation san={LAST_MOVE.san} />
@@ -163,24 +168,20 @@ export default function LandingPage() {
             {LAST_MOVE.grade && (
               <>
                 {' '}
-                d’un «&nbsp;
+                {t.caption.open}
                 <GradeSign quality={LAST_MOVE.grade} />
-                <span className="sr-only">{MOVE_QUALITY[LAST_MOVE.grade].label.toLowerCase()}</span>
-                &nbsp;»
+                <span className="sr-only">{grades[LAST_MOVE.grade].label.toLowerCase()}</span>
+                {t.caption.close}
               </>
             )}{' '}
-            et propose {moveNumber(LAST_PLY + 1)}
+            {t.caption.proposes} {moveNumber(LAST_PLY + 1)}
             <Notation san={COACH_PROPOSAL.san} />.
           </figcaption>
         </figure>
       </section>
 
       <section aria-labelledby="t-modes" className="pb-14 sm:pb-20">
-        <SectionHead
-          id="t-modes"
-          title="Les modes de jeu"
-          aside="Chacun est accessible immédiatement, sans compte."
-        />
+        <SectionHead id="t-modes" title={t.modesTitle} aside={t.modesAside} />
         <ModeGrid />
       </section>
 
@@ -189,17 +190,15 @@ export default function LandingPage() {
         <div className="grid grid-cols-1 pt-4 sm:pt-[22px] lg:grid-cols-[minmax(0,5fr)_minmax(0,7fr)]">
           <div className="flex flex-col lg:pr-14">
             <h2 id="t-levels" className="mb-5 text-balance text-title font-semibold">
-              Une IA qui joue à votre niveau, pas au sien
+              {t.levelsTitle}
             </h2>
             <p className="mb-5 text-pretty">
-              Le mode Affrontement propose {ENGINE_LEVELS.length} adversaires, de {LEVEL_FLOOR} à{' '}
-              {LEVEL_CEILING} Elo. Chaque niveau s&apos;appuie sur le modèle de force de
-              Stockfish&nbsp;18 — pas sur des étiquettes posées au hasard.
+              {t.levelsBody(ENGINE_LEVELS.length, LEVEL_FLOOR, LEVEL_CEILING)}
             </p>
             {/* A footnote at the foot of its column, under a short rule, as a
                 book sets one. */}
             <p className="relative mt-auto max-w-[24em] pt-3.5 text-caption italic text-ink-soft before:absolute before:left-0 before:top-0 before:w-14 before:border-t before:border-ink">
-              Des estimations pour se situer, pas un classement officiel.
+              {t.levelsNote}
             </p>
           </div>
           <ol className="mt-8 lg:mt-0 lg:border-l lg:border-ink/30 lg:pl-11">
@@ -211,7 +210,7 @@ export default function LandingPage() {
                 <span className="font-bold tabular-nums lining-nums">{index + 1}.</span>
                 <p className="flex items-baseline gap-2.5">
                   <span className="whitespace-nowrap text-heading font-semibold">
-                    {level.label}
+                    {LEVEL_TEXT[locale][level.id].label}
                   </span>
                   {/* Dotted leaders, so the eye runs from the name to its rating. */}
                   <span
@@ -223,7 +222,7 @@ export default function LandingPage() {
                   </span>
                 </p>
                 <p className="col-start-2 mt-[3px] text-pretty text-caption italic text-ink-soft">
-                  {level.description}
+                  {LEVEL_TEXT[locale][level.id].description}
                 </p>
               </li>
             ))}
@@ -236,18 +235,15 @@ export default function LandingPage() {
         <div className="grid grid-cols-1 pt-4 sm:pt-[22px] lg:grid-cols-[minmax(0,7fr)_minmax(0,5fr)]">
           <div className="lg:pr-14">
             <h2 id="t-notation" className="mb-5 text-balance text-title font-semibold">
-              Le coach note chacun de vos coups
+              {t.gradingTitle}
             </h2>
-            <p className="max-w-[34em] text-pretty">
-              Après chaque partie, Stockfish rejoue vos coups et les classe du meilleur coup à la
-              gaffe, avec la meilleure alternative affichée sur l’échiquier.
-            </p>
+            <p className="max-w-[34em] text-pretty">{t.gradingBody}</p>
             <p className="mt-7 max-w-[28em] border-t border-ink/30 pt-5 text-heading font-semibold leading-[1.65]">
               <GameText />
               <span className="whitespace-nowrap text-body font-normal italic text-ink-soft">
                 (
                 <a href="#diagramme-1" className={INLINE_LINK_PLAIN}>
-                  diagramme 1
+                  {t.diagramLink}
                 </a>
                 )
               </span>
@@ -259,7 +255,7 @@ export default function LandingPage() {
           >
             <Box className="px-[22px] pb-[18px] pt-5">
               <h3 id="t-signs" className="mb-3 text-kicker font-semibold uppercase">
-                Signes conventionnels
+                {t.signs}
               </h3>
               <GradeKey />
             </Box>
