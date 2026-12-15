@@ -1,3 +1,5 @@
+import type { Locale } from '@/i18n/locale'
+import { SHARE_MESSAGES } from '@/features/share/messages'
 import { piecesOf } from '@/utils/fen'
 import type { Color } from '@/utils/chess'
 
@@ -81,10 +83,11 @@ export function diagramLayout(fen: string, orientation: Color): DiagramLayout {
 export function diagramCaption(
   fen: string,
   lastMove: { san: string; before: string } | null,
+  locale: Locale,
 ): { sentence: string; lastMove: { san: string; number: string } | null } {
   const turn = fen.split(' ')[1] === 'b' ? 'b' : 'w'
   return {
-    sentence: turn === 'w' ? 'Les Blancs jouent.' : 'Les Noirs jouent.',
+    sentence: SHARE_MESSAGES[locale].toMove[turn],
     lastMove: lastMove && { san: lastMove.san, number: moveNumber(lastMove.before) },
   }
 }

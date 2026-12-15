@@ -9,29 +9,23 @@ import {
   type LichessGame,
 } from '@/features/coach/lichess'
 import { ROUTES } from '@/routes'
-import { useLocale } from '@/i18n/locale'
+import { COACH_MESSAGES } from '@/features/coach/messages'
+import { useLocale, useMessages } from '@/i18n/locale'
 import { formatDate } from '@/utils/format'
-
-const ERRORS: Record<LichessError, string> = {
-  invalid: 'Ce pseudo n’est pas un pseudo Lichess valide.',
-  unknown: 'Aucun joueur de ce nom sur Lichess.',
-  'rate-limited': 'Lichess limite les demandes : réessayez dans une minute.',
-  unreachable: 'Lichess ne répond pas. Réessayez plus tard.',
-}
 
 const DAY: Intl.DateTimeFormatOptions = { day: 'numeric', month: 'short', year: 'numeric' }
 
 /** The game's result from the searched player's side: their win, their loss, or a draw. */
-function resultFor(game: LichessGame, player: string): string {
-  if (game.winner === null) return 'Nulle'
+function resultFor(game: LichessGame, player: string): 'win' | 'loss' | 'draw' {
+  if (game.winner === null) return 'draw'
   const side = game.white.toLowerCase() === player.toLowerCase() ? 'w' : 'b'
-  return game.winner === side ? 'Victoire' : 'Défaite'
+  return game.winner === side ? 'win' : 'loss'
 }
 
 type State =
   | { kind: 'idle' }
   | { kind: 'loading' }
-  | { kind: 'error'; message: string }
+  | { kind: 'error'; reason: LichessError }
   | { kind: 'games'; games: LichessGame[]; player: string }
 
 /**
@@ -41,6 +35,7 @@ type State =
  */
 export default function LichessImport() {
   const locale = useLocale()
+  const t = useMessages(COACH_MESSAGES).lichess
   const navigate = useNavigate()
   const [username, setUsername] = useState('')
   const [state, setState] = useState<State>({ kind: 'idle' })
@@ -58,7 +53,7 @@ export default function LichessImport() {
     } catch (error) {
       if (controller.signal.aborted) return
       const reason = error instanceof LichessImportError ? error.reason : 'unreachable'
-      setState({ kind: 'error', message: ERRORS[reason] })
+      setState({ kind: 'error', reason })
     }
   }
 
@@ -69,30 +64,32 @@ export default function LichessImport() {
   return (
     <section aria-labelledby="t-lichess" className="mt-5">
       <h2 id="t-lichess" className="text-caption font-semibold">
-        Importer une partie depuis Lichess
+        {t.heading}
       </h2>
       <form onSubmit={search} className="mt-1.5 flex gap-2">
         <label htmlFor="lichess-username" className="sr-only">
-          Pseudo Lichess
+          {t.username}
         </label>
         <Input
           id="lichess-username"
           value={username}
           onChange={(event) => setUsername(event.target.value)}
-          placeholder="Votre pseudo Lichess"
+          placeholder={t.placeholder}
           autoComplete="off"
           spellCheck={false}
           className="min-w-0 flex-1 text-caption"
         />
         <Button type="submit" disabled={state.kind === 'loading' || username.trim() === ''}>
-          {state.kind === 'loading' ? 'Recherche…' : 'Chercher'}
+          {state.kind === 'loading' ? t.searching : t.search}
         </Button>
       </form>
 
       <div role="status" className="mt-2">
-        {state.kind === 'error' && <p className="text-caption text-rubric">{state.message}</p>}
+        {state.kind === 'error' && (
+          <p className="text-caption text-rubric">{t.errors[state.reason]}</p>
+        )}
         {state.kind === 'games' && state.games.length === 0 && (
-          <p className="text-caption italic text-ink-soft">Aucune partie récente à importer.</p>
+          <p className="text-caption italic text-ink-soft">{t.noGames}</p>
         )}
       </div>
 
@@ -109,7 +106,7 @@ export default function LichessImport() {
                   {game.white} – {game.black}
                 </span>
                 <span className="shrink-0 italic text-ink-soft">
-                  {resultFor(game, state.player)} · {game.speed} ·{' '}
+                  {t.results[resultFor(game, state.player)]} · {game.speed} ·{' '}
                   {formatDate(game.playedAt, locale, DAY)}
                 </span>
               </button>
@@ -117,9 +114,7 @@ export default function LichessImport() {
           ))}
         </ol>
       )}
-      <p className="mt-2 text-caption italic text-ink-soft">
-        Votre pseudo est envoyé à Lichess pour lire vos parties publiques, rien d’autre.
-      </p>
+      <p className="mt-2 text-caption italic text-ink-soft">{t.privacy}</p>
     </section>
   )
 }

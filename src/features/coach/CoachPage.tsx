@@ -11,7 +11,9 @@ import LichessImport from '@/features/coach/LichessImport'
 import OpeningNote from '@/features/coach/OpeningNote'
 import QualityLegend from '@/features/coach/QualityLegend'
 import ShareDiagram from '@/features/share/ShareDiagram'
+import { COACH_MESSAGES } from '@/features/coach/messages'
 import { useCoachPageState } from '@/features/coach/useCoachPageState'
+import { useMessages } from '@/i18n/locale'
 import { ROUTES } from '@/routes'
 import { cn } from '@/utils/cn'
 import { moveNumberIn } from '@/utils/notation'
@@ -32,6 +34,7 @@ const PANEL_HEAD = 'text-kicker font-semibold uppercase'
  */
 export default function CoachPage() {
   const coach = useCoachPageState()
+  const t = useMessages(COACH_MESSAGES)
   const navigate = useNavigate()
   const { game, analysis } = coach
   const resume = coach.resumeFromMistake
@@ -48,24 +51,24 @@ export default function CoachPage() {
   return (
     <div>
       <PageHeader
-        title="Coach"
-        subtitle="Jouez les deux camps ; l'IA évalue la position, classe chaque coup et suggère le meilleur."
+        title={t.title}
+        subtitle={t.subtitle}
         actions={
           analysis.hasFailed ? (
             // Said in the rubric, with the way out beside it: left on
             // "loading", the page would wait for an engine that is not coming.
             <span className="inline-flex items-center gap-3">
-              <StatusLine alert>IA indisponible</StatusLine>
+              <StatusLine alert>{t.engineFailed}</StatusLine>
               <Button variant="secondary" size="sm" onClick={analysis.retry}>
-                Réessayer
+                {t.retry}
               </Button>
             </span>
           ) : analysis.isAnalyzing ? (
-            <StatusLine busy>Analyse…</StatusLine>
+            <StatusLine busy>{t.analysing}</StatusLine>
           ) : analysis.isReady ? (
-            <StatusLine>IA prête</StatusLine>
+            <StatusLine>{t.engineReady}</StatusLine>
           ) : (
-            <StatusLine busy>Chargement de l&apos;IA…</StatusLine>
+            <StatusLine busy>{t.loadingEngine}</StatusLine>
           )
         }
       />
@@ -103,11 +106,7 @@ export default function CoachPage() {
               onMove={(from, to, promotion) => game.move(from, to, promotion) !== null}
               getLegalTargets={game.getLegalTargets}
               isPromotion={game.isPromotion}
-              idleMessage={
-                inReplay
-                  ? 'Vous revoyez la partie\u00a0: quittez la revue pour jouer.'
-                  : 'La partie est terminée.'
-              }
+              idleMessage={inReplay ? t.inReview : t.gameOver}
             />
           </BoardControls>
         </div>
@@ -128,12 +127,12 @@ export default function CoachPage() {
                   onValueChange={(next) => {
                     if (next) coach.selectMode(next as 'game' | 'analysis')
                   }}
-                  aria-label="Mode du coach"
+                  aria-label={t.modeLabel}
                   className="flex-nowrap"
                 >
                   {(['game', 'analysis'] as const).map((value) => (
                     <ToggleGroupItem key={value} value={value}>
-                      {value === 'game' ? 'Partie' : 'Analyse libre'}
+                      {t.modes[value]}
                     </ToggleGroupItem>
                   ))}
                 </ToggleGroup>
@@ -141,7 +140,7 @@ export default function CoachPage() {
                 {coach.mode === 'analysis' && (
                   <div className="mt-4">
                     <label htmlFor="fen-input" className="text-caption font-semibold">
-                      Position de départ (FEN)
+                      {t.fenLabel}
                     </label>
                     <div className="mt-1.5 flex gap-2">
                       <Input
@@ -154,7 +153,7 @@ export default function CoachPage() {
                         aria-describedby={coach.fenError ? 'fen-error' : undefined}
                         className="min-w-0 flex-1 text-caption"
                       />
-                      <Button onClick={coach.loadFen}>Charger</Button>
+                      <Button onClick={coach.loadFen}>{t.load}</Button>
                     </div>
                     {coach.fenError && (
                       <p id="fen-error" className="mt-1.5 text-caption text-rubric">
@@ -170,7 +169,7 @@ export default function CoachPage() {
             {!game.status.isOver && (
               <section aria-labelledby="t-state">
                 <h2 id="t-state" className={PANEL_HEAD}>
-                  État de la partie
+                  {t.state}
                 </h2>
                 {/* A check needs answering, so it is set as an alert; the
                     rest of the time the state is a line of italic. Both sit in
@@ -194,7 +193,7 @@ export default function CoachPage() {
             <section aria-labelledby="t-moves">
               <div className="mb-1 flex items-center justify-between gap-4">
                 <h2 id="t-moves" className={PANEL_HEAD}>
-                  Coups joués
+                  {t.movesPlayed}
                 </h2>
                 <Button
                   variant="quiet"
@@ -202,7 +201,7 @@ export default function CoachPage() {
                   onClick={coach.toggleArrow}
                   aria-pressed={coach.showArrow}
                 >
-                  {coach.showArrow ? 'Masquer la flèche' : 'Afficher la flèche'}
+                  {coach.showArrow ? t.hideArrow : t.showArrow}
                 </Button>
               </div>
               <MoveHistory
@@ -219,13 +218,13 @@ export default function CoachPage() {
             {inReplay ? (
               <section aria-labelledby="t-replay">
                 <h2 id="t-replay" className={cn(PANEL_HEAD, 'mb-2')}>
-                  Rejouer
+                  {t.replay}
                 </h2>
                 <div className="flex items-center gap-1">
                   <Button
                     variant="secondary"
                     size="sm"
-                    aria-label="Début"
+                    aria-label={t.toStart}
                     disabled={coach.replayPly === 0}
                     onClick={coach.goToStart}
                   >
@@ -234,7 +233,7 @@ export default function CoachPage() {
                   <Button
                     variant="secondary"
                     size="sm"
-                    aria-label="Coup précédent"
+                    aria-label={t.previous}
                     disabled={coach.replayPly === 0}
                     onClick={coach.stepBack}
                   >
@@ -243,7 +242,7 @@ export default function CoachPage() {
                   <Button
                     variant="secondary"
                     size="sm"
-                    aria-label="Coup suivant"
+                    aria-label={t.next}
                     disabled={coach.replayPly >= coach.lastPly}
                     onClick={coach.stepForward}
                   >
@@ -252,18 +251,18 @@ export default function CoachPage() {
                   <Button
                     variant="secondary"
                     size="sm"
-                    aria-label="Fin"
+                    aria-label={t.toEnd}
                     disabled={coach.replayPly >= coach.lastPly}
                     onClick={coach.goToEnd}
                   >
                     »
                   </Button>
                   <Button variant="quiet" size="sm" className="ml-auto" onClick={coach.exitReplay}>
-                    Quitter
+                    {t.leave}
                   </Button>
                 </div>
                 <p className="mt-2 text-caption italic text-ink-soft">
-                  Coup {coach.replayPly} / {coach.lastPly}
+                  {t.ply(coach.replayPly, coach.lastPly)}
                 </p>
                 {resume && (
                   <div className="mt-3">
@@ -271,11 +270,13 @@ export default function CoachPage() {
                       size="sm"
                       onClick={() => navigate(ROUTES.battle, { state: { resume } })}
                     >
-                      Rejouer avant ce coup
+                      {t.replayBefore}
                     </Button>
                     <p className="mt-1.5 text-caption italic text-ink-soft">
-                      Reprenez la position d’avant {moveNumberIn(resume.fen)}
-                      <Notation san={resume.san} /> contre l’IA, et cherchez mieux.
+                      {t.takeUp.before}
+                      {moveNumberIn(resume.fen)}
+                      <Notation san={resume.san} />
+                      {t.takeUp.after}
                     </p>
                   </div>
                 )}
@@ -284,11 +285,9 @@ export default function CoachPage() {
               <>
                 {!game.status.isOver && (
                   <Box className="px-[22px] pb-4 pt-5">
-                    <h2 className={cn(PANEL_HEAD, 'mb-2.5')}>Indices</h2>
+                    <h2 className={cn(PANEL_HEAD, 'mb-2.5')}>{t.hints}</h2>
                     {coach.hintLevel === 0 ? (
-                      <p className="text-caption italic text-ink-soft">
-                        Bloqué ? Révélez un indice à la fois, sans dévoiler tout le coup.
-                      </p>
+                      <p className="text-caption italic text-ink-soft">{t.hintsIntro}</p>
                     ) : (
                       <HintList hints={coach.hintMessages.slice(0, coach.hintLevel)} />
                     )}
@@ -300,10 +299,10 @@ export default function CoachPage() {
                       onClick={coach.revealHint}
                     >
                       {coach.hintLevel === 0
-                        ? 'Demander un indice'
+                        ? t.askHint
                         : coach.hintLevel >= coach.maxHintLevel
-                          ? 'Indice complet'
-                          : 'Indice suivant'}
+                          ? t.fullHint
+                          : t.nextHint}
                     </Button>
                   </Box>
                 )}
@@ -315,13 +314,13 @@ export default function CoachPage() {
                     onClick={game.undo}
                     disabled={game.sanHistory.length === 0}
                   >
-                    Annuler
+                    {t.undo}
                   </Button>
                   <Button variant="secondary" size="sm" onClick={coach.newGame}>
-                    Nouvelle partie
+                    {t.newGame}
                   </Button>
                   <Button variant="quiet" size="sm" onClick={coach.flipBoard}>
-                    Retourner le plateau
+                    {t.flip}
                   </Button>
                   <Button
                     variant="quiet"
@@ -329,7 +328,7 @@ export default function CoachPage() {
                     disabled={game.sanHistory.length === 0}
                     onClick={coach.enterReplay}
                   >
-                    Revoir la partie
+                    {t.review}
                   </Button>
                 </div>
               </>

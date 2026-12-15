@@ -15,23 +15,30 @@ const NAJDORF = 'e4 c5 Nf3 d6 d4 cxd4 Nxd4 Nf6 Nc3 a6'
 describe('readOpening', () => {
   it('names a main line and reports it still in theory', () => {
     expect(readOpening(play(NAJDORF))).toEqual({
-      opening: { eco: 'B90', name: 'Défense sicilienne, variante Najdorf' },
+      opening: {
+        eco: 'B90',
+        name: {
+          fr: 'Défense sicilienne, variante Najdorf',
+          en: 'Sicilian Defense: Najdorf Variation',
+        },
+      },
       exitPly: null,
     })
   })
 
   it('names a line by its French name, not a translation of the English', () => {
     const fried = readOpening(play('e4 e5 Nf3 Nc6 Bc4 Nf6 Ng5 d5 exd5 Nxd5 Nxf7'))
-    expect(fried?.opening.name).toBe(
+    expect(fried?.opening.name.fr).toBe(
       'Partie italienne, défense des deux cavaliers, attaque Fegatello',
     )
   })
 
   it('gives a line with no French name of its own its nearest named ancestor', () => {
     // 6.h3 is the book's "Najdorf Variation, Adams Attack", which the French
-    // table does not list: the Najdorf it belongs to is the name to show.
+    // table does not list: the Najdorf it belongs to is the name to show, in
+    // English as in French, so neither language names it more finely.
     const adams = readOpening(play(`${NAJDORF} h3`))
-    expect(adams?.opening.name).toBe(readOpening(play(NAJDORF))!.opening.name)
+    expect(adams?.opening.name).toEqual(readOpening(play(NAJDORF))!.opening.name)
     expect(adams?.exitPly).toBeNull()
   })
 
@@ -69,10 +76,12 @@ describe('readOpening', () => {
 })
 
 describe('the opening book', () => {
-  it('names every opening in French, under a well-formed ECO code', () => {
-    for (const [eco, name] of OPENING_LABELS) {
+  it('names every opening in French and in English, under a well-formed ECO code', () => {
+    for (const [eco, fr, en] of OPENING_LABELS) {
       expect(eco).toMatch(/^[A-E]\d\d$/)
-      expect(name).not.toMatch(/\b(Opening|Defense|Variation|Attack|Game|Accepted|Declined)\b/)
+      expect(fr).not.toMatch(/\b(Opening|Defense|Variation|Attack|Game|Accepted|Declined)\b/)
+      expect(en, fr).not.toMatch(/\b(Ouverture|Défense|Partie|variante|Attaque|accepté|refusé)\b/i)
+      expect(en, fr).not.toBe('')
     }
   })
 })

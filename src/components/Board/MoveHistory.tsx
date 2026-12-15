@@ -1,7 +1,8 @@
 import { useEffect, useRef } from 'react'
 import GradeSign from '@/components/UI/GradeSign'
 import Notation from '@/components/UI/Notation'
-import { MOVE_QUALITY, type MoveQuality } from '@/utils/evaluation'
+import type { MoveQuality } from '@/utils/evaluation'
+import { GRADE_TEXT } from '@/utils/gradeText'
 import { cn } from '@/utils/cn'
 import { BOARD_MESSAGES } from '@/components/Board/messages'
 import { useMessages } from '@/i18n/locale'
@@ -71,7 +72,8 @@ function MoveCell({
   quality: MoveQuality | null | undefined
   isCurrent: boolean
 }) {
-  const meta = quality ? MOVE_QUALITY[quality] : null
+  const names = useMessages(GRADE_TEXT).names
+  const name = quality ? names[quality] : null
   return (
     <span
       aria-current={isCurrent ? 'step' : undefined}
@@ -81,10 +83,10 @@ function MoveCell({
       )}
     >
       <Notation san={san} />
-      {quality && meta && (
+      {quality && name && (
         <>
           <GradeSign quality={quality} className="ml-[0.28em]" />
-          <span className="sr-only">, {meta.label.toLowerCase()}</span>
+          <span className="sr-only">, {name.label.toLowerCase()}</span>
         </>
       )}
     </span>

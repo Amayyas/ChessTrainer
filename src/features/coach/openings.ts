@@ -1,11 +1,12 @@
 import { BOOK_HASHES, BOOK_LABELS, OPENING_LABELS } from '@/features/coach/openings.data'
 import { positionHash } from '@/features/coach/positionHash'
+import type { Locale } from '@/i18n/locale'
 
 export interface Opening {
   /** Encyclopaedia of Chess Openings code, e.g. 'B90'. */
   eco: string
-  /** French name, e.g. 'Défense sicilienne, variante Najdorf'. */
-  name: string
+  /** Its name in each language, e.g. 'Défense sicilienne, variante Najdorf'. */
+  name: Record<Locale, string>
 }
 
 export interface OpeningReading {
@@ -85,8 +86,8 @@ export function readOpening(moves: readonly PlayedMove[]): OpeningReading | null
     const label = index.get(positionHash(moves[ply]!.after))
     if (label === undefined) return opening ? { opening, exitPly: ply } : null
     if (label >= 0) {
-      const [eco, name] = OPENING_LABELS[label]!
-      opening = { eco, name }
+      const [eco, fr, en] = OPENING_LABELS[label]!
+      opening = { eco, name: { fr, en } }
     }
   }
   return opening ? { opening, exitPly: null } : null

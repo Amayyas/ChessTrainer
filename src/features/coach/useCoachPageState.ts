@@ -13,16 +13,8 @@ import { useChessGame } from '@/hooks/useChessGame'
 import { useProgressionStore } from '@/store/useProgressionStore'
 import { createGame, describeStatus, type Color, type Square } from '@/utils/chess'
 import type { Hint } from '@/components/HintList'
-import { useLocale } from '@/i18n/locale'
-
-const PIECE_NAMES: Record<string, string> = {
-  p: 'pion',
-  n: 'cavalier',
-  b: 'fou',
-  r: 'tour',
-  q: 'dame',
-  k: 'roi',
-}
+import { COACH_MESSAGES } from '@/features/coach/messages'
+import { useLocale, useMessages } from '@/i18n/locale'
 
 /** How many hint steps there are: piece, origin square, then the move itself. */
 const MAX_HINT_LEVEL = 3
@@ -38,6 +30,7 @@ type CoachMode = 'game' | 'analysis'
  */
 export function useCoachPageState() {
   const locale = useLocale()
+  const t = useMessages(COACH_MESSAGES)
   const game = useChessGame()
   const analysis = useCoachAnalysis(game, { enabled: true })
 
@@ -51,7 +44,8 @@ export function useCoachPageState() {
   // (play a full game against yourself, or analyse freely).
   const [mode, setMode] = useState<CoachMode>('game')
   const [fenInput, setFenInput] = useState('')
-  const [fenError, setFenError] = useState<string | null>(null)
+  // Whether the pasted FEN was refused; said in the reader's language when shown.
+  const [fenRefused, setFenRefused] = useState(false)
 
   useEffect(() => setHintLevel(0), [game.fen])
 
@@ -108,7 +102,7 @@ export function useCoachPageState() {
     (next: CoachMode) => {
       if (next === mode) return
       setReplayPly(null)
-      setFenError(null)
+      setFenRefused(false)
       if (next === 'game') game.reset()
       else setFenInput(game.fen)
       setMode(next)
@@ -122,10 +116,10 @@ export function useCoachPageState() {
     // box would clear the error and then game.reset('') would be swallowed —
     // the button looks like it did nothing.
     if (!trimmed || !createGame(trimmed)) {
-      setFenError('FEN invalide.')
+      setFenRefused(true)
       return
     }
-    setFenError(null)
+    setFenRefused(false)
     setReplayPly(null)
     game.reset(trimmed)
   }, [fenInput, game])
@@ -269,14 +263,16 @@ export function useCoachPageState() {
     } catch {
       san = null
     }
-    return { piece: piece ? PIECE_NAMES[piece.type] : 'pièce', from: analysis.bestMove.from, san }
+    return { piece: piece?.type ?? null, from: analysis.bestMove.from, san }
   }, [analysis.bestMove, game.fen])
 
+  const said = t.hint
+  const hintPiece = hint?.piece ? said.pieces[hint.piece] : said.somePiece
   const hintMessages: Hint[] = hint
     ? [
-        `Cherchez le meilleur coup pour votre ${hint.piece}.`,
-        `Déplacez votre ${hint.piece} depuis ${hint.from}.`,
-        hint.san ? { lead: 'Le meilleur coup est', san: hint.san } : 'Analyse en cours…',
+        said.lookFor(hintPiece),
+        said.moveFrom(hintPiece, hint.from),
+        hint.san ? { lead: said.best, san: hint.san } : said.analysing,
       ]
     : []
 
@@ -313,7 +309,7 @@ export function useCoachPageState() {
     selectMode,
     fenInput,
     setFenInput,
-    fenError,
+    fenError: fenRefused ? t.invalidFen : null,
     loadFen,
 
     showArrow,

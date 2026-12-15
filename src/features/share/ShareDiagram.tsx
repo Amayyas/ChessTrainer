@@ -1,15 +1,10 @@
 import { useState } from 'react'
 import { Button } from '@/components/UI'
 import type { DiagramRequest } from '@/features/share/renderDiagram'
-import { brand } from '@/lib/design-tokens'
+import { SHARE_MESSAGES } from '@/features/share/messages'
+import { useLocale, useMessages } from '@/i18n/locale'
 
 type State = 'idle' | 'working' | 'shared' | 'downloaded' | 'failed'
-
-const SAID: Record<Exclude<State, 'idle' | 'working'>, string> = {
-  shared: 'Diagramme partagé.',
-  downloaded: 'Image du diagramme enregistrée.',
-  failed: 'L’image n’a pas pu être créée.',
-}
 
 /**
  * Turns the position on the board into a printed diagram, an image to post or
@@ -17,6 +12,8 @@ const SAID: Record<Exclude<State, 'idle' | 'working'>, string> = {
  * shares never loads it.
  */
 export default function ShareDiagram({ request }: { request: DiagramRequest }) {
+  const locale = useLocale()
+  const t = useMessages(SHARE_MESSAGES)
   const [state, setState] = useState<State>('idle')
 
   const share = async () => {
@@ -26,12 +23,8 @@ export default function ShareDiagram({ request }: { request: DiagramRequest }) {
         import('@/features/share/renderDiagram'),
         import('@/features/share/shareImage'),
       ])
-      const image = await renderDiagram(request)
-      const outcome = await shareImage(
-        image,
-        'diagramme-chesstrainer.png',
-        `Un diagramme de ${brand.name} — ${brand.domain}`,
-      )
+      const image = await renderDiagram(request, locale)
+      const outcome = await shareImage(image, t.fileName, t.shareText)
       setState(outcome === 'cancelled' ? 'idle' : outcome)
     } catch {
       setState('failed')
@@ -41,10 +34,10 @@ export default function ShareDiagram({ request }: { request: DiagramRequest }) {
   return (
     <div className="flex flex-col items-start gap-1">
       <Button variant="quiet" size="sm" disabled={state === 'working'} onClick={share}>
-        {state === 'working' ? 'Création de l’image…' : 'Partager le diagramme'}
+        {state === 'working' ? t.working : t.button}
       </Button>
       <p role="status" className="text-caption italic text-ink-soft">
-        {state === 'idle' || state === 'working' ? '' : SAID[state]}
+        {state === 'idle' || state === 'working' ? '' : t.said[state]}
       </p>
     </div>
   )

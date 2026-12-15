@@ -43,18 +43,25 @@ describe('diagramLayout', () => {
 })
 
 describe('diagramCaption', () => {
-  it('says whose move it is', () => {
-    expect(diagramCaption(START, null)).toEqual({ sentence: 'Les Blancs jouent.', lastMove: null })
+  it("says whose move it is, in the reader's language", () => {
+    expect(diagramCaption(START, null, 'fr')).toEqual({
+      sentence: 'Les Blancs jouent.',
+      lastMove: null,
+    })
+    expect(diagramCaption(START, null, 'en')).toEqual({
+      sentence: 'White to move.',
+      lastMove: null,
+    })
   })
 
   it('numbers the move that led there as the score does', () => {
     const afterE4 = 'rnbqkbnr/pppppppp/8/8/4P3/8/PPPP1PPP/RNBQKBNR b KQkq - 0 1'
-    expect(diagramCaption(afterE4, { san: 'e4', before: START })).toEqual({
+    expect(diagramCaption(afterE4, { san: 'e4', before: START }, 'fr')).toEqual({
       sentence: 'Les Noirs jouent.',
       lastMove: { san: 'e4', number: '1.' },
     })
     expect(
-      diagramCaption(START, { san: 'Nxd5', before: '8/8/8/8/8/8/8/k6K b - - 0 5' }).lastMove,
+      diagramCaption(START, { san: 'Nxd5', before: '8/8/8/8/8/8/8/k6K b - - 0 5' }, 'fr').lastMove,
     ).toEqual({ san: 'Nxd5', number: '5…' })
   })
 })
