@@ -1,7 +1,9 @@
+import type { ComponentType } from 'react'
 import { Link } from 'react-router-dom'
 import { PageHeader } from '@/components/UI'
 import { INLINE_LINK } from '@/components/UI/link'
-import { Section } from '@/features/legal/shared'
+import { Section, TranslationNotice } from '@/features/legal/shared'
+import { useLocale, type Locale } from '@/i18n/locale'
 import { isMonitoringEnabled } from '@/lib/monitoring'
 import { ROUTES } from '@/routes'
 
@@ -10,10 +12,22 @@ import { ROUTES } from '@/routes'
  * stores rather than copied from a template: the tables in `supabase/migrations`
  * are the full extent of it, and the app carries no analytics or advertising of
  * any kind.
+ *
+ * Each language has its own text, whole, as on the legal notice. A change to
+ * what the app stores is a change to both.
  */
 export default function PrivacyPage() {
+  const Body = BODY[useLocale()]
   return (
     <div className="mx-auto max-w-3xl">
+      <Body />
+    </div>
+  )
+}
+
+function French() {
+  return (
+    <>
       <PageHeader
         title="Politique de confidentialité"
         subtitle="Ce que l'application enregistre, pourquoi, et comment tout effacer."
@@ -176,6 +190,166 @@ export default function PrivacyPage() {
           protection des données.
         </p>
       </Section>
-    </div>
+    </>
   )
 }
+
+function English() {
+  return (
+    <>
+      <PageHeader
+        title="Privacy policy"
+        subtitle="What the app records, why, and how to erase all of it."
+      />
+      <TranslationNotice />
+
+      <Section title="In short">
+        <p>
+          You can use all four game modes <strong>without creating an account</strong>. In that
+          case, your progress stays in your browser and nothing is sent anywhere.
+        </p>
+        <p>
+          An account is used for two things only: finding your progress again on your other devices,
+          and appearing on the worldwide leaderboard. There is no advertising, no tracking and no
+          selling of data.
+        </p>
+      </Section>
+
+      <Section title="Data recorded with an account">
+        <p>
+          <strong>Your player identity</strong>: email address, username, avatar piece, profile
+          photo if you add one, and sign-up date. If you sign in with Google, Google passes your
+          address to us when you sign in.
+        </p>
+        <p>
+          <strong>Your play</strong>: Piece Hunt scores (piece, points, captures, date), experience
+          points, statistics (games played and won, average accuracy, puzzles solved, captures,
+          checkmates), unlocked badges and puzzle streak.
+        </p>
+        <p>
+          <strong>Your rounds in progress</strong>: the time each Piece Hunt round starts is
+          recorded. It is used only to check that a submitted score matches a game that was actually
+          played.
+        </p>
+        <p>
+          <strong>Your day and your recent activity</strong>: your progress on today’s challenges,
+          and a list of your twelve most recent actions in the app (mode played, points earned,
+          date). These follow your account so that you find them again on your other devices.
+        </p>
+      </Section>
+
+      <Section title="Your profile photo">
+        <p>
+          It is optional. Your browser crops and shrinks it before sending it: the information a
+          camera writes into a photo, including where it was taken, never leaves your device.
+        </p>
+        <p>
+          Before it is published, it is checked automatically by the moderation service of{' '}
+          <strong>OpenAI</strong>, in the United States, which receives it for that check only.
+          Under its terms, OpenAI does not keep what it checks this way and does not use it to train
+          its models. A rejected photo is not stored. The time of each upload is recorded, to limit
+          the number of attempts.
+        </p>
+        <p>
+          An accepted photo is public, like your username. Other players can report it: after
+          several reports, it is hidden and kept while the site’s publisher reviews it, then
+          restored or deleted — even if you delete your account in the meantime. You can remove it
+          at any time from your profile.
+        </p>
+      </Section>
+
+      <Section title="What others can see">
+        <p>
+          Public: your <strong>username</strong>, your <strong>avatar</strong> or your{' '}
+          <strong>photo</strong>, your <strong>scores</strong> on the leaderboard and your{' '}
+          <strong>badges</strong>.
+        </p>
+        <p>
+          Private: your <strong>email address</strong> and all of your{' '}
+          <strong>personal progress</strong>. The database refuses to let anyone but you read them.
+        </p>
+      </Section>
+
+      <Section title="Without an account">
+        <p>
+          As a guest, your progress is kept in your browser’s local storage. It never leaves your
+          device, and clearing that storage is enough to delete it.
+        </p>
+        <p>
+          Once you are signed in, the app also keeps your session in that same local storage, so it
+          does not ask for your password on every visit. The app uses no cookies.
+        </p>
+      </Section>
+
+      <Section title="Importing from Lichess">
+        <p>
+          If you import a game from Lichess, your browser queries <strong>lichess.org</strong>{' '}
+          directly with the username you type, to read that player’s public games. Lichess receives
+          that username and, like any site you visit, your IP address.
+        </p>
+        <p>
+          Nothing is sent if you do not use the import, and no data from your ChessTrainer account
+          is passed on. The imported game stays in your browser.
+        </p>
+      </Section>
+
+      <Section title="Why, and for how long">
+        <p>
+          This data is necessary for the service you ask for by creating an account: it serves no
+          other purpose. None of it is passed to a third party for commercial purposes.
+        </p>
+        <p>
+          It is kept for as long as your account exists. It is hosted by Supabase in the European
+          Union (Ireland) and does not leave it, with one exception: the profile photo, sent to
+          OpenAI for the time it takes to check it.
+        </p>
+      </Section>
+
+      {/* As in French: only when reporting is actually configured. */}
+      {isMonitoringEnabled && (
+        <Section title="Error reporting">
+          <p>
+            When the app runs into an error, a technical report is sent automatically to{' '}
+            <strong>Sentry</strong>, which hosts these reports in the European Union. This lets us
+            fix failures without waiting for a player to report them.
+          </p>
+          <p>
+            <strong>What a report contains</strong>: the error message and its stack trace, the
+            address of the page concerned, your browser and operating system, and the last technical
+            actions that led up to the error — navigation, clicks, requests sent.
+          </p>
+          <p>
+            <strong>What it does not contain</strong>: your IP address, your account ID, your email
+            address, or any recording of your session. Nor does the app measure your audience or
+            your performance: only errors are sent.
+          </p>
+        </Section>
+      )}
+
+      <Section title="Your rights">
+        <p>
+          You can <strong>delete your account at any time</strong> from your{' '}
+          <Link to={ROUTES.profile} className={INLINE_LINK}>
+            profile page
+          </Link>
+          . Deletion is immediate and permanent: it erases the account, the scores, the progress,
+          the badges and the photo, with no intermediate step and no grace period. The one
+          exception: a photo hidden after reports is kept until it has been reviewed, then deleted.
+        </p>
+        <p>
+          You also have the rights of access, rectification, portability and objection provided by
+          the GDPR. To exercise them, write to{' '}
+          <a className={INLINE_LINK} href="mailto:contact@chesstrainer.fr">
+            contact@chesstrainer.fr
+          </a>
+          .
+        </p>
+        <p>
+          Finally, you can lodge a complaint with the CNIL, the French data protection authority.
+        </p>
+      </Section>
+    </>
+  )
+}
+
+const BODY: Record<Locale, ComponentType> = { fr: French, en: English }
