@@ -1,12 +1,15 @@
+import type { Locale } from '@/i18n/locale'
+
 /**
  * Moves as the newsprint column prints them: in figurine notation, the piece
  * drawn rather than lettered — ♞f3 for Nf3 — so the English letters chess.js
  * writes never reach a French page.
  *
  * A figurine means nothing to a screen reader, which would spell out "black
- * chess knight" or nothing at all. So each one is paired with the French
- * letter for its piece, read instead: C for cavalier, F for fou, T for tour,
- * D for dame, R for roi — the notation a French scoresheet uses.
+ * chess knight" or nothing at all. So each one is paired with the letter for
+ * its piece in the reader's language, read instead: in French C for cavalier,
+ * F for fou, T for tour, D for dame, R for roi — the notation a French
+ * scoresheet uses — and in English N, B, R, Q, K.
  */
 
 /** A piece letter in English SAN, as chess.js writes moves. */
@@ -31,6 +34,16 @@ export const FRENCH_LETTERS: Record<PieceLetter, string> = {
   R: 'T',
   B: 'F',
   N: 'C',
+}
+
+/**
+ * The letters for each piece per language, typed into a board's field and read
+ * to a screen reader in place of a figurine: the French scoresheet's, and in
+ * English the letters chess.js writes.
+ */
+export const PIECE_LETTERS: Record<Locale, Record<PieceLetter, string>> = {
+  fr: FRENCH_LETTERS,
+  en: { K: 'K', Q: 'Q', R: 'R', B: 'B', N: 'N' },
 }
 
 /**
