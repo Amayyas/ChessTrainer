@@ -99,6 +99,13 @@ describe.each(LOCALES)('The boards, in %s', (locale) => {
     const empty = renderIn(<MoveHistory moves={[]} />)
     expect(screen.getByText(t.noMoves)).toBeInTheDocument()
     check(empty.container)
+    empty.unmount()
+    // Graded, each grade said in words beside its sign: two the French says
+    // with an accent, so the control can see them.
+    const full = renderIn(
+      <MoveHistory moves={['e4', 'e5', 'Nf3']} qualities={['veryGood', 'inaccuracy', null]} />,
+    )
+    check(full.container)
   })
 
   it('says a blindfold game, before and after a move', () => {
