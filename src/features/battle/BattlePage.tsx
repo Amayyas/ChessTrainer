@@ -94,6 +94,8 @@ export default function BattlePage() {
           disabled={!battle.isEngineReady}
           resume={resume}
           onDropResume={dropResume}
+          engineFailed={battle.isEngineFailed}
+          onRetry={battle.retryEngine}
         />
       </div>
     )

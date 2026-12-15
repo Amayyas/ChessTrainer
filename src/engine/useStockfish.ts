@@ -11,6 +11,14 @@ export interface UseStockfishOptions {
 
 export interface UseStockfish {
   isReady: boolean
+  /**
+   * True when the engine could not be loaded: its download failed, or it never
+   * answered, at first or after a stuck search had it replaced. Nothing tries again by itself, so a page says so and offers
+   * {@link UseStockfish.retry} rather than showing "loading" for good.
+   */
+  hasFailed: boolean
+  /** Loads the engine again after a failure. A no-op otherwise. */
+  retry: () => void
   isAnalyzing: boolean
   analyze: (fen: string, depth?: number) => Promise<Analysis | null>
   /** Calibrates playing strength for the battle mode. */
@@ -27,7 +35,26 @@ export function useStockfish({
 }: UseStockfishOptions = {}): UseStockfish {
   const engineRef = useRef<StockfishEngine | null>(null)
   const [isReady, setIsReady] = useState(false)
+  const [hasFailed, setHasFailed] = useState(false)
   const [isAnalyzing, setIsAnalyzing] = useState(false)
+  /** Bumped on every mount of the engine, so a late answer from an old one is ignored. */
+  const mounted = useRef(0)
+
+  /** Starts loading `engine` and reports how it went, unless it has since been replaced. */
+  const load = useCallback((engine: StockfishEngine) => {
+    const mount = mounted.current
+    setHasFailed(false)
+    engine
+      .init()
+      .then(() => {
+        if (mounted.current === mount && engineRef.current === engine) setIsReady(true)
+      })
+      .catch(() => {
+        // Said, not swallowed: a page left on "loading" looks like one still
+        // working, and nothing else will ever try again.
+        if (mounted.current === mount && engineRef.current === engine) setHasFailed(true)
+      })
+  }, [])
 
   useEffect(() => {
     // No Worker in this environment (e.g. jsdom tests): stay gracefully idle.
@@ -35,32 +62,43 @@ export function useStockfish({
 
     const engine = new StockfishEngine()
     engineRef.current = engine
-    let cancelled = false
-
-    engine
-      .init()
-      .then(() => {
-        if (!cancelled) setIsReady(true)
-      })
-      .catch(() => {
-        // A failed engine leaves the coach usable without analysis.
-      })
+    mounted.current += 1
+    load(engine)
 
     return () => {
-      cancelled = true
+      mounted.current += 1
       engine.dispose()
       engineRef.current = null
       setIsReady(false)
+      setHasFailed(false)
     }
-  }, [enabled])
+  }, [enabled, load])
+
+  const retry = useCallback(() => {
+    const engine = engineRef.current
+    if (engine && hasFailed) load(engine)
+  }, [hasFailed, load])
 
   const analyze = useCallback(
     async (fen: string, overrideDepth?: number): Promise<Analysis | null> => {
       const engine = engineRef.current
       if (!engine) return null
 
+      const mount = mounted.current
       setIsAnalyzing(true)
       try {
+        try {
+          // Resolves at once while the worker lives. After a timeout recycled
+          // it, this boots the replacement, and a replacement that never
+          // answers means the engine is down, not that this search failed.
+          await engine.init()
+        } catch {
+          if (mounted.current === mount && engineRef.current === engine) {
+            setIsReady(false)
+            setHasFailed(true)
+          }
+          return null
+        }
         return await engine.analyze(fen, overrideDepth ?? depth)
       } catch {
         return null
@@ -75,5 +113,5 @@ export function useStockfish({
     await engineRef.current?.configureLevel(level)
   }, [])
 
-  return { isReady, isAnalyzing, analyze, configureLevel }
+  return { isReady, hasFailed, retry, isAnalyzing, analyze, configureLevel }
 }
