@@ -299,7 +299,7 @@ describe('ChessBoard', () => {
   it('describes the position to assistive technology, beside the picture', () => {
     render(<Harness />)
     expect(screen.getByRole('img', { name: 'Échiquier' })).toHaveAccessibleDescription(
-      describePosition(new Chess().fen()),
+      describePosition(new Chess().fen(), 'fr'),
     )
   })
 

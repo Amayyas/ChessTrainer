@@ -1,6 +1,8 @@
 import KeyboardField from '@/components/Board/KeyboardField'
 import type { PieceSymbol, Square } from '@/utils/chess'
-import { MOVE_EXAMPLES_LINE, readMove, type MovePosition } from '@/utils/moveText'
+import { BOARD_MESSAGES } from '@/components/Board/messages'
+import { useLocale, useMessages } from '@/i18n/locale'
+import { moveExamplesLine, readMove, type MovePosition } from '@/utils/moveText'
 
 export interface MoveInputProps extends MovePosition {
   /** Whether the board takes a move now. */
@@ -13,8 +15,8 @@ export interface MoveInputProps extends MovePosition {
 }
 
 /**
- * The keyboard of a chess board: a move typed in French notation or from
- * square to square, and played on Enter.
+ * The keyboard of a chess board: a move typed in the reader's notation or
+ * from square to square, and played on Enter.
  */
 export default function MoveInput({
   fen,
@@ -23,13 +25,15 @@ export default function MoveInput({
   isPromotion,
   enabled,
   onMove,
-  idleMessage = 'Aucun coup n’est attendu pour l’instant.',
+  idleMessage,
   className,
 }: MoveInputProps) {
+  const locale = useLocale()
+  const t = useMessages(BOARD_MESSAGES)
   return (
     <KeyboardField
-      label="Jouer au clavier"
-      example={MOVE_EXAMPLES_LINE}
+      label={t.keyboard}
+      example={moveExamplesLine(locale)}
       enabled={enabled}
       position={fen}
       className={className}
@@ -38,11 +42,11 @@ export default function MoveInput({
         // a puzzle does while its reply is on the way, takes nothing either.
         if (!enabled || fen.split(' ')[1] !== turn) {
           return {
-            message: enabled ? 'Ce n’est pas à vous de jouer.' : idleMessage,
+            message: enabled ? t.notYourTurn : (idleMessage ?? t.noMoveExpected),
             invalid: false,
           }
         }
-        const move = readMove(text, { fen, turn, getLegalTargets, isPromotion })
+        const move = readMove(text, { fen, turn, getLegalTargets, isPromotion }, locale)
         if ('error' in move) return { message: move.error, invalid: true }
         // Refused by the page — a puzzle's wrong answer, which the page says
         // itself.

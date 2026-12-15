@@ -3,7 +3,7 @@ import userEvent from '@testing-library/user-event'
 import { describe, expect, it } from 'vitest'
 import MoveInput from '@/components/Board/MoveInput'
 import { useChessGame } from '@/hooks/useChessGame'
-import { MOVE_EXAMPLES_LINE } from '@/utils/moveText'
+import { moveExamplesLine } from '@/utils/moveText'
 
 function Harness({
   fen,
@@ -48,7 +48,7 @@ describe('MoveInput', () => {
     // part from it the day the letters changed.
     render(<Harness />)
     expect(field()).toHaveAccessibleDescription(EXAMPLE)
-    expect(field()).toHaveAccessibleDescription(MOVE_EXAMPLES_LINE)
+    expect(field()).toHaveAccessibleDescription(moveExamplesLine('fr'))
   })
 
   it('plays the move typed on Enter, empties the field and keeps the focus in it', async () => {
