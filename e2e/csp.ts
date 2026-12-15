@@ -109,6 +109,11 @@ export const test = base.extend<{ cspGuard: void }>({
 
       await use()
 
+      // A test can pass before the engine's script has arrived. Closing the page
+      // under a handler still reading it disposes the response and fails the
+      // test with "Response has been disposed"; let it finish instead.
+      await context.unrouteAll({ behavior: 'wait' })
+
       expect(documentsWithoutCsp, 'documents served without a CSP header').toEqual([])
       expect(workersWithoutCsp, 'worker scripts served without a CSP header').toEqual([])
       expect(
