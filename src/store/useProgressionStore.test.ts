@@ -339,8 +339,164 @@ describe('persisted storage migration', () => {
       totalSolved: 20,
       seenPuzzleIds: [],
       dailySeries: null,
+      rushRuns: [],
+      endgamesMastered: [],
+      mistakes: [],
     })
     expect(store().xp).toBe(400)
+  })
+})
+
+describe('the Puzzle Rush ranking', () => {
+  beforeEach(() => {
+    window.localStorage.clear()
+    useProgressionStore.getState().reset()
+  })
+
+  it('is seeded empty on a version-3 record, keeping the rest of the puzzle progress', async () => {
+    window.localStorage.setItem(
+      'chesstrainer.progression',
+      JSON.stringify({
+        state: {
+          xp: 120,
+          stats: EMPTY_STATS,
+          daily: { day: '2026-11-01' },
+          activities: [],
+          unlockedBadges: [],
+          pendingBadges: [],
+          huntScores: {},
+          puzzleProgress: {
+            lastSolvedDay: '2026-11-01',
+            streak: 2,
+            bestStreak: 3,
+            totalSolved: 9,
+            seenPuzzleIds: ['ct-0001'],
+            dailySeries: null,
+          },
+          ownerId: null,
+        },
+        version: 3,
+      }),
+    )
+
+    await useProgressionStore.persist.rehydrate()
+
+    expect(store().puzzleProgress.rushRuns).toEqual([])
+    expect(store().puzzleProgress.seenPuzzleIds).toEqual(['ct-0001'])
+    expect(store().puzzleProgress.streak).toBe(2)
+  })
+
+  it('keeps the runs of both sides on sign-in', () => {
+    const local = { score: 14, at: '2026-11-18T10:00:00.000Z' }
+    const server = { score: 9, at: '2026-11-10T10:00:00.000Z' }
+    store().setPuzzleProgress((progress) => ({ ...progress, rushRuns: [local] }))
+
+    store().hydrate({ ...blank(), puzzleProgress: { ...EMPTY_PROGRESS, rushRuns: [server] } })
+
+    expect(store().puzzleProgress.rushRuns).toEqual([local, server])
+  })
+})
+
+describe('the endgames mastered', () => {
+  beforeEach(() => {
+    window.localStorage.clear()
+    useProgressionStore.getState().reset()
+  })
+
+  it('is seeded empty on a version-4 record, keeping the Rush ranking', async () => {
+    const run = { score: 7, at: '2026-11-19T10:00:00.000Z' }
+    window.localStorage.setItem(
+      'chesstrainer.progression',
+      JSON.stringify({
+        state: {
+          xp: 50,
+          stats: EMPTY_STATS,
+          daily: { day: '2026-11-19' },
+          activities: [],
+          unlockedBadges: [],
+          pendingBadges: [],
+          huntScores: {},
+          puzzleProgress: { ...EMPTY_PROGRESS, endgamesMastered: undefined, rushRuns: [run] },
+          ownerId: null,
+        },
+        version: 4,
+      }),
+    )
+
+    await useProgressionStore.persist.rehydrate()
+
+    expect(store().puzzleProgress.endgamesMastered).toEqual([])
+    expect(store().puzzleProgress.rushRuns).toEqual([run])
+  })
+
+  it('keeps an endgame mastered on either side on sign-in, once', () => {
+    store().setPuzzleProgress((progress) => ({
+      ...progress,
+      endgamesMastered: ['lucena', 'mat-dame'],
+    }))
+    store().hydrate({
+      ...blank(),
+      puzzleProgress: { ...EMPTY_PROGRESS, endgamesMastered: ['mat-dame', 'philidor'] },
+    })
+    expect([...store().puzzleProgress.endgamesMastered].sort()).toEqual([
+      'lucena',
+      'mat-dame',
+      'philidor',
+    ])
+  })
+})
+describe('the mistake puzzles', () => {
+  beforeEach(() => {
+    window.localStorage.clear()
+    useProgressionStore.getState().reset()
+  })
+
+  it('are seeded empty on a version-5 record, keeping the endgames mastered', async () => {
+    window.localStorage.setItem(
+      'chesstrainer.progression',
+      JSON.stringify({
+        state: {
+          xp: 10,
+          stats: EMPTY_STATS,
+          daily: { day: '2026-11-20' },
+          activities: [],
+          unlockedBadges: [],
+          pendingBadges: [],
+          huntScores: {},
+          puzzleProgress: { ...EMPTY_PROGRESS, mistakes: undefined, endgamesMastered: ['lucena'] },
+          ownerId: null,
+        },
+        version: 5,
+      }),
+    )
+
+    await useProgressionStore.persist.rehydrate()
+
+    expect(store().puzzleProgress.mistakes).toEqual([])
+    expect(store().puzzleProgress.endgamesMastered).toEqual(['lucena'])
+  })
+
+  it('keep the mistakes of both sides on sign-in', () => {
+    const mistake = (id: string) => ({
+      id,
+      fen: `${id} w - - 0 1`,
+      best: 'e2e4',
+      bestEval: { cp: 0, mate: null },
+      played: 'a3',
+      createdAt: '2026-11-20T10:00:00.000Z',
+      due: '2026-11-21',
+      streak: 0,
+    })
+    store().setPuzzleProgress((progress) => ({ ...progress, mistakes: [mistake('here')] }))
+    store().hydrate({
+      ...blank(),
+      puzzleProgress: { ...EMPTY_PROGRESS, mistakes: [mistake('there')] },
+    })
+    expect(
+      store()
+        .puzzleProgress.mistakes.map((m) => m.id)
+        .sort(),
+    ).toEqual(['here', 'there'])
   })
 })
 
