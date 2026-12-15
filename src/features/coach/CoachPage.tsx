@@ -7,6 +7,7 @@ import StatusLine from '@/components/UI/StatusLine'
 import Notation from '@/components/UI/Notation'
 import { ToggleGroup, ToggleGroupItem } from '@/components/UI/ToggleGroup'
 import GameSummary from '@/features/coach/GameSummary'
+import LichessImport from '@/features/coach/LichessImport'
 import OpeningNote from '@/features/coach/OpeningNote'
 import QualityLegend from '@/features/coach/QualityLegend'
 import ShareDiagram from '@/features/share/ShareDiagram'
@@ -160,6 +161,7 @@ export default function CoachPage() {
                         {coach.fenError}
                       </p>
                     )}
+                    <LichessImport />
                   </div>
                 )}
               </div>
