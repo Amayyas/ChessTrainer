@@ -80,10 +80,15 @@ function calibrationFor(level: EngineLevel): string[] {
 const RATED = ENGINE_LEVELS.find((level) => level.uciElo !== null)!
 const WEAKENED = ENGINE_LEVELS.find((level) => level.weakening !== null)!
 
+/** The engine file's download, as the page makes it before booting a worker. */
+const download = vi.fn<(url: string) => Promise<Response>>()
+
 beforeEach(() => {
   behaviour = 'ready'
   workers = []
   vi.stubGlobal('Worker', FakeWorker)
+  download.mockReset().mockImplementation(async () => new Response(new Uint8Array(4)))
+  vi.stubGlobal('fetch', download)
 })
 
 afterEach(() => {
@@ -232,5 +237,84 @@ describe('StockfishEngine', () => {
     expect(workers[1]?.terminated).toBe(false)
 
     await firstRejects
+  })
+})
+
+describe('StockfishEngine — downloading the engine', () => {
+  /** A download held open until the test lets it finish. */
+  function heldDownload() {
+    let finish!: () => void
+    download.mockImplementation(
+      () =>
+        new Promise<Response>((resolve) => {
+          finish = () => resolve(new Response(new Uint8Array(4)))
+        }),
+    )
+    return () => finish()
+  }
+
+  it('fetches the wasm beside the worker script, before any worker starts', async () => {
+    const finish = heldDownload()
+    const engine = new StockfishEngine('/x/stockfish.js', { initTimeoutMs: 30 })
+    const ready = engine.init()
+
+    await new Promise((resolve) => setTimeout(resolve, 10))
+    expect(download).toHaveBeenCalledWith('/x/stockfish.wasm', { credentials: 'same-origin' })
+    expect(workers).toHaveLength(0)
+
+    finish()
+    await ready
+    expect(workers).toHaveLength(1)
+  })
+
+  it('does not count a slow download against the boot deadline', async () => {
+    // The download outlasts initTimeoutMs several times over, as 5.5 MB does
+    // on a slow connection against the real 10 s. Only the handshake is timed.
+    const finish = heldDownload()
+    const engine = new StockfishEngine('/x/stockfish.js', { initTimeoutMs: 30 })
+    const ready = engine.init()
+
+    await new Promise((resolve) => setTimeout(resolve, 100))
+    finish()
+
+    await expect(ready).resolves.toBeUndefined()
+    expect(workers[0]?.terminated).toBe(false)
+  })
+
+  it('rejects at once when the download fails, and downloads again on the next call', async () => {
+    download.mockResolvedValueOnce(new Response(null, { status: 503 }))
+    const engine = new StockfishEngine('/x/stockfish.js')
+
+    await expect(engine.init()).rejects.toThrow(/could not be downloaded: HTTP 503/)
+    expect(workers).toHaveLength(0)
+
+    await expect(engine.init()).resolves.toBeUndefined()
+    expect(download).toHaveBeenCalledTimes(2)
+    expect(workers).toHaveLength(1)
+  })
+
+  it('fetches the file again before the worker that replaces a timed-out one', async () => {
+    behaviour = 'silent'
+    const engine = new StockfishEngine('/x/stockfish.js', { initTimeoutMs: 30 })
+    await expect(engine.init()).rejects.toThrow(/readiness within 30ms/)
+
+    behaviour = 'ready'
+    await expect(engine.init()).resolves.toBeUndefined()
+
+    expect(workers).toHaveLength(2)
+    // The cache serves the second fetch; the worker must not be the one to make it.
+    expect(download).toHaveBeenCalledTimes(2)
+  })
+
+  it('starts no worker when it is disposed while the file is on its way', async () => {
+    const finish = heldDownload()
+    const engine = new StockfishEngine('/x/stockfish.js')
+    const ready = engine.init()
+
+    engine.dispose()
+    finish()
+
+    await expect(ready).rejects.toThrow(/shut down while loading/)
+    expect(workers).toHaveLength(0)
   })
 })

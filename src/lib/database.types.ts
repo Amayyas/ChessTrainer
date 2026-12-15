@@ -245,6 +245,20 @@ export type Database = {
         Args: { name: string }
         Returns: boolean
       }
+      leaderboard: {
+        Args: { p_limit?: number; p_piece?: string; p_since?: string }
+        Returns: {
+          avatar_piece: string
+          captures: number
+          id: number
+          photo_path: string
+          piece: string
+          played_at: string
+          score: number
+          user_id: string
+          username: string
+        }[]
+      }
       max_captures_per_round: {
         Args: Record<PropertyKey, never>
         Returns: number

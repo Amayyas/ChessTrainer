@@ -27,6 +27,7 @@
     "db:types": "bash scripts/gen-db-types.sh",
     "vendor:stockfish": "node scripts/vendor-stockfish.mjs",
     "import:puzzles": "node scripts/import-lichess-puzzles.mjs",
+    "build:openings": "node scripts/build-openings.mjs",
     "calibrate:levels": "node scripts/calibrate-levels.mjs"
   },
   "dependencies": {
@@ -40,7 +41,7 @@
     "@radix-ui/react-toggle": "^1.2.4",
     "@radix-ui/react-toggle-group": "^1.2.4",
     "@sentry/react": "^10.78.0",
-    "@supabase/supabase-js": "^2.120.0",
+    "@supabase/supabase-js": "^2.120.1",
     "chess.js": "^1.4.0",
     "clsx": "^2.1.1",
     "react": "^18.3.1",
@@ -51,13 +52,13 @@
   },
   "devDependencies": {
     "@eslint/js": "^9.39.5",
-    "@lhci/cli": "^0.16.1",
-    "@playwright/test": "1.65.2",
-    "@sentry/vite-plugin": "^5.4.1",
+    "@lhci/cli": "^0.17.0",
+    "@playwright/test": "^1.65.2",
+    "@sentry/vite-plugin": "^11.26.0",
     "@testing-library/jest-dom": "^6.9.1",
     "@testing-library/react": "^16.3.3",
-    "@testing-library/user-event": "^14.6.14",
-    "@types/node": "^22.20.7",
+    "@testing-library/user-event": "^14.6.15",
+    "@types/node": "^22.20.8",
     "@types/pg": "^8.23.1",
     "@types/react": "^18.3.12",
     "@types/react-dom": "^18.3.1",
@@ -71,20 +72,12 @@
     "globals": "^15.12.0",
     "jsdom": "^25.0.1",
     "pg": "^8.23.1",
-    "postcss": "^8.5.34",
-    "prettier": "^3.10.2",
+    "postcss": "^8.5.35",
+    "prettier": "^3.10.3",
     "tailwindcss": "^3.4.15",
     "typescript": "^5.6.3",
     "typescript-eslint": "^8.75.0",
-    "vite": "^8.4.1",
+    "vite": "^8.4.4",
     "vitest": "^4.1.10"
-  },
-  "overrides": {
-    "@lhci/cli": {
-      "basic-ftp": "^6.2.4",
-      "puppeteer-core": "^25.13.0",
-      "tmp": "^0.2.4",
-      "uuid": "^11.1.1"
-    }
   }
 }

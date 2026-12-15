@@ -19,12 +19,22 @@ targets French-speaking learners — while the codebase is English throughout.
 
 ## What it does
 
+Every page comes in a day and an evening edition — paper and ink, or the same
+column on a warm black page — following the system's setting or the
+player's choice in the footer.
+
 **AI Coach** — play both sides and get a running evaluation, a grade for every
 move on seven tiers, from the engine's own move down to a blunder, measured by
 the centipawns it lost against the best line, and the best continuation drawn as
 an arrow. [How a move is graded](docs/move-grading.md). Hints are
 revealed one step at a time, so you can ask for a nudge instead of the answer.
-Finished games can be replayed move by move.
+The opening is named as it is played, in French, with the move that left
+theory. Finished games can be replayed move by move, and from any move graded a
+mistake or a blunder, the position before it can be taken up against the
+engine to look for better — as practice, which earns no progression. A game
+played on Lichess can be brought in by typing the player's name: the browser
+reads their recent public games from Lichess's API, and the chosen one opens in
+review.
 
 **Battle** — six levels of opposition, from a beginner who misses tactics to
 grandmaster strength; their Elo figures live in
@@ -45,8 +55,20 @@ place yourself, not a rating earned against humans. An earlier ladder read a 96%
 self-play score as precise and hid a 1500-point chasm between its top two levels
 behind it; adjacent levels are now checked by the gap between them.
 
+A game can be played **blindfold**: the board is hidden, the last move is shown
+and announced, and moves are typed in French notation. The board comes back at
+the end of the game, or for a glance on demand.
+
 **Puzzles** — tactical positions to solve, tracked so you resume where you left
-off.
+off. Puzzle Rush strings them together against the clock, each puzzle harder
+than the last, until time or the allowed wrong moves run out — both set in
+[`src/features/puzzle/rushSet.ts`](src/features/puzzle/rushSet.ts) — with a
+personal ranking of the best runs that follows the account. The endgames every
+player should know — the basic mates, king and pawn, Lucena, Philidor — are
+played out against Stockfish at full strength until they are won or held, each
+marked mastered once it is. And the player's own mistakes, found by the coach
+in their analysed games, come back as puzzles on a review schedule — the next
+day, then further apart each time the better move is found.
 
 **Piece Hunt** — an arcade mode: one champion piece, sixty seconds, three lives,
 and a board of enemies that move back. Scores go to a worldwide leaderboard.
@@ -473,6 +495,9 @@ it, under the same licence; where they come from and their licence are in
 The puzzles are imported from the
 [Lichess Open Database](https://database.lichess.org) (CC0) and re-screened with
 Stockfish — see [`scripts/import-lichess-puzzles.mjs`](scripts/import-lichess-puzzles.mjs).
+The opening book is Lichess's
+[chess-openings](https://github.com/lichess-org/chess-openings) table (CC0),
+named in French — see [`scripts/build-openings.mjs`](scripts/build-openings.mjs).
 
 ## Licence
 

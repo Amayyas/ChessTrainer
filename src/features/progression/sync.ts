@@ -6,7 +6,15 @@ import {
   sortNewestFirst,
   type AccuracyEntry,
 } from '@/features/progression/accuracyHistory'
-import { EMPTY_PROGRESS, SEEN_CAP, type PuzzleProgress } from '@/features/puzzle/progress'
+import { mergeMistakes, type MistakePuzzle } from '@/features/puzzle/mistakes'
+import type { WhiteEval } from '@/utils/evaluation'
+import {
+  EMPTY_PROGRESS,
+  mergeRushRuns,
+  SEEN_CAP,
+  type PuzzleProgress,
+  type RushRun,
+} from '@/features/puzzle/progress'
 import type { Json } from '@/lib/database.types'
 import type { ProgressionInsert, ProgressionRow } from '@/lib/supabase'
 import { ACTIVITY_KINDS, type Activity, type ActivityKind } from '@/store/useProgressionStore'
@@ -104,9 +112,64 @@ function normaliseDailySeries(value: unknown): PuzzleProgress['dailySeries'] {
   return { day: raw.day, ids: asIds(raw.ids) }
 }
 
+/** The Puzzle Rush ranking, keeping only well-formed runs, best first. */
+function normaliseRushRuns(value: unknown): RushRun[] {
+  if (!Array.isArray(value)) return []
+  const runs = value.filter(
+    (run): run is RushRun =>
+      typeof run === 'object' && run !== null && isCount(run.score) && isTimestamp(run.at),
+  )
+  // Through the merge, for its ordering and its cap: the JSON is untrusted, and
+  // an unsorted or overlong list would be shown as it came.
+  return mergeRushRuns(runs, [])
+}
+
+function isWhiteEval(value: unknown): value is WhiteEval {
+  if (typeof value !== 'object' || value === null) return false
+  const { cp, mate } = value as Record<string, unknown>
+  return (
+    typeof cp === 'number' &&
+    Number.isFinite(cp) &&
+    (mate === null || (typeof mate === 'number' && Number.isInteger(mate)))
+  )
+}
+
+/**
+ * The mistake puzzles, keeping only the ones that hold together: a position
+ * chess.js would load is checked when one is played, but a field of the wrong
+ * type here would break the list before then.
+ */
+function normaliseMistakes(value: unknown): MistakePuzzle[] {
+  if (!Array.isArray(value)) return []
+  const valid = value.filter((entry): entry is MistakePuzzle => {
+    if (typeof entry !== 'object' || entry === null) return false
+    const puzzle = entry as Record<string, unknown>
+    return (
+      typeof puzzle.id === 'string' &&
+      typeof puzzle.fen === 'string' &&
+      typeof puzzle.best === 'string' &&
+      /^[a-h][1-8][a-h][1-8][qrbn]?$/.test(puzzle.best) &&
+      typeof puzzle.played === 'string' &&
+      isWhiteEval(puzzle.bestEval) &&
+      isTimestamp(puzzle.createdAt) &&
+      isDayKey(puzzle.due) &&
+      isCount(puzzle.streak)
+    )
+  })
+  // Through the merge, for its single copy of each position and its cap.
+  return mergeMistakes(valid, [])
+}
+
 function normalisePuzzleProgress(value: unknown): PuzzleProgress {
   if (typeof value !== 'object' || value === null) {
-    return { ...EMPTY_PROGRESS, seenPuzzleIds: [], dailySeries: null }
+    return {
+      ...EMPTY_PROGRESS,
+      seenPuzzleIds: [],
+      dailySeries: null,
+      rushRuns: [],
+      endgamesMastered: [],
+      mistakes: [],
+    }
   }
   const raw = value as Record<string, unknown>
   return {
@@ -116,6 +179,11 @@ function normalisePuzzleProgress(value: unknown): PuzzleProgress {
     totalSolved: isCount(raw.totalSolved) ? raw.totalSolved : 0,
     seenPuzzleIds: asIds(raw.seenPuzzleIds).slice(-SEEN_CAP),
     dailySeries: normaliseDailySeries(raw.dailySeries),
+    rushRuns: normaliseRushRuns(raw.rushRuns),
+    // Ids only, each once: the JSON is untrusted, and an id that names no
+    // endgame is harmless — the list is read against ENDGAMES, never shown raw.
+    endgamesMastered: [...new Set(asIds(raw.endgamesMastered))],
+    mistakes: normaliseMistakes(raw.mistakes),
   }
 }
 
@@ -244,4 +312,62 @@ export function snapshotToRow(
 /** A stable key for a snapshot, used to skip writing back an unchanged copy. */
 export function snapshotKey(snapshot: ProgressionSnapshot): string {
   return JSON.stringify(snapshotToRow('', snapshot))
+}
+
+/** JSON with every object's keys sorted, so two equal documents spell alike. */
+function canonicalJson(value: unknown): string {
+  if (Array.isArray(value)) return `[${value.map(canonicalJson).join(',')}]`
+  if (typeof value === 'object' && value !== null) {
+    const entries = Object.entries(value)
+      .filter(([, field]) => field !== undefined)
+      .sort(([a], [b]) => (a < b ? -1 : a > b ? 1 : 0))
+    return `{${entries.map(([key, field]) => `${JSON.stringify(key)}:${canonicalJson(field)}`).join(',')}}`
+  }
+  return JSON.stringify(value)
+}
+
+/** cyrb53: a 53-bit string hash, so the fingerprint stays a few bytes in storage. */
+function hash53(text: string): string {
+  let h1 = 0xdeadbeef
+  let h2 = 0x41c6ce57
+  for (let i = 0; i < text.length; i += 1) {
+    const code = text.charCodeAt(i)
+    h1 = Math.imul(h1 ^ code, 2654435761)
+    h2 = Math.imul(h2 ^ code, 1597334677)
+  }
+  h1 = Math.imul(h1 ^ (h1 >>> 16), 2246822507) ^ Math.imul(h2 ^ (h2 >>> 13), 3266489909)
+  h2 = Math.imul(h2 ^ (h2 >>> 16), 2246822507) ^ Math.imul(h1 ^ (h1 >>> 13), 3266489909)
+  return (4294967296 * (2097151 & h2) + (h1 >>> 0)).toString(36)
+}
+
+/**
+ * The snapshot as the server would hand it back, reduced to a short hash: two
+ * snapshots that would read back the same share it.
+ *
+ * Not snapshotKey. A row read back is not spelled like the snapshot that wrote
+ * it: Postgres stores the documents as jsonb, which reorders object keys, and
+ * rowToSnapshot sorts and filters what it reads. So both sides go through the
+ * same reading and are serialised with sorted keys. This is what lets a device
+ * tell whether the account's row is still the copy it last saved, or has been
+ * written by another device since.
+ */
+export function syncFingerprint(snapshot: ProgressionSnapshot): string {
+  const readBack = rowToSnapshot(snapshotToRow('', snapshot) as unknown as ProgressionRow)
+  return hash53(canonicalJson(snapshotToRow('', readBack)))
+}
+
+/**
+ * The fingerprint of a row as it was pulled. Equal to syncFingerprint of what
+ * it reads as, except for a row with no valid day: that one reads as today's,
+ * and would otherwise look changed tomorrow while nothing on the server moved.
+ */
+export function rowFingerprint(row: ProgressionRow): string {
+  const read = rowToSnapshot(row)
+  const stored = row.daily_counters as Record<string, unknown> | null
+  if (typeof stored === 'object' && stored !== null && isDayKey(stored.day)) {
+    return syncFingerprint(read)
+  }
+  return hash53(
+    canonicalJson(snapshotToRow('', { ...read, daily: { ...read.daily, day: 'undated' } })),
+  )
 }
