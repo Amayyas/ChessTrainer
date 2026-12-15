@@ -40,11 +40,16 @@ export function useLeaderboard(piece: LeaderboardPiece, period: LeaderboardPerio
   const [isLoading, setIsLoading] = useState(true)
   const [error, setError] = useState<string | null>(null)
 
+  // Bumped by each load, so an answer for a filter no longer selected, which
+  // can come back after the current one, is dropped rather than shown.
+  const latest = useRef(0)
+
   const load = useCallback(async () => {
     if (!supabase) {
       setIsLoading(false)
       return
     }
+    const request = (latest.current += 1)
     setIsLoading(true)
 
     // Each player's best row is chosen on the server, over every row that
@@ -56,6 +61,7 @@ export function useLeaderboard(piece: LeaderboardPiece, period: LeaderboardPerio
       p_since: periodStart(period) ?? undefined,
       p_limit: 10,
     })
+    if (request !== latest.current) return
     if (queryError) {
       setError("Le classement n'a pas pu être chargé.")
       setIsLoading(false)

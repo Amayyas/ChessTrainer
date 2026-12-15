@@ -112,6 +112,24 @@ describe('useLeaderboard', () => {
       p_limit: 10,
     })
   })
+
+  it('ignores an answer that arrives after the filter has changed', async () => {
+    const { result, rerender } = renderHook(
+      ({ piece }: { piece: LeaderboardPiece }) => useLeaderboard(piece, 'all'),
+      { initialProps: { piece: 'q' } },
+    )
+    await waitFor(() => expect(calls).toHaveLength(1))
+    rerender({ piece: 'r' })
+    await waitFor(() => expect(calls).toHaveLength(2))
+
+    // The rook's board comes back first, then the queen's, late.
+    calls[1]!.answer({ data: [serverRow(2, 'rook-player', 300)], error: null })
+    await waitFor(() => expect(result.current.rows).toHaveLength(1))
+    calls[0]!.answer({ data: [serverRow(1, 'queen-player', 500)], error: null })
+    await new Promise((resolve) => setTimeout(resolve, 0))
+
+    expect(result.current.rows.map((row) => row.userId)).toEqual(['rook-player'])
+  })
 })
 
 describe('useLeaderboard realtime subscription', () => {
