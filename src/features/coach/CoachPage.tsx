@@ -1,13 +1,18 @@
+import { useNavigate } from 'react-router-dom'
 import { BoardControls, ChessBoard, EvalBar, MoveHistory, MoveInput } from '@/components/Board'
 import HintList from '@/components/HintList'
 import { Box, Button, PageHeader, Tag } from '@/components/UI'
 import Input from '@/components/UI/Input'
 import StatusLine from '@/components/UI/StatusLine'
+import Notation from '@/components/UI/Notation'
 import { ToggleGroup, ToggleGroupItem } from '@/components/UI/ToggleGroup'
 import GameSummary from '@/features/coach/GameSummary'
+import OpeningNote from '@/features/coach/OpeningNote'
 import QualityLegend from '@/features/coach/QualityLegend'
 import { useCoachPageState } from '@/features/coach/useCoachPageState'
+import { ROUTES } from '@/routes'
 import { cn } from '@/utils/cn'
+import { moveNumberIn } from '@/utils/notation'
 
 /** The head of each block in the panel: capitals, as a paper heads a column. */
 const PANEL_HEAD = 'text-kicker font-semibold uppercase'
@@ -25,7 +30,9 @@ const PANEL_HEAD = 'text-kicker font-semibold uppercase'
  */
 export default function CoachPage() {
   const coach = useCoachPageState()
+  const navigate = useNavigate()
   const { game, analysis } = coach
+  const resume = coach.resumeFromMistake
 
   const inReplay = coach.inReplay
   const statusLabel = coach.statusLabel
@@ -36,7 +43,16 @@ export default function CoachPage() {
         title="Coach"
         subtitle="Jouez les deux camps ; l'IA évalue la position, classe chaque coup et suggère le meilleur."
         actions={
-          analysis.isAnalyzing ? (
+          analysis.hasFailed ? (
+            // Said in the rubric, with the way out beside it: left on
+            // "loading", the page would wait for an engine that is not coming.
+            <span className="inline-flex items-center gap-3">
+              <StatusLine alert>IA indisponible</StatusLine>
+              <Button variant="secondary" size="sm" onClick={analysis.retry}>
+                Réessayer
+              </Button>
+            </span>
+          ) : analysis.isAnalyzing ? (
             <StatusLine busy>Analyse…</StatusLine>
           ) : analysis.isReady ? (
             <StatusLine>IA prête</StatusLine>
@@ -162,6 +178,10 @@ export default function CoachPage() {
               </section>
             )}
 
+            {coach.opening && (
+              <OpeningNote reading={coach.opening} sanMoves={coach.viewMoves.map((m) => m.san)} />
+            )}
+
             <section aria-labelledby="t-moves">
               <div className="mb-1 flex items-center justify-between gap-4">
                 <h2 id="t-moves" className={PANEL_HEAD}>
@@ -178,6 +198,7 @@ export default function CoachPage() {
               </div>
               <MoveHistory
                 moves={game.sanHistory}
+                startFen={game.history[0]?.before}
                 qualities={analysis.qualities}
                 activeIndex={inReplay ? coach.replayPly - 1 : undefined}
               />
@@ -235,6 +256,20 @@ export default function CoachPage() {
                 <p className="mt-2 text-caption italic text-ink-soft">
                   Coup {coach.replayPly} / {coach.lastPly}
                 </p>
+                {resume && (
+                  <div className="mt-3">
+                    <Button
+                      size="sm"
+                      onClick={() => navigate(ROUTES.battle, { state: { resume } })}
+                    >
+                      Rejouer avant ce coup
+                    </Button>
+                    <p className="mt-1.5 text-caption italic text-ink-soft">
+                      Reprenez la position d’avant {moveNumberIn(resume.fen)}
+                      <Notation san={resume.san} /> contre l’IA, et cherchez mieux.
+                    </p>
+                  </div>
+                )}
               </section>
             ) : (
               <>

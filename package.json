@@ -27,6 +27,7 @@
     "db:types": "bash scripts/gen-db-types.sh",
     "vendor:stockfish": "node scripts/vendor-stockfish.mjs",
     "import:puzzles": "node scripts/import-lichess-puzzles.mjs",
+    "build:openings": "node scripts/build-openings.mjs",
     "calibrate:levels": "node scripts/calibrate-levels.mjs"
   },
   "dependencies": {
@@ -51,9 +52,9 @@
   },
   "devDependencies": {
     "@eslint/js": "^9.39.5",
-    "@lhci/cli": "^0.15.1",
+    "@lhci/cli": "^0.17.0",
     "@playwright/test": "1.64.1",
-    "@sentry/vite-plugin": "^5.4.1",
+    "@sentry/vite-plugin": "^11.26.0",
     "@testing-library/jest-dom": "^6.9.1",
     "@testing-library/react": "^16.3.3",
     "@testing-library/user-event": "^14.6.8",
@@ -75,16 +76,8 @@
     "prettier": "^3.9.10",
     "tailwindcss": "^3.4.15",
     "typescript": "^5.6.3",
-    "typescript-eslint": "^8.72.1",
+    "typescript-eslint": "^8.75.0",
     "vite": "^8.3.5",
     "vitest": "^4.1.10"
-  },
-  "overrides": {
-    "@lhci/cli": {
-      "basic-ftp": "^6.2.4",
-      "puppeteer-core": "^25.13.0",
-      "tmp": "^0.2.4",
-      "uuid": "^11.1.1"
-    }
   }
 }

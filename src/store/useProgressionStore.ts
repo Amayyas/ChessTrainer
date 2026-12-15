@@ -14,7 +14,13 @@ import {
   type DailyCounters,
 } from '@/features/progression/challenges'
 import { XP_REWARDS, huntXp, levelFromXp, type LevelProgress } from '@/features/progression/levels'
-import { EMPTY_PROGRESS, mergeSeenPuzzleIds, type PuzzleProgress } from '@/features/puzzle/progress'
+import { mergeMistakes } from '@/features/puzzle/mistakes'
+import {
+  EMPTY_PROGRESS,
+  mergeRushRuns,
+  mergeSeenPuzzleIds,
+  type PuzzleProgress,
+} from '@/features/puzzle/progress'
 
 /**
  * The runtime list is the source of truth and the type follows it, as the hunt
@@ -147,6 +153,19 @@ interface ProgressionState {
    * of whoever used the browser before.
    */
   ownerId: string | null
+  /**
+   * The syncFingerprint of the copy the account's server row last matched, as
+   * far as this device knows, or null when it has never synced one.
+   *
+   * Persisted, because the question it answers comes up on the next page load:
+   * is the row still what this device saved? If it is, and the store differs
+   * from it, the difference is progress this device made and never sent — the
+   * tab closed inside the write debounce, a write was rejected, the player was
+   * offline — and the sync pushes it rather than reading the row over it.
+   * Reset with everything else on a change of owner, so it never vouches for
+   * another account's row.
+   */
+  syncedFingerprint: string | null
 
   recordBattle: (input: BattleOutcomeInput) => void
   recordPuzzle: (input: { flawless: boolean; streak: number }) => void
@@ -162,6 +181,8 @@ interface ProgressionState {
   hydrate: (snapshot: ProgressionSnapshot) => void
   setHuntScores: (update: (board: Scoreboard) => Scoreboard) => void
   setPuzzleProgress: (update: (progress: PuzzleProgress) => PuzzleProgress) => void
+  /** Records the fingerprint of the copy the server now holds. */
+  markSynced: (fingerprint: string) => void
   /** Points the store at an account, or at the guest with null. */
   adoptOwner: (ownerId: string | null) => void
   reset: () => void
@@ -192,6 +213,7 @@ function blankProgress() {
     pendingBadges: [] as string[],
     huntScores: {} as Scoreboard,
     puzzleProgress: EMPTY_PROGRESS,
+    syncedFingerprint: null as string | null,
   }
 }
 
@@ -408,6 +430,19 @@ export const useProgressionStore = create<ProgressionState>()(
                 get().puzzleProgress.seenPuzzleIds,
                 puzzleProgress.seenPuzzleIds,
               ),
+              // The Rush ranking is a log of runs too: a guest's runs, or one
+              // ended while the pull was in flight, must survive it.
+              rushRuns: mergeRushRuns(get().puzzleProgress.rushRuns, puzzleProgress.rushRuns),
+              // An endgame mastered on either side stays mastered.
+              endgamesMastered: [
+                ...new Set([
+                  ...puzzleProgress.endgamesMastered,
+                  ...get().puzzleProgress.endgamesMastered,
+                ]),
+              ],
+              // A mistake collected on either side is kept, at the schedule
+              // reviewed further along.
+              mistakes: mergeMistakes(get().puzzleProgress.mistakes, puzzleProgress.mistakes),
             },
             // Merged, not replaced. The fields above are totals, where the
             // server copy must win or a second device would double count.
@@ -426,6 +461,8 @@ export const useProgressionStore = create<ProgressionState>()(
             // The feed is a log, and merges like one.
             activities: mergeActivities(get().activities, activities),
           }),
+
+        markSynced: (fingerprint) => set({ syncedFingerprint: fingerprint }),
 
         adoptOwner: (ownerId) =>
           set((state) => {
@@ -448,7 +485,7 @@ export const useProgressionStore = create<ProgressionState>()(
     },
     {
       name: 'chesstrainer.progression',
-      version: 3,
+      version: 7,
       migrate: (persisted, version) => {
         // Records written before progression had an owner carry no way of
         // telling one player's work from another's. Zustand merges them over
@@ -488,6 +525,51 @@ export const useProgressionStore = create<ProgressionState>()(
             },
           }
         }
+        // Version 3 had no Puzzle Rush ranking. Seed it empty; everything else
+        // in the puzzle progress is kept as it was.
+        if (version < 4) {
+          const record = persisted as Record<string, unknown>
+          const puzzle = record.puzzleProgress
+          return {
+            ...record,
+            puzzleProgress: {
+              ...EMPTY_PROGRESS,
+              ...(typeof puzzle === 'object' && puzzle ? puzzle : {}),
+              rushRuns: [],
+            },
+          }
+        }
+        // Version 4 had no record of the endgames mastered. Seed it empty.
+        if (version < 5) {
+          const record = persisted as Record<string, unknown>
+          const puzzle = record.puzzleProgress
+          return {
+            ...record,
+            puzzleProgress: {
+              ...EMPTY_PROGRESS,
+              ...(typeof puzzle === 'object' && puzzle ? puzzle : {}),
+              endgamesMastered: [],
+            },
+          }
+        }
+        // Version 5 kept no mistake puzzles. Seed the list empty.
+        if (version < 6) {
+          const record = persisted as Record<string, unknown>
+          const puzzle = record.puzzleProgress
+          return {
+            ...record,
+            puzzleProgress: {
+              ...EMPTY_PROGRESS,
+              ...(typeof puzzle === 'object' && puzzle ? puzzle : {}),
+              mistakes: [],
+            },
+          }
+        }
+        // Version 6 and older never knew which copy the server held. Neither
+        // does any branch above: each leaves syncedFingerprint null or absent,
+        // and Zustand merges an absent field from the initial null. Such a
+        // device reads its row over its store once more, as it always did, and
+        // tracks the copy from then on.
         return persisted
       },
     },

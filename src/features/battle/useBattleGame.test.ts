@@ -78,9 +78,13 @@ function currentAnalyze() {
 // `analyze` and `configureLevel` are handed over by reference, as the real hook
 // does through useCallback. A fresh closure per render would restart the engine
 // effect on every render and hide whatever the effect's own dependencies do.
+/** The engine as a whole gone: a replacement worker that never answered. */
+let engineDown = false
+
 vi.mock('@/engine/useStockfish', () => ({
   useStockfish: () => ({
-    isReady: true,
+    isReady: !engineDown,
+    hasFailed: engineDown,
     isAnalyzing: false,
     analyze: currentAnalyze(),
     configureLevel,
@@ -311,6 +315,30 @@ describe('useBattleGame starting a game', () => {
     })
     expect(result.current.clock.whiteMs).toBeLessThan(blitz.initialMs)
   })
+
+  it('takes a game up from a position, with the clock on the side to move', async () => {
+    // Before 3…Nf6??: Black to move, and Black is the player taking it up.
+    const startFen = 'r1bqkbnr/pppp1ppp/2n5/4p2Q/2B1P3/8/PPPP1PPP/RNB1K1NR b KQkq - 3 3'
+    const { result } = renderHook(() => useBattleGame())
+
+    startGame(result, { colorChoice: 'black', timeControlId: 'blitz', startFen })
+    expect(result.current.game.fen).toBe(startFen)
+    expect(result.current.game.sanHistory).toEqual([])
+    expect(result.current.clock.active).toBe('b')
+
+    // The player is on move: their move is played, and the clock passes over.
+    act(() => {
+      result.current.playerMove('g7', 'g6')
+    })
+    expect(result.current.game.sanHistory).toEqual(['g6'])
+    expect(result.current.clock.active).toBe('w')
+
+    // A fresh start goes back to the opening position.
+    act(() => result.current.backToSetup())
+    startGame(result, { timeControlId: 'blitz' })
+    expect(result.current.game.fen).toBe(new Chess().fen())
+    expect(result.current.clock.active).toBe('w')
+  })
 })
 
 describe('useBattleGame and the engine reply', () => {
@@ -507,6 +535,7 @@ describe('useBattleGame when the engine will not answer', () => {
     engineMoves.clear()
     engineCandidates.clear()
     refusals = 0
+    engineDown = false
     illegalAnswers = 0
     hangs = false
     answerDelayMs = 0
@@ -543,6 +572,18 @@ describe('useBattleGame when the engine will not answer', () => {
 
     await letEngineThink()
     expect(result.current.game.sanHistory).toEqual(['f3'])
+  })
+
+  it('says so when the engine itself goes down in the middle of a game', async () => {
+    // A failed replacement takes readiness away, so no search is asked for and
+    // no refusal is counted: the board would simply stop, without a word.
+    const { result, rerender } = renderHook(() => useBattleGame())
+    startGame(result, { colorChoice: 'white' })
+
+    engineDown = true
+    rerender()
+
+    expect(result.current.isEngineStalled).toBe(true)
   })
 
   it('gives up rather than leaving the player at a board that cannot move', async () => {
