@@ -13,3 +13,16 @@ export function Section({ title, children }: { title: string; children: ReactNod
     </section>
   )
 }
+
+/**
+ * Opens every legal page that is not in French. The French text is the one
+ * the publisher answers for; a translation says so before anything else.
+ */
+export function TranslationNotice() {
+  return (
+    <p className="mb-8 text-body text-ink-soft">
+      This page is a translation, provided for convenience. Only the French version is legally
+      binding.
+    </p>
+  )
+}
