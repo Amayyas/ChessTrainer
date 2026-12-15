@@ -10,7 +10,7 @@ import {
   type TimeControlId,
   type UseChessClock,
 } from '@/hooks/useChessClock'
-import type { Color, PieceSymbol, Square } from '@/utils/chess'
+import { canCheckmate, createGame, type Color, type PieceSymbol, type Square } from '@/utils/chess'
 
 export type BattlePhase = 'setup' | 'playing' | 'over'
 export type ColorChoice = 'white' | 'black' | 'random'
@@ -325,12 +325,18 @@ export function useBattleGame(): UseBattleGame {
     if (flagged) {
       setPhase('over')
       const playerFlagged = flagged === playerColor
+      // A flag loses only if the other side could still mate (FIDE 6.9).
+      const chess = createGame(game.fen)
+      if (chess && !canCheckmate(chess, flagged === 'w' ? 'b' : 'w')) {
+        setResult({ outcome: 'draw', label: 'Temps écoulé — nulle, faute de matériel pour mater.' })
+        return
+      }
       setResult({
         outcome: playerFlagged ? 'loss' : 'win',
         label: playerFlagged ? 'Temps écoulé — vous perdez.' : "Temps écoulé — l'IA perd au temps.",
       })
     }
-  }, [phase, game.status, flagged, clockStop, playerColor])
+  }, [phase, game.status, game.fen, flagged, clockStop, playerColor])
 
   const resign = useCallback(() => {
     if (phase !== 'playing') return

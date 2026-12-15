@@ -518,6 +518,35 @@ describe('useBattleGame verdicts', () => {
     })
   })
 
+  it('calls the player’s flag a draw when the engine has nothing left to mate with', async () => {
+    // FIDE 6.9: a flag loses only if the other side could still mate. The
+    // engine has a lone king here, so the player's flag cannot cost the game.
+    const bullet = getTimeControl('bullet')
+    const { result } = renderHook(() => useBattleGame())
+
+    startGame(result, { timeControlId: 'bullet', startFen: '4k3/8/8/8/8/8/8/R3K3 w - - 0 1' })
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(bullet.initialMs + 1_000)
+    })
+
+    expect(result.current.result).toEqual({
+      outcome: 'draw',
+      label: 'Temps écoulé — nulle, faute de matériel pour mater.',
+    })
+  })
+
+  it('still calls the player’s flag a loss when the engine could mate', async () => {
+    const bullet = getTimeControl('bullet')
+    const { result } = renderHook(() => useBattleGame())
+
+    startGame(result, { timeControlId: 'bullet', startFen: '3qk3/8/8/8/8/8/8/4K3 w - - 0 1' })
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(bullet.initialMs + 1_000)
+    })
+
+    expect(result.current.result?.outcome).toBe('loss')
+  })
+
   it('calls a resignation a loss', () => {
     const { result } = renderHook(() => useBattleGame())
 
