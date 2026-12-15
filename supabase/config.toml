@@ -253,10 +253,16 @@ otp_expiry = 3600
 # admin_email = "admin@email.com"
 # sender_name = "Admin"
 
-# Uncomment to customize email template
-# [auth.email.template.invite]
-# subject = "You have been invited"
-# content_path = "./supabase/templates/invite.html"
+# The two emails the app sends, in French and English in the same message. The
+# hosted project does not read this file: each subject and body is pasted by hand
+# into its dashboard (Authentication > Emails). These files are the source.
+[auth.email.template.confirmation]
+subject = "Confirmez votre adresse · Confirm your address"
+content_path = "./supabase/templates/confirmation.html"
+
+[auth.email.template.recovery]
+subject = "Nouveau mot de passe · New password"
+content_path = "./supabase/templates/recovery.html"
 
 # Uncomment to customize notification email template
 # [auth.email.notification.password_changed]
