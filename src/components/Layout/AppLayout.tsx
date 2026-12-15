@@ -5,9 +5,10 @@ import Footer from '@/components/Layout/Footer'
 import Masthead from '@/components/Layout/Masthead'
 import { PAGE_WIDTH } from '@/components/Layout/pageWidth'
 import SkipLink from '@/components/Layout/SkipLink'
-import { ROUTES } from '@/routes'
+import { usePaths } from '@/i18n/paths'
 
 export default function AppLayout() {
+  const paths = usePaths()
   const location = useLocation()
   const outlet = useOutlet()
 
@@ -18,7 +19,7 @@ export default function AppLayout() {
       <SkipLink />
       {/* The landing carries the full masthead, every other page the compact
           one. */}
-      <Masthead variant={location.pathname === ROUTES.home ? 'full' : 'compact'} />
+      <Masthead variant={location.pathname === paths.home ? 'full' : 'compact'} />
       <BottomBar />
 
       {/* flex-1 takes the slack, which is what keeps the footer down. */}

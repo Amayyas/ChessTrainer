@@ -8,10 +8,11 @@ import { ACCOUNT_MESSAGES } from '@/features/auth/messages'
 import { useUsernameCheck } from '@/features/auth/useUsernameCheck'
 import { useMessages } from '@/i18n/locale'
 import { USERNAME_MAX_LENGTH, USERNAME_MIN_LENGTH, USERNAME_TEXT } from '@/lib/username'
-import { ROUTES } from '@/routes'
+import { usePaths } from '@/i18n/paths'
 import { useAuthStore } from '@/store/useAuthStore'
 
 export default function RegisterPage() {
+  const paths = usePaths()
   const t = useMessages(ACCOUNT_MESSAGES)
   const usernameText = useMessages(USERNAME_TEXT)
   const signUp = useAuthStore((state) => state.signUp)
@@ -38,7 +39,7 @@ export default function RegisterPage() {
     // Only a sign-up that came back with a session has anything to show on the
     // profile. Navigating there without one is how a new player landed on the
     // guest screen seconds after registering.
-    if (outcome === 'signed-in') navigate(ROUTES.profile, { replace: true })
+    if (outcome === 'signed-in') navigate(paths.profile, { replace: true })
     if (outcome === 'awaiting-confirmation') setAwaitingConfirmation(true)
   }
 
@@ -49,7 +50,7 @@ export default function RegisterPage() {
       footer={
         <>
           {t.register.already}{' '}
-          <Link to={ROUTES.login} className={INLINE_LINK}>
+          <Link to={paths.login} className={INLINE_LINK}>
             {t.register.login}
           </Link>
         </>

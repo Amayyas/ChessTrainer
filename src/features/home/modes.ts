@@ -1,5 +1,5 @@
 import { ENGINE_LEVELS } from '@/engine/levels'
-import { ROUTES, type RoutePath } from '@/routes'
+import type { RouteKey } from '@/routes'
 
 /**
  * The four game modes, in the order they are offered.
@@ -16,7 +16,8 @@ export type ModeId = 'coach' | 'battle' | 'puzzle' | 'hunt'
  */
 export interface ModeCard {
   id: ModeId
-  to: RoutePath
+  /** The page it opens, at its address in the language being read. */
+  route: RouteKey
   glyph: string
   title: string
   description: string
@@ -34,7 +35,7 @@ export const BATTLE_CEILING = ENGINE_LEVELS[ENGINE_LEVELS.length - 1]!.elo
 export const MODES: ModeCard[] = [
   {
     id: 'coach',
-    to: ROUTES.coach,
+    route: 'coach',
     glyph: '♞',
     title: 'Coach IA',
     description: 'Analysez chaque coup avec Stockfish et progressez à votre rythme.',
@@ -42,7 +43,7 @@ export const MODES: ModeCard[] = [
   },
   {
     id: 'battle',
-    to: ROUTES.battle,
+    route: 'battle',
     glyph: '♜',
     title: 'Affrontement',
     description: `Défiez l'IA sur ${ENGINE_LEVELS.length} niveaux, de ${BATTLE_FLOOR} à ${BATTLE_CEILING} Elo.`,
@@ -50,7 +51,7 @@ export const MODES: ModeCard[] = [
   },
   {
     id: 'puzzle',
-    to: ROUTES.puzzle,
+    route: 'puzzle',
     glyph: '♝',
     title: 'Puzzles',
     description:
@@ -59,7 +60,7 @@ export const MODES: ModeCard[] = [
   },
   {
     id: 'hunt',
-    to: ROUTES.hunt,
+    route: 'hunt',
     glyph: '♟',
     title: 'Chasse aux Pièces',
     description: 'Capturez un maximum de pièces en 60 secondes.',

@@ -20,11 +20,11 @@ describe('navigation', () => {
       ROUTES.privacy,
     ]
     const navigable = Object.values(ROUTES).filter((route) => !offMenu.includes(route))
-    expect(NAV_ITEMS.map((item) => item.path).sort()).toEqual(navigable.sort())
+    expect(NAV_ITEMS.map((item) => ROUTES[item.route]).sort()).toEqual(navigable.sort())
   })
 
   it('contains no duplicate route', () => {
-    const paths = NAV_ITEMS.map((item) => item.path)
+    const paths = NAV_ITEMS.map((item) => ROUTES[item.route])
     expect(new Set(paths).size).toBe(paths.length)
   })
 
@@ -33,7 +33,7 @@ describe('navigation', () => {
     // it is not a route, so it is not in this list. The dashboard has to be
     // here — on mobile the bottom bar is the only chrome, and nothing else
     // links to it.
-    expect(BOTTOM_BAR_ITEMS.map((item) => item.path)).toEqual([
+    expect(BOTTOM_BAR_ITEMS.map((item) => ROUTES[item.route])).toEqual([
       ROUTES.dashboard,
       ROUTES.coach,
       ROUTES.battle,
@@ -48,8 +48,10 @@ describe('navigation', () => {
     // before the sheet existed the leaderboard could be reached from no mobile
     // screen at all. This asserts the gap rather than the fix: every navigable
     // route must be in NAV_ITEMS, which is exactly what the sheet renders.
-    const inBar = new Set(BOTTOM_BAR_ITEMS.map((item) => item.path))
-    const onlyInSheet = NAV_ITEMS.filter((item) => !inBar.has(item.path)).map((item) => item.path)
+    const inBar = new Set(BOTTOM_BAR_ITEMS.map((item) => ROUTES[item.route]))
+    const onlyInSheet = NAV_ITEMS.filter((item) => !inBar.has(ROUTES[item.route])).map(
+      (item) => ROUTES[item.route],
+    )
     expect(onlyInSheet).toEqual([ROUTES.leaderboard, ROUTES.profile])
   })
 

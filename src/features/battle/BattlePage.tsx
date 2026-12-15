@@ -7,7 +7,7 @@ import BattleSetup from '@/features/battle/BattleSetup'
 import ClockDisplay from '@/features/battle/ClockDisplay'
 import { readResume } from '@/features/battle/resume'
 import { useBattleGame, type BattleConfig } from '@/features/battle/useBattleGame'
-import { ROUTES } from '@/routes'
+import { usePaths } from '@/i18n/paths'
 import { useProgressionStore } from '@/store/useProgressionStore'
 import { describeStatus } from '@/utils/chess'
 import { LEVEL_TEXT } from '@/engine/levelText'
@@ -19,6 +19,7 @@ import { useLocale, useMessages } from '@/i18n/locale'
  * levels, with your chosen colour and an optional clock.
  */
 export default function BattlePage() {
+  const paths = usePaths()
   const battle = useBattleGame()
   const navigate = useNavigate()
   const location = useLocation()
@@ -35,7 +36,7 @@ export default function BattlePage() {
   const dropResume = () => {
     setResume(null)
     // Out of the history entry too, or a reload would bring it back.
-    navigate(ROUTES.battle, { replace: true, state: null })
+    navigate(paths.battle, { replace: true, state: null })
   }
   // Whether the game on the board started from a resume: such a game is
   // practice, and starting from a won position must not earn a win.
@@ -176,7 +177,7 @@ export default function BattlePage() {
                   onClick={() =>
                     // The colour travels with the game: the coach grades only
                     // the side the player actually chose, never the engine's.
-                    navigate(ROUTES.coach, {
+                    navigate(paths.coach, {
                       state: {
                         pgn: game.pgn,
                         playerColor,

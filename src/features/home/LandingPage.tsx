@@ -15,7 +15,7 @@ import { LANDING_MESSAGES } from '@/features/home/messages'
 import { useLocale, useMessages } from '@/i18n/locale'
 import ModeGrid from '@/features/home/ModeGrid'
 import { COACH_PROPOSAL, DIAGRAM, SAMPLE_GAME, moveNumber } from '@/features/home/sampleGame'
-import { ROUTES } from '@/routes'
+import { usePaths } from '@/i18n/paths'
 import type { Square } from '@/utils/chess'
 import { GRADE_TEXT } from '@/utils/gradeText'
 
@@ -97,6 +97,7 @@ function GameText() {
 }
 
 export default function LandingPage() {
+  const paths = usePaths()
   // chessground is fetched once the page has loaded: the frame already shows
   // the squares, so the page's first paint, its largest, needs none of it.
   const boardWanted = useAfterLoad()
@@ -126,10 +127,10 @@ export default function LandingPage() {
           </p>
           <div className="flex flex-wrap items-center gap-x-4 gap-y-3.5">
             <Button asChild size="lg" className="max-sm:w-full">
-              <Link to={ROUTES.coach}>{t.tryCoach}</Link>
+              <Link to={paths.coach}>{t.tryCoach}</Link>
             </Button>
             <Button asChild variant="secondary" size="lg" className="max-sm:w-full">
-              <Link to={ROUTES.register}>{t.register}</Link>
+              <Link to={paths.register}>{t.register}</Link>
             </Button>
           </div>
         </div>

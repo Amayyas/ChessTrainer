@@ -6,11 +6,12 @@ import { INLINE_LINK, INLINE_LINK_PLAIN } from '@/components/UI/link'
 import AuthLayout from '@/features/auth/AuthLayout'
 import { ACCOUNT_MESSAGES } from '@/features/auth/messages'
 import { useMessages } from '@/i18n/locale'
-import { ROUTES } from '@/routes'
+import { usePaths } from '@/i18n/paths'
 import { useAuthStore } from '@/store/useAuthStore'
 import { cn } from '@/utils/cn'
 
 export default function LoginPage() {
+  const paths = usePaths()
   const t = useMessages(ACCOUNT_MESSAGES)
   const signIn = useAuthStore((state) => state.signIn)
   const navigate = useNavigate()
@@ -20,7 +21,7 @@ export default function LoginPage() {
   const [isSubmitting, setIsSubmitting] = useState(false)
 
   // Send the player back where the guard intercepted them.
-  const redirectTo = (location.state as { from?: string } | null)?.from ?? ROUTES.leaderboard
+  const redirectTo = (location.state as { from?: string } | null)?.from ?? paths.leaderboard
 
   const submit = async (event: FormEvent) => {
     event.preventDefault()
@@ -37,7 +38,7 @@ export default function LoginPage() {
       footer={
         <>
           {t.login.noAccount}{' '}
-          <Link to={ROUTES.register} className={INLINE_LINK}>
+          <Link to={paths.register} className={INLINE_LINK}>
             {t.login.register}
           </Link>
         </>
@@ -68,7 +69,7 @@ export default function LoginPage() {
           {t.login.submit}
         </Button>
         <Link
-          to={ROUTES.forgotPassword}
+          to={paths.forgotPassword}
           className={cn(INLINE_LINK_PLAIN, 'text-center text-caption')}
         >
           {t.login.forgot}

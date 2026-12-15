@@ -2,7 +2,7 @@ import { NavLink } from 'react-router-dom'
 import { NAV_ITEMS } from '@/components/Layout/navigation'
 import { Sheet, SheetContent, SheetHeader, SheetTitle } from '@/components/UI/Sheet'
 import { brand } from '@/lib/design-tokens'
-import { ROUTES } from '@/routes'
+import { usePaths } from '@/i18n/paths'
 import { cn } from '@/utils/cn'
 import { LAYOUT_MESSAGES } from '@/components/Layout/messages'
 import { useMessages } from '@/i18n/locale'
@@ -24,6 +24,7 @@ export interface MobileNavSheetProps {
  * most of them never tap. Loaded on the tap instead, it is a chunk of its own.
  */
 export default function MobileNavSheet({ open, onOpenChange }: MobileNavSheetProps) {
+  const paths = usePaths()
   const t = useMessages(LAYOUT_MESSAGES)
   return (
     <Sheet open={open} onOpenChange={onOpenChange}>
@@ -35,10 +36,10 @@ export default function MobileNavSheet({ open, onOpenChange }: MobileNavSheetPro
         <nav aria-label={t.allSections}>
           <ul>
             {NAV_ITEMS.map((item) => (
-              <li key={item.path} className="border-t border-ink/30 first:border-t-0">
+              <li key={item.route} className="border-t border-ink/30 first:border-t-0">
                 <NavLink
-                  to={item.path}
-                  end={item.path === ROUTES.dashboard}
+                  to={paths[item.route]}
+                  end={item.route === 'dashboard'}
                   onClick={() => onOpenChange(false)}
                   className="flex min-h-12 items-center gap-4 text-body transition-colors hover:text-rubric"
                 >

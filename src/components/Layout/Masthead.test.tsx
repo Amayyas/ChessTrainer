@@ -54,7 +54,7 @@ describe('Masthead', () => {
 
     const links = within(sectionBar()).getAllByRole('link')
     expect(links.map((link) => link.getAttribute('href'))).toEqual(
-      NAV_ITEMS.map((item) => item.path),
+      NAV_ITEMS.map((item) => ROUTES[item.route]),
     )
     const current = links.filter((link) => link.getAttribute('aria-current') === 'page')
     expect(current).toHaveLength(1)

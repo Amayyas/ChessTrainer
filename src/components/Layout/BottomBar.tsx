@@ -1,7 +1,7 @@
 import { lazy, Suspense, useEffect, useState } from 'react'
 import { NavLink } from 'react-router-dom'
 import { BOTTOM_BAR_ITEMS } from '@/components/Layout/navigation'
-import { ROUTES } from '@/routes'
+import { usePaths } from '@/i18n/paths'
 import { cn } from '@/utils/cn'
 import { LAYOUT_MESSAGES } from '@/components/Layout/messages'
 import { useMessages } from '@/i18n/locale'
@@ -33,6 +33,7 @@ function label(current: boolean) {
 }
 
 export default function BottomBar() {
+  const paths = usePaths()
   /**
    * Two pieces of state, not one. `mounted` latches on the first tap and never
    * goes back, so the chunk is fetched once; `open` is what the sheet actually
@@ -71,8 +72,12 @@ export default function BottomBar() {
       >
         <ul className="grid grid-cols-6 px-1.5">
           {BOTTOM_BAR_ITEMS.map((item) => (
-            <li key={item.path}>
-              <NavLink to={item.path} end={item.path === ROUTES.dashboard} className={ITEM_CLASSES}>
+            <li key={item.route}>
+              <NavLink
+                to={paths[item.route]}
+                end={item.route === 'dashboard'}
+                className={ITEM_CLASSES}
+              >
                 {({ isActive }) => (
                   <>
                     <span aria-hidden="true" className="font-figurine text-[1.45rem] leading-none">

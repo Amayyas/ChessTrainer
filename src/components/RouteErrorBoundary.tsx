@@ -4,7 +4,7 @@ import { Box, Button } from '@/components/UI'
 import { ERROR_MESSAGES } from '@/components/errorMessages'
 import { LocaleContext, type Locale } from '@/i18n/locale'
 import { reportError } from '@/lib/monitoring'
-import { ROUTES } from '@/routes'
+import { PATHS } from '@/routes'
 
 interface Props {
   children: ReactNode
@@ -58,7 +58,7 @@ export default class RouteErrorBoundary extends Component<Props, State> {
         <div className="mt-6 flex flex-wrap justify-center gap-3">
           <Button onClick={this.retry}>{t.retry}</Button>
           <Button asChild variant="quiet">
-            <Link to={ROUTES.home}>{t.backHome}</Link>
+            <Link to={PATHS[this.context].home}>{t.backHome}</Link>
           </Button>
         </div>
       </Box>

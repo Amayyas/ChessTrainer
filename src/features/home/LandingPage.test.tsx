@@ -7,6 +7,7 @@ import { MODES } from '@/features/home/modes'
 import { COACH_PROPOSAL, SAMPLE_GAME, moveNumber } from '@/features/home/sampleGame'
 import { MOVE_QUALITY, MOVE_QUALITY_ORDER } from '@/utils/evaluation'
 import { FIGURINES } from '@/utils/notation'
+import { ROUTES } from '@/routes'
 
 // The diagram's board is fetched once the page has loaded. Not here: these
 // tests read the page's words, and a board arriving mid-test would load
@@ -73,7 +74,7 @@ describe('LandingPage', () => {
 
     for (const mode of MODES) {
       const link = screen.getByRole('link', { name: new RegExp(mode.title) })
-      expect(link).toHaveAttribute('href', mode.to)
+      expect(link).toHaveAttribute('href', ROUTES[mode.route])
     }
   })
 

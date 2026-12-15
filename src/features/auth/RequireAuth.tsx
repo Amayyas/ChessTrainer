@@ -4,7 +4,7 @@ import { Box, Spinner } from '@/components/UI'
 import { GUARD_MESSAGES } from '@/features/auth/guardMessages'
 import { useMessages } from '@/i18n/locale'
 import { isSupabaseConfigured } from '@/lib/supabase'
-import { ROUTES } from '@/routes'
+import { usePaths } from '@/i18n/paths'
 import { useAuthStore } from '@/store/useAuthStore'
 
 /**
@@ -12,6 +12,7 @@ import { useAuthStore } from '@/store/useAuthStore'
  * leaderboard is behind it: every game mode stays open to guests.
  */
 export default function RequireAuth({ children }: { children: ReactNode }) {
+  const paths = usePaths()
   const t = useMessages(GUARD_MESSAGES)
   const isReady = useAuthStore((state) => state.isReady)
   const session = useAuthStore((state) => state.session)
@@ -41,8 +42,8 @@ export default function RequireAuth({ children }: { children: ReactNode }) {
   // since it runs once, when access is refused, whatever keeps the subtree up.
   useEffect(() => {
     if (!blocked) return
-    navigate(ROUTES.login, { replace: true, state: { from: requestedPath.current } })
-  }, [blocked, navigate])
+    navigate(paths.login, { replace: true, state: { from: requestedPath.current } })
+  }, [blocked, navigate, paths])
 
   if (!isSupabaseConfigured) {
     return (

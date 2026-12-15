@@ -7,7 +7,7 @@ import { INLINE_LINK } from '@/components/UI/link'
 import AuthLayout from '@/features/auth/AuthLayout'
 import { ACCOUNT_MESSAGES } from '@/features/auth/messages'
 import { useMessages } from '@/i18n/locale'
-import { ROUTES } from '@/routes'
+import { usePaths } from '@/i18n/paths'
 import { useAuthStore } from '@/store/useAuthStore'
 
 /** Supabase's minimum, mirrored here so the check happens before the round trip. */
@@ -23,6 +23,7 @@ const MIN_LENGTH = 6
  * change-password page — including Google accounts with no password to change.
  */
 export default function ResetPasswordPage() {
+  const paths = usePaths()
   const t = useMessages(ACCOUNT_MESSAGES)
   const updatePassword = useAuthStore((state) => state.updatePassword)
   const isReady = useAuthStore((state) => state.isReady)
@@ -47,7 +48,7 @@ export default function ResetPasswordPage() {
     setIsSubmitting(true)
     const ok = await updatePassword(password)
     setIsSubmitting(false)
-    if (ok) navigate(ROUTES.profile, { replace: true })
+    if (ok) navigate(paths.profile, { replace: true })
   }
 
   return (
@@ -56,7 +57,7 @@ export default function ResetPasswordPage() {
       subtitle={t.reset.subtitle}
       showGoogle={false}
       footer={
-        <Link to={ROUTES.login} className={INLINE_LINK}>
+        <Link to={paths.login} className={INLINE_LINK}>
           {t.forgot.backToLogin}
         </Link>
       }
@@ -64,7 +65,7 @@ export default function ResetPasswordPage() {
       {isReady && !isRecovering ? (
         <Alert>
           {t.reset.expired}
-          <Link to={ROUTES.forgotPassword} className={INLINE_LINK}>
+          <Link to={paths.forgotPassword} className={INLINE_LINK}>
             {t.reset.askAgain}
           </Link>
           .

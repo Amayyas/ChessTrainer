@@ -6,7 +6,7 @@ import { INLINE_LINK } from '@/components/UI/link'
 import AuthLayout from '@/features/auth/AuthLayout'
 import { ACCOUNT_MESSAGES } from '@/features/auth/messages'
 import { useMessages } from '@/i18n/locale'
-import { ROUTES } from '@/routes'
+import { usePaths } from '@/i18n/paths'
 import { useAuthStore } from '@/store/useAuthStore'
 
 /**
@@ -18,6 +18,7 @@ import { useAuthStore } from '@/store/useAuthStore'
  * real name and a ranking.
  */
 export default function ForgotPasswordPage() {
+  const paths = usePaths()
   const t = useMessages(ACCOUNT_MESSAGES)
   const requestPasswordReset = useAuthStore((state) => state.requestPasswordReset)
   const [email, setEmail] = useState('')
@@ -38,7 +39,7 @@ export default function ForgotPasswordPage() {
       subtitle={t.forgot.subtitle}
       showGoogle={false}
       footer={
-        <Link to={ROUTES.login} className={INLINE_LINK}>
+        <Link to={paths.login} className={INLINE_LINK}>
           {t.forgot.backToLogin}
         </Link>
       }

@@ -19,7 +19,7 @@ import {
   isSupabaseConfigured,
   type AvatarPiece,
 } from '@/lib/supabase'
-import { ROUTES } from '@/routes'
+import { usePaths } from '@/i18n/paths'
 import { useAuthStore } from '@/store/useAuthStore'
 import { useProgressionStore } from '@/store/useProgressionStore'
 import { cn } from '@/utils/cn'
@@ -33,6 +33,7 @@ import { useLocale, useMessages } from '@/i18n/locale'
 const COLUMN_HEAD = 'text-kicker font-semibold uppercase'
 
 export default function ProfilePage() {
+  const paths = usePaths()
   const locale = useLocale()
   // The badges are progression's; the rest of this page is translated with the accounts.
   const t = useMessages(PROFILE_MESSAGES)
@@ -219,10 +220,10 @@ export default function ProfilePage() {
                 <p className="text-caption italic text-ink-soft">{t.guest}</p>
                 <div className="flex flex-wrap gap-2.5">
                   <Button asChild>
-                    <Link to={ROUTES.register}>{t.register}</Link>
+                    <Link to={paths.register}>{t.register}</Link>
                   </Button>
                   <Button asChild variant="secondary">
-                    <Link to={ROUTES.login}>{t.login}</Link>
+                    <Link to={paths.login}>{t.login}</Link>
                   </Button>
                 </div>
               </>
