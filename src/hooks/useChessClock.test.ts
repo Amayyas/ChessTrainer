@@ -17,21 +17,25 @@ describe('TIME_CONTROLS', () => {
 
 describe('formatClock', () => {
   it('shows minutes and seconds above ten seconds', () => {
-    expect(formatClock(600_000)).toBe('10:00')
-    expect(formatClock(65_000)).toBe('1:05')
+    expect(formatClock(600_000, 'fr')).toBe('10:00')
+    expect(formatClock(65_000, 'fr')).toBe('1:05')
   })
 
   it('shows tenths under ten seconds', () => {
-    expect(formatClock(9_400)).toBe('9,4')
+    expect(formatClock(9_400, 'fr')).toBe('9,4')
   })
 
   it('truncates instead of rounding, so it never shows 10,0', () => {
-    expect(formatClock(9_999)).toBe('9,9')
-    expect(formatClock(10_000)).toBe('0:10')
+    expect(formatClock(9_999, 'fr')).toBe('9,9')
+    expect(formatClock(10_000, 'fr')).toBe('0:10')
+  })
+
+  it('sets its tenths with the reader’s decimal mark', () => {
+    expect(formatClock(9_400, 'en')).toBe('9.4')
   })
 
   it('never goes negative', () => {
-    expect(formatClock(-500)).toBe('0,0')
+    expect(formatClock(-500, 'fr')).toBe('0,0')
   })
 })
 

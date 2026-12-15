@@ -9,6 +9,8 @@ import {
   type LichessGame,
 } from '@/features/coach/lichess'
 import { ROUTES } from '@/routes'
+import { useLocale } from '@/i18n/locale'
+import { formatDate } from '@/utils/format'
 
 const ERRORS: Record<LichessError, string> = {
   invalid: 'Ce pseudo n’est pas un pseudo Lichess valide.',
@@ -17,7 +19,7 @@ const ERRORS: Record<LichessError, string> = {
   unreachable: 'Lichess ne répond pas. Réessayez plus tard.',
 }
 
-const DAY = new Intl.DateTimeFormat('fr-FR', { day: 'numeric', month: 'short', year: 'numeric' })
+const DAY: Intl.DateTimeFormatOptions = { day: 'numeric', month: 'short', year: 'numeric' }
 
 /** The game's result from the searched player's side: their win, their loss, or a draw. */
 function resultFor(game: LichessGame, player: string): string {
@@ -38,6 +40,7 @@ type State =
  * state — so the coach opens it in review at its first move.
  */
 export default function LichessImport() {
+  const locale = useLocale()
   const navigate = useNavigate()
   const [username, setUsername] = useState('')
   const [state, setState] = useState<State>({ kind: 'idle' })
@@ -106,7 +109,8 @@ export default function LichessImport() {
                   {game.white} – {game.black}
                 </span>
                 <span className="shrink-0 italic text-ink-soft">
-                  {resultFor(game, state.player)} · {game.speed} · {DAY.format(game.playedAt)}
+                  {resultFor(game, state.player)} · {game.speed} ·{' '}
+                  {formatDate(game.playedAt, locale, DAY)}
                 </span>
               </button>
             </li>

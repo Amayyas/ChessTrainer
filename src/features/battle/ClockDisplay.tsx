@@ -1,5 +1,6 @@
 import { formatClock } from '@/hooks/useChessClock'
 import { cn } from '@/utils/cn'
+import { useLocale } from '@/i18n/locale'
 
 interface ClockDisplayProps {
   label: string
@@ -18,6 +19,7 @@ const LOW_TIME_MS = 20_000
  * rubric figures on the paper otherwise.
  */
 export default function ClockDisplay({ label, ms, isActive }: ClockDisplayProps) {
+  const locale = useLocale()
   const isLow = ms <= LOW_TIME_MS
 
   return (
@@ -30,10 +32,10 @@ export default function ClockDisplay({ label, ms, isActive }: ClockDisplayProps)
     >
       <span className="text-kicker font-semibold uppercase">{label}</span>
       <span
-        aria-label={`${label} : ${formatClock(ms)}`}
+        aria-label={`${label} : ${formatClock(ms, locale)}`}
         className="text-title font-semibold tabular-nums lining-nums"
       >
-        {formatClock(ms)}
+        {formatClock(ms, locale)}
       </span>
     </div>
   )

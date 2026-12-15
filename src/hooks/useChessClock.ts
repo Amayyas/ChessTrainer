@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import type { Color } from '@/utils/chess'
+import type { Locale } from '@/i18n/locale'
 import { formatDecimal } from '@/utils/format'
 
 export type TimeControlId = 'bullet' | 'blitz' | 'rapid' | 'unlimited'
@@ -26,10 +27,10 @@ export function getTimeControl(id: TimeControlId): TimeControl {
 }
 
 /** mm:ss, switching to tenths of a second under ten seconds. */
-export function formatClock(ms: number): string {
+export function formatClock(ms: number, locale: Locale): string {
   const safe = Math.max(0, ms)
   // Truncate rather than round, so 9 999 ms reads 9,9 and never 10,0.
-  if (safe < 10_000) return formatDecimal(Math.floor(safe / 100) / 10)
+  if (safe < 10_000) return formatDecimal(Math.floor(safe / 100) / 10, locale)
   const totalSeconds = Math.ceil(safe / 1000)
   const minutes = Math.floor(totalSeconds / 60)
   const seconds = totalSeconds % 60

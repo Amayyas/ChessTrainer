@@ -8,6 +8,7 @@ import { challengeProgress } from '@/features/progression/challenges'
 import { levelFromXp } from '@/features/progression/levels'
 import { useProgressionStore } from '@/store/useProgressionStore'
 import { formatPercent } from '@/utils/format'
+import { useLocale } from '@/i18n/locale'
 
 /**
  * Dashboard: progression, the day's challenges, recent activity, and a way
@@ -24,6 +25,7 @@ const ACTIVITY_GLYPHS: Record<string, string> = {
 const COLUMN_HEAD = 'mb-3 text-kicker font-semibold uppercase'
 
 export default function HomePage() {
+  const locale = useLocale()
   const xp = useProgressionStore((state) => state.xp)
   const stats = useProgressionStore((state) => state.stats)
   const daily = useProgressionStore((state) => state.daily)
@@ -36,7 +38,7 @@ export default function HomePage() {
     { label: 'Puzzles résolus', value: stats.puzzlesSolved },
     {
       label: 'Précision moyenne',
-      value: stats.battleAccuracy === null ? '—' : formatPercent(stats.battleAccuracy),
+      value: stats.battleAccuracy === null ? '—' : formatPercent(stats.battleAccuracy, locale),
     },
     { label: 'Record Chasse', value: stats.bestHuntScore },
   ]

@@ -9,9 +9,11 @@ import { dayKey } from '@/features/puzzle/progress'
 import { useMistakeSession } from '@/features/puzzle/useMistakeSession'
 import { useProgressionStore } from '@/store/useProgressionStore'
 import type { Square } from '@/utils/chess'
+import { useLocale } from '@/i18n/locale'
+import { formatDate } from '@/utils/format'
 
 const PANEL_HEAD = 'text-kicker font-semibold uppercase'
-const DAY = new Intl.DateTimeFormat('fr-FR', { day: 'numeric', month: 'long' })
+const DAY: Intl.DateTimeFormatOptions = { day: 'numeric', month: 'long' }
 
 /** A move's number in the score, from the position it is played in: "12." or "12…". */
 function numberIn(fen: string): string {
@@ -128,6 +130,7 @@ function MistakeBoard({ puzzle, onNext }: { puzzle: MistakePuzzle; onNext: () =>
  * off today's list.
  */
 export default function MistakesView() {
+  const locale = useLocale()
   const mistakes = useProgressionStore((state) => state.puzzleProgress.mistakes)
   const due = duePuzzles(mistakes, dayKey()).filter(isPlayable)
   const [current, setCurrent] = useState<MistakePuzzle | null>(null)
@@ -151,7 +154,7 @@ export default function MistakesView() {
           <p className="text-body">
             {mistakes.length === 0
               ? 'Les erreurs et les gaffes que le Coach relève dans vos parties analysées arrivent ici, pour être rejouées jusqu’à ce que le bon coup vienne tout seul.'
-              : `Rien à revoir aujourd’hui. Prochaine erreur à revoir le ${DAY.format(new Date(`${next!.due}T12:00:00`))}.`}
+              : `Rien à revoir aujourd’hui. Prochaine erreur à revoir le ${formatDate(`${next!.due}T12:00:00`, locale, DAY)}.`}
           </p>
         </Box>
       </div>
