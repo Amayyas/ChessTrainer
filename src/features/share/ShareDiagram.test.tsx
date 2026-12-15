@@ -24,7 +24,7 @@ describe('ShareDiagram', () => {
     shareImage.mockResolvedValue('downloaded')
     render(<ShareDiagram request={request} />)
     await userEvent.click(screen.getByRole('button', { name: 'Partager le diagramme' }))
-    expect(renderDiagram).toHaveBeenCalledWith(request)
+    expect(renderDiagram).toHaveBeenCalledWith(request, 'fr')
     expect(await screen.findByText('Image du diagramme enregistrée.')).toBeInTheDocument()
   })
 
