@@ -38,19 +38,26 @@ export default function HuntPage() {
   // starts, so the submission below can be checked against how long the round
   // actually lasted rather than against the two numbers it reports.
   const roundId = useRef<string | null>(null)
+  // 'none' when no round was asked for: a guest, or a session restored only
+  // after play began. Opening one late would understate how long it lasted.
+  const [roundStatus, setRoundStatus] = useState<'none' | 'opening' | 'open' | 'failed'>('none')
 
   const startRound = useCallback(
     (champion: ChampionType) => {
       roundId.current = null
+      setRoundStatus('none')
       game.start(champion)
       const client = supabase
       if (!client || !session) return // a guest plays, nothing is filed
+      setRoundStatus('opening')
       void client.rpc('start_hunt_round').then(({ data, error }) => {
-        if (error) {
-          console.error('[hunt] could not open the round:', error.message)
+        if (error || typeof data !== 'string') {
+          console.error('[hunt] could not open the round:', error?.message ?? 'no round id')
+          setRoundStatus('failed')
           return
         }
-        roundId.current = typeof data === 'string' ? data : null
+        roundId.current = data
+        setRoundStatus('open')
       })
     },
     [game, session],
@@ -85,26 +92,16 @@ export default function HuntPage() {
     )
   }, [game.phase, game.champion, game.score, game.captures, scoreboard, setScoreboard, recordHunt])
 
-  // Submitting to the worldwide table is tracked apart from the local record:
-  // the session is restored asynchronously, so a short round can end before it
-  // exists. Sharing one flag would drop the score for good; this effect simply
-  // runs again once the session arrives.
-  const submitted = useRef(false)
-  const [submitFailed, setSubmitFailed] = useState(false)
-  useEffect(() => {
-    if (game.phase !== 'over') {
-      submitted.current = false
-      setSubmitFailed(false)
-      return
-    }
-    if (submitted.current || !supabase || !session || !game.champion || game.score <= 0) return
-    // Without an open round there is nothing for the server to check the score
-    // against, so it would be refused anyway.
-    const round = roundId.current
-    if (!round) return
-    submitted.current = true
+  // Submitting to the worldwide table is tracked apart from the local record,
+  // and only once the round is over and its server round is open. A refused
+  // score keeps its round open on the server, so it can be sent again as is.
+  const [filing, setFiling] = useState<'idle' | 'sending' | 'sent' | 'failed'>('idle')
 
+  const submitScore = useCallback(() => {
     const client = supabase
+    const round = roundId.current
+    if (!client || !round || !game.champion) return
+    setFiling('sending')
     // Through the database function rather than a direct insert: the client can
     // no longer write to `scores` at all, so the round is checked against what
     // the rules allow before it reaches the leaderboard. The author comes from
@@ -117,15 +114,27 @@ export default function HuntPage() {
         p_captures: game.captures,
       })
       .then(({ error }) => {
-        // A silently dropped score looks like the leaderboard is broken, so the
-        // failure is surfaced and a retry is allowed.
-        if (error) {
-          console.error('[hunt] score submission refused:', error.message)
-          submitted.current = false
-          setSubmitFailed(true)
-        }
+        if (error) console.error('[hunt] score submission refused:', error.message)
+        setFiling(error ? 'failed' : 'sent')
       })
-  }, [game.phase, game.champion, game.score, game.captures, session])
+  }, [game.champion, game.score, game.captures])
+
+  useEffect(() => {
+    if (game.phase !== 'over') {
+      setFiling('idle')
+      return
+    }
+    if (filing !== 'idle' || !session || game.score <= 0 || roundStatus !== 'open') return
+    submitScore()
+  }, [game.phase, game.score, session, roundStatus, filing, submitScore])
+
+  // A signed-in player's round that the server never opened: its score cannot
+  // be filed, and the player would otherwise believe it was.
+  const unfiled =
+    game.phase === 'over' &&
+    !!session &&
+    game.score > 0 &&
+    (roundStatus === 'failed' || roundStatus === 'none')
 
   if (game.phase === 'setup') {
     return (
@@ -189,10 +198,24 @@ export default function HuntPage() {
             {encouragement(game.score, previousBest, game.captures)}
           </p>
 
-          {submitFailed && (
+          {filing === 'failed' && (
+            <>
+              <Alert>
+                Ce score n’a pas pu être envoyé au classement mondial. Il reste enregistré sur cet
+                appareil ; réessayez l’envoi avant de lancer une autre manche.
+              </Alert>
+              <div>
+                <Button variant="secondary" size="sm" onClick={submitScore}>
+                  Réessayer l’envoi
+                </Button>
+              </div>
+            </>
+          )}
+
+          {unfiled && (
             <Alert>
-              Score enregistré localement, mais son envoi au classement mondial a échoué. Il sera
-              renvoyé à la prochaine manche.
+              Cette manche n’a pas pu être ouverte auprès du serveur : son score reste enregistré
+              sur cet appareil, mais ne figurera pas au classement mondial.
             </Alert>
           )}
 

@@ -10,7 +10,7 @@ import {
   type TimeControlId,
   type UseChessClock,
 } from '@/hooks/useChessClock'
-import type { Color, PieceSymbol, Square } from '@/utils/chess'
+import { canCheckmate, createGame, type Color, type PieceSymbol, type Square } from '@/utils/chess'
 
 export type BattlePhase = 'setup' | 'playing' | 'over'
 export type ColorChoice = 'white' | 'black' | 'random'
@@ -20,6 +20,16 @@ export interface BattleConfig {
   levelId: LevelId
   colorChoice: ColorChoice
   timeControlId: TimeControlId
+  /**
+   * The position to play from, when it is not the opening one — a game taken
+   * up from the coach just before a mistake. Its side to move may be Black.
+   */
+  startFen?: string
+  /**
+   * A blindfold game: the board is not drawn, and the player follows the
+   * position in their head. The engine plays the same; only the page differs.
+   */
+  blindfold?: boolean
 }
 
 export interface BattleResult {
@@ -37,6 +47,9 @@ export interface UseBattleGame {
   /** True while the engine is deciding on its move. */
   isThinking: boolean
   isEngineReady: boolean
+  /** True when the engine could not be loaded; {@link UseBattleGame.retryEngine} tries again. */
+  isEngineFailed: boolean
+  retryEngine: () => void
   /**
    * True once the engine has failed to produce a move often enough that it is
    * not going to. The game cannot go on, and saying so beats a board that will
@@ -121,7 +134,10 @@ export function useBattleGame(): UseBattleGame {
 
   const game = useChessGame()
   const clock = useChessClock(timeControl)
-  const { isReady, analyze, configureLevel } = useStockfish({ enabled: true, depth: level.depth })
+  const { isReady, hasFailed, retry, analyze, configureLevel } = useStockfish({
+    enabled: true,
+    depth: level.depth,
+  })
 
   // Apply the level's strength settings whenever the engine or level changes.
   useEffect(() => {
@@ -135,6 +151,7 @@ export function useBattleGame(): UseBattleGame {
     start: clockStart,
     stop: clockStop,
     reset: clockReset,
+    expired: clockExpired,
     flagged,
   } = clock
 
@@ -157,19 +174,22 @@ export function useBattleGame(): UseBattleGame {
       setEngineFailures(0)
       thinkingFor.current = null
       clockReset()
-      game.reset()
+      game.reset(next.startFen)
       setDeal((count) => count + 1)
       setPhase('playing')
     },
     [game, clockReset],
   )
 
-  // White always moves first, so the clock starts on white.
+  // The clock starts on the side to move: White from the opening position,
+  // either side from a position taken up mid-game.
   useEffect(() => {
-    if (phase === 'playing' && game.sanHistory.length === 0) clockStart('w')
-  }, [phase, deal, game.sanHistory.length, clockStart])
+    if (phase === 'playing' && game.sanHistory.length === 0) clockStart(game.turn)
+  }, [phase, deal, game.sanHistory.length, game.turn, clockStart])
 
-  const isEngineStalled = engineFailures >= MAX_ENGINE_FAILURES
+  // An engine that failed to come back after a stuck search answers nothing
+  // more; counting refusals would never get there, since none are asked for.
+  const isEngineStalled = engineFailures >= MAX_ENGINE_FAILURES || hasFailed
 
   // An engine that stopped answering has not lost on time, and the player has
   // not won: stop the clock rather than let it decide a game nobody played.
@@ -180,12 +200,18 @@ export function useBattleGame(): UseBattleGame {
   const playerMove = useCallback(
     (from: Square, to: Square, promotion?: PieceSymbol) => {
       if (phase !== 'playing' || game.turn !== playerColor || game.status.isOver) return false
+      // A move made after the flag fell does not count: the game ended on time,
+      // in the position the flag fell in. The press raises the flag.
+      if (clockExpired(playerColor)) {
+        clockPress(playerColor)
+        return false
+      }
       const applied = game.move(from, to, promotion)
       if (!applied) return false
       clockPress(playerColor)
       return true
     },
-    [phase, game, playerColor, clockPress],
+    [phase, game, playerColor, clockPress, clockExpired],
   )
 
   // The engine answers after a human-looking pause.
@@ -236,6 +262,8 @@ export function useBattleGame(): UseBattleGame {
             : analysis?.bestMove
         const move = uci ? parseUciMove(uci) : null
         if (!move) return failed()
+        // As for the player: an answer that lands after the flag is not played.
+        if (clockExpired(engineColor)) return clockPress(engineColor)
         const applied = game.move(
           move.from as Square,
           move.to as Square,
@@ -277,6 +305,7 @@ export function useBattleGame(): UseBattleGame {
     analyze,
     level,
     clockPress,
+    clockExpired,
     engineFailures,
     isEngineStalled,
   ])
@@ -306,12 +335,18 @@ export function useBattleGame(): UseBattleGame {
     if (flagged) {
       setPhase('over')
       const playerFlagged = flagged === playerColor
+      // A flag loses only if the other side could still mate (FIDE 6.9).
+      const chess = createGame(game.fen)
+      if (chess && !canCheckmate(chess, flagged === 'w' ? 'b' : 'w')) {
+        setResult({ outcome: 'draw', label: 'Temps écoulé — nulle, faute de matériel pour mater.' })
+        return
+      }
       setResult({
         outcome: playerFlagged ? 'loss' : 'win',
         label: playerFlagged ? 'Temps écoulé — vous perdez.' : "Temps écoulé — l'IA perd au temps.",
       })
     }
-  }, [phase, game.status, flagged, clockStop, playerColor])
+  }, [phase, game.status, game.fen, flagged, clockStop, playerColor])
 
   const resign = useCallback(() => {
     if (phase !== 'playing') return
@@ -338,6 +373,8 @@ export function useBattleGame(): UseBattleGame {
     playerColor,
     isThinking,
     isEngineReady: isReady,
+    isEngineFailed: hasFailed,
+    retryEngine: retry,
     isEngineStalled,
     result,
     start,

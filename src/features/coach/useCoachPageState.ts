@@ -1,8 +1,14 @@
 import { Chess } from 'chess.js'
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { useLocation } from 'react-router-dom'
+import type { LevelId } from '@/engine/levels'
+import type { Resume } from '@/features/battle/resume'
 import type { BattleOutcome } from '@/features/battle/useBattleGame'
 import { useCoachAnalysis } from '@/features/coach/useCoachAnalysis'
+import { useOpening } from '@/features/coach/useOpening'
+import { collectMistakes } from '@/features/puzzle/collectMistakes'
+import { addMistakes } from '@/features/puzzle/mistakes'
+import { dayKey } from '@/features/puzzle/progress'
 import { useChessGame } from '@/hooks/useChessGame'
 import { useProgressionStore } from '@/store/useProgressionStore'
 import { createGame, describeStatus, type Color, type Square } from '@/utils/chess'
@@ -54,6 +60,7 @@ export function useCoachPageState() {
     pgn?: string
     playerColor?: Color
     levelLabel?: string
+    levelId?: LevelId
     outcome?: BattleOutcome
     playedAt?: string
   } | null
@@ -133,6 +140,33 @@ export function useCoachPageState() {
     ? analysis.analysisAt(viewFen)
     : { eval: analysis.currentEval, bestMove: analysis.bestMove }
 
+  // The opening as of the position on the board: in replay, the moves up to it.
+  const viewMoves = useMemo(
+    () => (inReplay ? game.history.slice(0, replayPly) : game.history),
+    [game.history, inReplay, replayPly],
+  )
+  const opening = useOpening(viewMoves)
+
+  /**
+   * In review, the move on the board when the coach graded it a mistake or a
+   * blunder: the position before it, to take up against the engine and look
+   * for better. The level comes along when the game came from the battle mode
+   * and is still that game.
+   */
+  const resumeFromMistake = useMemo((): Resume | null => {
+    if (!inReplay || replayPly === 0) return null
+    const quality = analysis.qualities[replayPly - 1]
+    if (quality !== 'mistake' && quality !== 'blunder') return null
+    const move = game.history[replayPly - 1]!
+    const levelId = handedOverPgn === game.pgn ? handedOver?.levelId : undefined
+    return {
+      fen: move.before,
+      color: move.color,
+      san: move.san,
+      ...(levelId === undefined ? {} : { levelId }),
+    }
+  }, [inReplay, replayPly, analysis.qualities, game.history, game.pgn, handedOverPgn, handedOver])
+
   const viewLastMove =
     inReplay && replayPly > 0
       ? { from: game.history[replayPly - 1]!.from, to: game.history[replayPly - 1]!.to }
@@ -142,6 +176,7 @@ export function useCoachPageState() {
 
   // A finished, analysed game counts towards progression, once per game.
   const recordCoachAnalysis = useProgressionStore((state) => state.recordCoachAnalysis)
+  const setPuzzleProgress = useProgressionStore((state) => state.setPuzzleProgress)
   const recordedGame = useRef<string | null>(null)
   useEffect(() => {
     if (game.sanHistory.length === 0) {
@@ -177,7 +212,34 @@ export function useCoachPageState() {
         ? { level: review.level, outcome: review.outcome, playedAt: review.playedAt }
         : undefined,
     })
-  }, [game.status.isOver, game.sanHistory.length, game.pgn, analysis.summary, recordCoachAnalysis])
+
+    // Its mistakes become puzzles: the side played in a battle under review,
+    // both sides of a game played here, where both are the player's.
+    const fresh = collectMistakes(
+      game.history,
+      analysis.qualities,
+      analysis.analysisAt,
+      new Set<Color>(review ? [review.color] : ['w', 'b']),
+      new Date(),
+      dayKey(),
+    )
+    if (fresh.length > 0) {
+      setPuzzleProgress((progress) => ({
+        ...progress,
+        mistakes: addMistakes(progress.mistakes, fresh),
+      }))
+    }
+  }, [
+    game.status.isOver,
+    game.sanHistory.length,
+    game.pgn,
+    game.history,
+    analysis.summary,
+    analysis.qualities,
+    analysis.analysisAt,
+    recordCoachAnalysis,
+    setPuzzleProgress,
+  ])
 
   const statusLabel = describeStatus(game.status, game.turn)
   const statusTone: 'ink' | 'alert' | 'muted' = game.status.isOver
@@ -275,6 +337,9 @@ export function useCoachPageState() {
 
     viewFen,
     viewLastMove,
+    viewMoves,
+    opening,
+    resumeFromMistake,
     insight,
     arrows,
     statusLabel,

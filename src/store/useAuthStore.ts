@@ -272,13 +272,31 @@ export const useAuthStore = create<AuthState>()((set, get) => ({
     // The photo first: storage is not Postgres, so the account's cascade does
     // not reach it, and once the account is gone nobody could ask for it to
     // be removed. Stopping here keeps the erasure whole rather than partial.
-    if (get().profile?.photo_path && (await get().removePhoto())) {
+    //
+    // Asked every time, whatever this tab believes about the photo. The local
+    // profile can be stale — a photo set from another device after it loaded —
+    // and the folder can hold a replaced photo whose deletion failed at the
+    // time. The function lists the folder itself, so it finds both; gated on
+    // the local photo_path, both outlived the account in a public bucket.
+    // Called directly rather than through removePhoto, which needs a loaded
+    // profile: one that failed to load must not block the erasure.
+    const { error: photoError } = await client.functions.invoke('profile-photo', {
+      method: 'DELETE',
+    })
+    if (photoError) {
       set({
         deleteError:
           "Votre photo n'a pas pu être effacée, la suppression est interrompue. Réessayez dans un instant.",
       })
       return false
     }
+    // The photo is gone from the server now, whatever happens to the account.
+    // Should its deletion fail below, the player stays, and their profile must
+    // show the piece rather than offer to change or remove a photo that no
+    // longer exists. Only on the profile of the player who asked.
+    set((state) =>
+      state.profile?.id === userId ? { profile: { ...state.profile, photo_path: null } } : {},
+    )
     // The server takes the account from the session and cascades the delete,
     // so nothing is left behind and nobody can aim this at another account.
     const { error } = await client.rpc('delete_my_account')

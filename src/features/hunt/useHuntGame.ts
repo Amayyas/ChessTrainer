@@ -96,7 +96,7 @@ function emptyInternals(): HuntInternals {
 function spawnEnemy(state: HuntInternals): void {
   if (state.enemies.size >= MAX_ENEMIES) return
   const type = ENEMY_TYPES[Math.floor(Math.random() * ENEMY_TYPES.length)]!
-  const square = spawnSquareFor(type, state.enemies, state.championSquare)
+  const square = spawnSquareFor(type, state.enemies, state.championSquare, state.champion)
   if (square) {
     state.enemies.set(square, type)
     state.enemiesVersion += 1
@@ -280,7 +280,8 @@ export function useHuntGame(): HuntGame {
       if (current.respawnAt !== null) {
         // Eaten: reappear on a safe square once the pause is over.
         if (now >= current.respawnAt) {
-          const square = respawnSquare(current.enemies)
+          // Still the square it was eaten on, so a bishop keeps its colour.
+          const square = respawnSquare(current.enemies, current.champion, current.championSquare)
           if (square) current.championSquare = square
           current.respawnAt = null
         }

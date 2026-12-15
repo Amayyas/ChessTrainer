@@ -555,6 +555,73 @@ describe('the leaderboard cannot be written to directly', () => {
   })
 })
 
+describe('the leaderboard as it is read', () => {
+  /** Files `count` scores for a player straight into the table, as postgres. */
+  async function file(userId: string, piece: string, scores: number[]): Promise<void> {
+    await db.query('set local role postgres')
+    await db.query(
+      'insert into scores (user_id, piece, score, captures) select $1, $2, s, 1 from unnest($3::int[]) s',
+      [userId, piece, scores],
+    )
+  }
+
+  it('cannot be filled by one player holding every top row', async () => {
+    // The client used to take the 200 highest rows and keep each player's best
+    // among them, so a player holding all 200 left nobody else on the board.
+    await file(
+      alice,
+      'q',
+      Array.from({ length: 210 }, (_, i) => 1000 + i),
+    )
+    await file(bob, 'q', [10])
+
+    const rows = await asAnon<{ user_id: string; score: number }>(
+      'select user_id, score from leaderboard($1)',
+      ['q'],
+    )
+    expect(rows.map((row) => row.user_id)).toEqual([alice, bob])
+    expect(rows[0]!.score).toBe(1209)
+  })
+
+  it('keeps to the piece and the period it is asked for', async () => {
+    await file(alice, 'q', [500])
+    await file(bob, 'r', [400])
+    await db.query("update scores set played_at = now() - interval '30 days' where user_id = $1", [
+      bob,
+    ])
+
+    const queens = await asAnon<{ user_id: string }>('select user_id from leaderboard($1)', ['q'])
+    expect(queens.map((row) => row.user_id)).toEqual([alice])
+    const lastWeek = await asAnon<{ user_id: string }>(
+      "select user_id from leaderboard(null, now() - interval '7 days')",
+    )
+    expect(lastWeek.map((row) => row.user_id)).toEqual([alice])
+  })
+
+  it('hands out a hundred players at most, whatever is asked for', async () => {
+    await db.query(
+      `insert into auth.users (id, email)
+       select gen_random_uuid(), 'player' || g || '@example.test' from generate_series(1, 110) g`,
+    )
+    await db.query(
+      `insert into scores (user_id, piece, score, captures) select id, 'q', 100, 1 from profiles`,
+    )
+    const rows = await asAnon('select * from leaderboard(null, null, 100000)')
+    expect(rows).toHaveLength(100)
+  })
+
+  it('reads with the caller’s rights, and is not open to PUBLIC', async () => {
+    // A definer function would read past row-level security for whoever calls
+    // it. And EXECUTE granted to PUBLIC would outlive any role revoked by name.
+    const [fn] = await asAnon<{ definer: boolean; acl: string }>(
+      `select prosecdef as definer, proacl::text as acl
+       from pg_proc where proname = 'leaderboard' and pronamespace = 'public'::regnamespace`,
+    )
+    expect(fn!.definer).toBe(false)
+    expect(fn!.acl).not.toMatch(/(^|[{,])=X/)
+  })
+})
+
 describe('the score a round is allowed to claim', () => {
   /** Opens a round and backdates it, so a plausible duration can be tested. */
   async function openRound(secondsAgo: number): Promise<string> {
