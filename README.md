@@ -31,7 +31,10 @@ revealed one step at a time, so you can ask for a nudge instead of the answer.
 The opening is named as it is played, in French, with the move that left
 theory. Finished games can be replayed move by move, and from any move graded a
 mistake or a blunder, the position before it can be taken up against the
-engine to look for better — as practice, which earns no progression.
+engine to look for better — as practice, which earns no progression. A game
+played on Lichess can be brought in by typing the player's name: the browser
+reads their recent public games from Lichess's API, and the chosen one opens in
+review.
 
 **Battle** — six levels of opposition, from a beginner who misses tactics to
 grandmaster strength; their Elo figures live in
