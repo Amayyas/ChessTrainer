@@ -153,6 +153,19 @@ interface ProgressionState {
    * of whoever used the browser before.
    */
   ownerId: string | null
+  /**
+   * The syncFingerprint of the copy the account's server row last matched, as
+   * far as this device knows, or null when it has never synced one.
+   *
+   * Persisted, because the question it answers comes up on the next page load:
+   * is the row still what this device saved? If it is, and the store differs
+   * from it, the difference is progress this device made and never sent — the
+   * tab closed inside the write debounce, a write was rejected, the player was
+   * offline — and the sync pushes it rather than reading the row over it.
+   * Reset with everything else on a change of owner, so it never vouches for
+   * another account's row.
+   */
+  syncedFingerprint: string | null
 
   recordBattle: (input: BattleOutcomeInput) => void
   recordPuzzle: (input: { flawless: boolean; streak: number }) => void
@@ -168,6 +181,8 @@ interface ProgressionState {
   hydrate: (snapshot: ProgressionSnapshot) => void
   setHuntScores: (update: (board: Scoreboard) => Scoreboard) => void
   setPuzzleProgress: (update: (progress: PuzzleProgress) => PuzzleProgress) => void
+  /** Records the fingerprint of the copy the server now holds. */
+  markSynced: (fingerprint: string) => void
   /** Points the store at an account, or at the guest with null. */
   adoptOwner: (ownerId: string | null) => void
   reset: () => void
@@ -198,6 +213,7 @@ function blankProgress() {
     pendingBadges: [] as string[],
     huntScores: {} as Scoreboard,
     puzzleProgress: EMPTY_PROGRESS,
+    syncedFingerprint: null as string | null,
   }
 }
 
@@ -446,6 +462,8 @@ export const useProgressionStore = create<ProgressionState>()(
             activities: mergeActivities(get().activities, activities),
           }),
 
+        markSynced: (fingerprint) => set({ syncedFingerprint: fingerprint }),
+
         adoptOwner: (ownerId) =>
           set((state) => {
             // Same identity as before: keep everything, this is a reload or a
@@ -467,7 +485,7 @@ export const useProgressionStore = create<ProgressionState>()(
     },
     {
       name: 'chesstrainer.progression',
-      version: 6,
+      version: 7,
       migrate: (persisted, version) => {
         // Records written before progression had an owner carry no way of
         // telling one player's work from another's. Zustand merges them over
@@ -547,6 +565,11 @@ export const useProgressionStore = create<ProgressionState>()(
             },
           }
         }
+        // Version 6 and older never knew which copy the server held. Neither
+        // does any branch above: each leaves syncedFingerprint null or absent,
+        // and Zustand merges an absent field from the initial null. Such a
+        // device reads its row over its store once more, as it always did, and
+        // tracks the copy from then on.
         return persisted
       },
     },
