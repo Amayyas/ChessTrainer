@@ -429,7 +429,10 @@ classDiagram
     profiles "1" --> "0..1" progression : syncs
 ```
 
-The worldwide leaderboard reads `scores`; personal progression lives in
+The worldwide leaderboard reads `scores` through the `leaderboard()` function,
+which keeps each player's best row before cutting the table to ten, so no
+player can fill it alone. It is `security invoker`: it reads nothing the caller
+could not read through the policies. Personal progression lives in
 `progression`, which is private. Badges are in `progression.unlocked_badges`:
 the first data model's `achievements` table, which nothing ever used, was
 dropped in `20261120120000_drop_achievements.sql`.
