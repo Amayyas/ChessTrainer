@@ -1,4 +1,19 @@
 {
+  "attribution": {
+    "commit": "",
+    "pr": "",
+    "sessionUrl": false
+  },
+  "permissions": {
+    "ask": [
+      "Bash(gh pr merge *)",
+      "Bash(gh api *pulls/*/merge*)",
+      "Bash(supabase db push *)",
+      "Bash(npx supabase db push *)",
+      "Bash(supabase functions deploy *)",
+      "Bash(npx supabase functions deploy *)"
+    ]
+  },
   "hooks": {
     "PostToolUse": [
       {
