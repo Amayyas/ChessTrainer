@@ -1,10 +1,11 @@
-import { Link } from 'react-router-dom'
+import { Link, useLocation } from 'react-router-dom'
 import DoubleRule from '@/components/UI/DoubleRule'
 import EditionPicker from '@/features/theme/EditionPicker'
 import { brand } from '@/lib/design-tokens'
-import { ROUTES } from '@/routes'
+import { usePaths } from '@/i18n/paths'
+import { translatePath } from '@/routes'
 import { LAYOUT_MESSAGES } from '@/components/Layout/messages'
-import { useMessages } from '@/i18n/locale'
+import { LANGUAGE_NAME, LOCALES, useLocale, useMessages } from '@/i18n/locale'
 
 const LINK =
   'inline-block text-kicker font-semibold uppercase leading-[44px] underline-offset-4 transition-colors hover:text-rubric hover:underline'
@@ -19,7 +20,10 @@ const LINK =
  * capitals between middle dots, which become a plain list on a phone.
  */
 export default function Footer() {
+  const paths = usePaths()
   const t = useMessages(LAYOUT_MESSAGES)
+  const locale = useLocale()
+  const { pathname } = useLocation()
   return (
     <footer className="mt-12 sm:mt-[4.5rem]">
       <DoubleRule />
@@ -28,12 +32,12 @@ export default function Footer() {
         <nav aria-label={t.footer}>
           <ul className="flex flex-col items-start sm:flex-row sm:flex-wrap sm:items-center">
             <li>
-              <Link to={ROUTES.legal} className={LINK}>
+              <Link to={paths.legal} className={LINK}>
                 {t.legal}
               </Link>
             </li>
             <li className="sm:before:mx-3.5 sm:before:font-bold sm:before:text-ink-faint sm:before:content-['·']">
-              <Link to={ROUTES.privacy} className={LINK}>
+              <Link to={paths.privacy} className={LINK}>
                 {t.privacy}
               </Link>
             </li>
@@ -42,6 +46,22 @@ export default function Footer() {
                 {t.source}
               </a>
             </li>
+            {/* The page being read, in each other language, named in that language. */}
+            {LOCALES.filter((other) => other !== locale).map((other) => (
+              <li
+                key={other}
+                className="sm:before:mx-3.5 sm:before:font-bold sm:before:text-ink-faint sm:before:content-['·']"
+              >
+                <Link
+                  to={translatePath(pathname, other)}
+                  lang={other}
+                  hrefLang={other}
+                  className={LINK}
+                >
+                  {LANGUAGE_NAME[other]}
+                </Link>
+              </li>
+            ))}
           </ul>
         </nav>
         <EditionPicker />

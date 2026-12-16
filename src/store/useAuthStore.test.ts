@@ -1,7 +1,7 @@
 import type { Session } from '@supabase/supabase-js'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import type { Profile } from '@/lib/supabase'
-import { ROUTES } from '@/routes'
+import { PATHS, ROUTES } from '@/routes'
 import { useAuthStore } from '@/store/useAuthStore'
 
 type QueryResult = { data: unknown; error: { message: string } | null }
@@ -97,6 +97,25 @@ describe('useAuthStore — signUp', () => {
         emailRedirectTo: `${window.location.origin}${ROUTES.profile}`,
       },
     })
+  })
+
+  it('links an English player back to the English profile', async () => {
+    api.signUp.mockResolvedValue({ data: { session: null }, error: null })
+    window.history.pushState({}, '', PATHS.en.register)
+
+    try {
+      await useAuthStore.getState().signUp(input)
+    } finally {
+      window.history.pushState({}, '', '/')
+    }
+
+    expect(api.signUp).toHaveBeenCalledWith(
+      expect.objectContaining({
+        options: expect.objectContaining({
+          emailRedirectTo: `${window.location.origin}${PATHS.en.profile}`,
+        }),
+      }),
+    )
   })
 
   it('fails with a message the player can read', async () => {

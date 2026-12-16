@@ -8,7 +8,7 @@ import {
   type LichessError,
   type LichessGame,
 } from '@/features/coach/lichess'
-import { ROUTES } from '@/routes'
+import { usePaths } from '@/i18n/paths'
 import { COACH_MESSAGES } from '@/features/coach/messages'
 import { useLocale, useMessages } from '@/i18n/locale'
 import { formatDate } from '@/utils/format'
@@ -34,6 +34,7 @@ type State =
  * state — so the coach opens it in review at its first move.
  */
 export default function LichessImport() {
+  const paths = usePaths()
   const locale = useLocale()
   const t = useMessages(COACH_MESSAGES).lichess
   const navigate = useNavigate()
@@ -58,7 +59,7 @@ export default function LichessImport() {
   }
 
   const open = (game: LichessGame) => {
-    navigate(ROUTES.coach, { state: { pgn: game.pgn } })
+    navigate(paths.coach, { state: { pgn: game.pgn } })
   }
 
   return (

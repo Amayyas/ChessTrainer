@@ -161,15 +161,17 @@ site_url = "http://127.0.0.1:5173"
 # The public URL that Auth serves on. Defaults to the API external URL with `/auth/v1` appended.
 # external_url = ""
 # A list of *exact* URLs that auth providers are permitted to redirect to post authentication.
-# signInWithOAuth() sends the player to `${window.location.origin}/profile`, and
-# this list is matched *exactly* — without the /profile entries Google sign-in
-# fails locally with "requested path is invalid". Both hostnames are listed
-# because the dev server answers on either.
+# signInWithOAuth() sends the player to the profile page in the language they
+# are reading (/profile or /en/profile), and this list is matched *exactly* —
+# without those entries Google sign-in fails locally with "requested path is
+# invalid". Both hostnames are listed because the dev server answers on either.
 additional_redirect_urls = [
   "http://127.0.0.1:5173",
   "http://127.0.0.1:5173/profile",
+  "http://127.0.0.1:5173/en/profile",
   "http://localhost:5173",
   "http://localhost:5173/profile",
+  "http://localhost:5173/en/profile",
 ]
 # How long tokens are valid for, in seconds. Defaults to 3600 (1 hour), maximum 604,800 (1 week).
 jwt_expiry = 3600

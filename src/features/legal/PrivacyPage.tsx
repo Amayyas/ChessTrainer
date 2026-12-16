@@ -5,7 +5,7 @@ import { INLINE_LINK } from '@/components/UI/link'
 import { Section, TranslationNotice } from '@/features/legal/shared'
 import { useLocale, type Locale } from '@/i18n/locale'
 import { isMonitoringEnabled } from '@/lib/monitoring'
-import { ROUTES } from '@/routes'
+import { PATHS } from '@/routes'
 
 /**
  * Privacy policy. Everything here is checked against what the app actually
@@ -169,7 +169,7 @@ function French() {
       <Section title="Vos droits">
         <p>
           Vous pouvez <strong>supprimer votre compte à tout moment</strong> depuis votre{' '}
-          <Link to={ROUTES.profile} className={INLINE_LINK}>
+          <Link to={PATHS.fr.profile} className={INLINE_LINK}>
             page de profil
           </Link>
           . La suppression est immédiate et définitive : elle efface le compte, les scores, la
@@ -329,7 +329,7 @@ function English() {
       <Section title="Your rights">
         <p>
           You can <strong>delete your account at any time</strong> from your{' '}
-          <Link to={ROUTES.profile} className={INLINE_LINK}>
+          <Link to={PATHS.en.profile} className={INLINE_LINK}>
             profile page
           </Link>
           . Deletion is immediate and permanent: it erases the account, the scores, the progress,

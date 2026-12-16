@@ -12,6 +12,9 @@ export const DEFAULT_LOCALE: Locale = 'fr'
 /** The BCP 47 tag each locale formats numbers and dates with, and declares as `lang`. */
 export const LANGUAGE_TAG: Record<Locale, string> = { fr: 'fr-FR', en: 'en-US' }
 
+/** Each language's name, written in that language: what the language switch offers. */
+export const LANGUAGE_NAME: Record<Locale, string> = { fr: 'Français', en: 'English' }
+
 /**
  * Exported for the two error boundaries, which are classes and read it through
  * `contextType`. Everything else goes through `useLocale`.

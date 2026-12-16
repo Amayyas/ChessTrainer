@@ -18,7 +18,7 @@ import {
 } from '@/features/hunt/scoring'
 import { useHuntGame } from '@/features/hunt/useHuntGame'
 import { supabase } from '@/lib/supabase'
-import { ROUTES } from '@/routes'
+import { usePaths } from '@/i18n/paths'
 import { useAuthStore } from '@/store/useAuthStore'
 import { useProgressionStore } from '@/store/useProgressionStore'
 import { cn } from '@/utils/cn'
@@ -35,6 +35,7 @@ const PANEL_HEAD = 'text-kicker font-semibold uppercase'
  * seconds with a single champion, without being taken.
  */
 export default function HuntPage() {
+  const paths = usePaths()
   const locale = useLocale()
   const t = useMessages(HUNT_MESSAGES)
   const game = useHuntGame()
@@ -218,7 +219,7 @@ export default function HuntPage() {
           {!session && game.score > 0 && (
             <p className="text-caption">
               {t.guestBefore}
-              <Link to={ROUTES.register} className={INLINE_LINK}>
+              <Link to={paths.register} className={INLINE_LINK}>
                 {t.guestLink}
               </Link>
               {t.guestAfter}

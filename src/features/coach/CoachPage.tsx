@@ -14,7 +14,7 @@ import ShareDiagram from '@/features/share/ShareDiagram'
 import { COACH_MESSAGES } from '@/features/coach/messages'
 import { useCoachPageState } from '@/features/coach/useCoachPageState'
 import { useMessages } from '@/i18n/locale'
-import { ROUTES } from '@/routes'
+import { usePaths } from '@/i18n/paths'
 import { cn } from '@/utils/cn'
 import { moveNumberIn } from '@/utils/notation'
 
@@ -33,6 +33,7 @@ const PANEL_HEAD = 'text-kicker font-semibold uppercase'
  * All of the orchestration lives in useCoachPageState; this file is the view.
  */
 export default function CoachPage() {
+  const paths = usePaths()
   const coach = useCoachPageState()
   const t = useMessages(COACH_MESSAGES)
   const navigate = useNavigate()
@@ -266,10 +267,7 @@ export default function CoachPage() {
                 </p>
                 {resume && (
                   <div className="mt-3">
-                    <Button
-                      size="sm"
-                      onClick={() => navigate(ROUTES.battle, { state: { resume } })}
-                    >
+                    <Button size="sm" onClick={() => navigate(paths.battle, { state: { resume } })}>
                       {t.replayBefore}
                     </Button>
                     <p className="mt-1.5 text-caption italic text-ink-soft">

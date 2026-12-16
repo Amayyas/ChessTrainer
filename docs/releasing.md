@@ -161,7 +161,12 @@ repository is being worked on.
   ones are written into the bundle at build time, so changing one means
   rebuilding — which is a deploy.
 - **Supabase:** the Site URL and the Redirect URLs, matched exactly — a deployed
-  address missing from them fails every sign-in.
+  address missing from them fails every sign-in. Each page an email or Google
+  sends a player back to is listed in both languages: the profile and the new
+  password page, French at the root and English under `/en/`. An English one
+  missing falls back to the Site URL, which lands the player on the French
+  page. The auth email templates are pasted into the dashboard from
+  `supabase/templates/`.
 - **GitHub:** branch protection on `main` and its required checks, matched by
   name; the `RELEASE_PLEASE_TOKEN`, `SUPABASE_URL` and `SUPABASE_ANON_KEY`
   secrets.
