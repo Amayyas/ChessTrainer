@@ -2,7 +2,7 @@ import { render } from '@testing-library/react'
 import { MemoryRouter } from 'react-router-dom'
 import { describe, expect, it, vi } from 'vitest'
 import DocumentHead from '@/features/seo/DocumentHead'
-import { ROUTES } from '@/routes'
+import { PATHS, ROUTES } from '@/routes'
 import { NOT_FOUND_META, PAGE_META } from '@/seo'
 
 function renderAt(path: string) {
@@ -18,15 +18,15 @@ describe('DocumentHead', () => {
     // One HTML file serves every address, so without this the whole site
     // presents the home page's title — in a search result and in the tab bar.
     renderAt(ROUTES.battle)
-    expect(document.title).toBe(PAGE_META[ROUTES.battle].title)
+    expect(document.title).toBe(PAGE_META[ROUTES.battle]!.title)
   })
 
   it('changes the title when the route does', () => {
     const { unmount } = renderAt(ROUTES.puzzle)
-    expect(document.title).toBe(PAGE_META[ROUTES.puzzle].title)
+    expect(document.title).toBe(PAGE_META[ROUTES.puzzle]!.title)
     unmount()
     renderAt(ROUTES.leaderboard)
-    expect(document.title).toBe(PAGE_META[ROUTES.leaderboard].title)
+    expect(document.title).toBe(PAGE_META[ROUTES.leaderboard]!.title)
   })
 
   it('writes no canonical when no domain is configured', () => {
@@ -82,9 +82,50 @@ describe('DocumentHead', () => {
     // Otherwise a mistyped URL keeps the title of wherever the visitor came
     // from, and a direct visit wears the home page's.
     renderAt('/cette-page-nexiste-pas')
-    expect(document.title).toBe(NOT_FOUND_META.title)
+    expect(document.title).toBe(NOT_FOUND_META.fr.title)
     expect(document.querySelector('meta[name="robots"]')?.getAttribute('content')).toBe(
       'noindex, follow',
     )
+  })
+
+  it('names an English page, and an English 404, in English', () => {
+    const { unmount } = renderAt(PATHS.en.battle)
+    expect(document.title).toBe(PAGE_META[PATHS.en.battle]!.title)
+    unmount()
+    renderAt('/en/nowhere')
+    expect(document.title).toBe(NOT_FOUND_META.en.title)
+  })
+
+  it('points at the page in every language, and only on an indexable page', async () => {
+    vi.stubEnv('VITE_SITE_URL', 'https://chesstrainer.test')
+    vi.resetModules()
+    const { default: Reloaded } = await import('@/features/seo/DocumentHead')
+    const alternates = () =>
+      Object.fromEntries(
+        [...document.head.querySelectorAll('link[rel="alternate"][hreflang]')].map((link) => [
+          link.getAttribute('hreflang'),
+          link.getAttribute('href'),
+        ]),
+      )
+
+    const { unmount } = render(
+      <MemoryRouter initialEntries={[PATHS.en.battle]}>
+        <Reloaded />
+      </MemoryRouter>,
+    )
+    expect(alternates()).toEqual({
+      fr: `https://chesstrainer.test${PATHS.fr.battle}`,
+      en: `https://chesstrainer.test${PATHS.en.battle}`,
+      'x-default': `https://chesstrainer.test${PATHS.fr.battle}`,
+    })
+    unmount()
+    render(
+      <MemoryRouter initialEntries={[PATHS.en.login]}>
+        <Reloaded />
+      </MemoryRouter>,
+    )
+    expect(alternates()).toEqual({})
+    vi.unstubAllEnvs()
+    vi.resetModules()
   })
 })

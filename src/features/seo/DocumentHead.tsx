@@ -1,7 +1,6 @@
 import { useEffect } from 'react'
 import { useLocation } from 'react-router-dom'
-import type { RoutePath } from '@/routes'
-import { NOT_FOUND_META, PAGE_META } from '@/seo'
+import { alternatesOf, metaOf } from '@/seo'
 
 const SITE_URL = (import.meta.env.VITE_SITE_URL ?? '').replace(/\/$/, '')
 
@@ -50,8 +49,25 @@ function setCanonical(href: string | null) {
 }
 
 /**
- * Keeps the title, the robots directive and the canonical in step with the
- * route.
+ * Points at the same page in every language, or at nothing on a page that is
+ * not to be indexed. Replaced whole on each route, so none is left from the
+ * page before.
+ */
+function setAlternates(links: [hreflang: string, href: string][]) {
+  document.head.querySelectorAll('link[rel="alternate"][hreflang]').forEach((link) => link.remove())
+  if (!SITE_URL) return
+  for (const [hreflang, href] of links) {
+    const link = document.createElement('link')
+    link.rel = 'alternate'
+    link.hreflang = hreflang
+    link.href = href
+    document.head.appendChild(link)
+  }
+}
+
+/**
+ * Keeps the title, the robots directive, the canonical and the other
+ * languages' addresses in step with the route.
  *
  * A single-page app serves one HTML file for every address, so all three would
  * otherwise describe the home page everywhere — in a search result and in the
@@ -67,7 +83,7 @@ export default function DocumentHead() {
   useEffect(() => {
     // An unmatched address falls back rather than keeping whatever title was
     // there, which would otherwise name the page the visitor came from.
-    const meta = PAGE_META[pathname as RoutePath] ?? NOT_FOUND_META
+    const meta = metaOf(pathname)
     document.title = meta.title
 
     // A page the sitemap leaves out can still be found some other way — a link,
@@ -75,6 +91,11 @@ export default function DocumentHead() {
     // results, rather than merely not inviting it in.
     setRobots(meta.indexable ? null : 'noindex, follow')
     setCanonical(meta.indexable ? `${SITE_URL}${pathname}` : null)
+    setAlternates(
+      meta.indexable && meta.route
+        ? alternatesOf(meta.route).map(([lang, path]) => [lang, `${SITE_URL}${path}`])
+        : [],
+    )
   }, [pathname])
 
   return null
