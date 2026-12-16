@@ -42,6 +42,9 @@ migration to the database or deploys an Edge Function, whatever the permission
 mode. The rules match the usual spellings of those commands, not every way to
 reach the same result: they back up the owner's go, they do not replace it.
 
+Its `attribution` block is empty because Claude Code otherwise signs commits and
+pull requests by default, which `AGENTS.md` forbids.
+
 `rules/*.md` are instructions scoped to file paths through their `paths`
 frontmatter. They load when a matching file is opened rather than at startup,
 so the engine calibration, the test procedure and the migration rules are
