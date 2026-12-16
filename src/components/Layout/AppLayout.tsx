@@ -2,6 +2,7 @@ import { useLocation, useOutlet } from 'react-router-dom'
 import RouteErrorBoundary from '@/components/RouteErrorBoundary'
 import BottomBar from '@/components/Layout/BottomBar'
 import Footer from '@/components/Layout/Footer'
+import LanguageSuggestion from '@/components/Layout/LanguageSuggestion'
 import Masthead from '@/components/Layout/Masthead'
 import { PAGE_WIDTH } from '@/components/Layout/pageWidth'
 import SkipLink from '@/components/Layout/SkipLink'
@@ -50,6 +51,8 @@ export default function AppLayout() {
           <Footer />
         </div>
       </div>
+
+      <LanguageSuggestion />
     </div>
   )
 }
