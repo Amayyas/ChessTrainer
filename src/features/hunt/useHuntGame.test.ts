@@ -1,5 +1,6 @@
 import { act, renderHook } from '@testing-library/react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { chooseEnemyMove } from '@/features/hunt/board'
 import { useHuntGame } from '@/features/hunt/useHuntGame'
 import {
   CAPTURE_PENALTY_MS,
@@ -158,16 +159,27 @@ describe('useHuntGame', () => {
   it('gives the enemies exactly one reply to each champion move', () => {
     const { result } = renderHook(() => useHuntGame())
     act(() => result.current.start('q'))
-    const before = [...result.current.enemies.keys()].sort().join(',')
+    const before = new Map(result.current.enemies)
+    const target = result.current.moves.find((square) => !before.has(square))!
+    // A deal can leave every enemy boxed in once the champion has landed, and
+    // then there is no reply to give. Asserting one regardless failed on CI
+    // with three pawns on a1, a2 and d1: two on the last rank, one behind
+    // them. Rare — none in 3,000 deals measured locally — but not impossible.
+    const canReply = [...before.keys()].some(
+      (from) => chooseEnemyMove(from, before, target) !== null,
+    )
 
-    const target = result.current.moves.find((square) => !result.current.enemies.has(square))!
     act(() => {
       result.current.moveTo(target)
     })
 
-    const after = [...result.current.enemies.keys()].sort().join(',')
-    expect(after).not.toBe(before)
-    expect(result.current.enemies.size).toBeGreaterThanOrEqual(3)
+    const after = result.current.enemies
+    const left = [...before.keys()].filter((square) => !after.has(square))
+    const arrived = [...after.keys()].filter((square) => !before.has(square))
+    expect(after.size).toBe(before.size)
+    expect(left).toHaveLength(canReply ? 1 : 0)
+    expect(arrived).toHaveLength(canReply ? 1 : 0)
+    if (canReply) expect(after.get(arrived[0]!)).toBe(before.get(left[0]!))
   })
 
   it('adds enemies over time to keep the pressure up', () => {
