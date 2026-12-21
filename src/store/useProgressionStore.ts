@@ -79,7 +79,7 @@ export const EMPTY_STATS: ProgressionStats = {
 }
 
 /** How many recent activities the dashboard keeps. */
-const ACTIVITY_LIMIT = 12
+export const ACTIVITY_LIMIT = 12
 
 /**
  * Two views of the same feed, reconciled.

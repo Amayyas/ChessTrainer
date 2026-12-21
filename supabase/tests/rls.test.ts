@@ -2,6 +2,15 @@ import { randomUUID } from 'node:crypto'
 import { Client } from 'pg'
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it } from 'vitest'
 import { USERNAME_ACCENTED_LETTERS } from '../../src/lib/username'
+import { SCOREBOARD_SIZE } from '@/features/hunt/scoring'
+import { HISTORY_LIMIT, MAX_LEVEL_LENGTH } from '@/features/progression/accuracyHistory'
+import { BADGES } from '@/features/progression/badges'
+import { snapshotToRow } from '@/features/progression/sync'
+import { DAILY_COUNT } from '@/features/puzzle/dailySet'
+import { ENDGAMES } from '@/features/puzzle/endgames'
+import { MISTAKES_CAP, positionId } from '@/features/puzzle/mistakes'
+import { RUSH_RANKING_SIZE, SEEN_CAP } from '@/features/puzzle/progress'
+import { ACTIVITY_LIMIT, type ProgressionSnapshot } from '@/store/useProgressionStore'
 
 /**
  * The policies in supabase/migrations, executed rather than read.
@@ -721,6 +730,155 @@ describe('the score a round is allowed to claim', () => {
       asUser(alice, 'select submit_hunt_score($1, $2, $3, $4)', [round, 'q', 300, 3]),
     )
     expect(error.message).toMatch(/no open round of yours/i)
+  })
+})
+
+/**
+ * The largest progression an honest client can hold: every list the client
+ * caps filled to its cap, and every string as long as the read guard in
+ * sync.ts lets through. Built from the constants, so raising a cap in the app
+ * makes this row grow with it and fail here before it fails in production.
+ */
+function largestHonestSnapshot(): ProgressionSnapshot {
+  const at = '2026-12-21T23:59:59.999Z'
+  const big = Number.MAX_SAFE_INTEGER
+  // A FEN with no two empty squares side by side spells every square: the longest a board gets.
+  const fen = `${Array(8).fill('r1n1b1q1').join('/')} w KQkq e3 99 100`
+  const champions = ['q', 'r', 'b', 'n'] as const
+  return {
+    // An integer column, so the largest it holds.
+    xp: 2 ** 31 - 1,
+    stats: {
+      gamesPlayed: big,
+      gamesWon: big,
+      battleAccuracy: 100 / 3,
+      battleAccuracySamples: big,
+      puzzlesSolved: big,
+      flawlessPuzzles: big,
+      bestHuntScore: big,
+      huntCaptures: big,
+      checkmatesDelivered: big,
+      bestPuzzleStreak: big,
+    },
+    unlockedBadges: BADGES.map((badge) => badge.id),
+    huntScores: Object.fromEntries(
+      champions.map((champion) => [
+        champion,
+        Array.from({ length: SCOREBOARD_SIZE }, () => ({
+          champion,
+          score: big,
+          captures: big,
+          playedAt: at,
+        })),
+      ]),
+    ),
+    puzzleProgress: {
+      lastSolvedDay: '2026-12-21',
+      streak: big,
+      bestStreak: big,
+      totalSolved: big,
+      seenPuzzleIds: Array.from({ length: SEEN_CAP }, (_, i) => `ct-${String(i).padStart(4, '0')}`),
+      dailySeries: { day: '2026-12-21', ids: Array(DAILY_COUNT).fill('ct-0000') },
+      rushRuns: Array.from({ length: RUSH_RANKING_SIZE }, () => ({ score: big, at })),
+      endgamesMastered: ENDGAMES.map((endgame) => endgame.id),
+      mistakes: Array.from({ length: MISTAKES_CAP }, (_, i) => {
+        const position = fen.replace('99', String(i))
+        return {
+          id: positionId(position),
+          fen: position,
+          best: 'e7d8q',
+          bestEval: { cp: -123456, mate: null },
+          played: 'exd8=Q#',
+          createdAt: at,
+          due: '2026-12-21',
+          streak: big,
+        }
+      }),
+    },
+    accuracyHistory: Array.from({ length: HISTORY_LIMIT }, () => ({
+      playedAt: at,
+      accuracy: 100 / 3,
+      level: 'é'.repeat(MAX_LEVEL_LENGTH),
+      outcome: 'draw' as const,
+    })),
+    daily: {
+      day: '2026-12-21',
+      battleWins: big,
+      puzzlesSolved: big,
+      huntScore: big,
+      huntCaptures: big,
+      coachAnalyses: big,
+    },
+    // The read guard's bounds: 64 for an id, 200 for a label, 40 for a date.
+    activities: Array.from({ length: ACTIVITY_LIMIT }, () => ({
+      id: 'x'.repeat(64),
+      kind: 'battle' as const,
+      label: 'é'.repeat(200),
+      xp: big,
+      at,
+    })),
+  }
+}
+
+/** The client's own upsert, with its documents as JSON: pg would send a JS array as a Postgres array. */
+function upsertProgression(userId: string, row: ReturnType<typeof snapshotToRow>) {
+  return asUser(
+    userId,
+    `insert into progression (user_id, xp, unlocked_badges, stats, hunt_scores, puzzle_progress,
+       accuracy_history, daily_counters, activity_feed)
+     values ($1, $2, $3, $4, $5, $6, $7, $8, $9)
+     on conflict (user_id) do update set xp = excluded.xp,
+       unlocked_badges = excluded.unlocked_badges, stats = excluded.stats,
+       hunt_scores = excluded.hunt_scores, puzzle_progress = excluded.puzzle_progress,
+       accuracy_history = excluded.accuracy_history, daily_counters = excluded.daily_counters,
+       activity_feed = excluded.activity_feed`,
+    [
+      row.user_id,
+      row.xp,
+      row.unlocked_badges,
+      JSON.stringify(row.stats),
+      JSON.stringify(row.hunt_scores),
+      JSON.stringify(row.puzzle_progress),
+      JSON.stringify(row.accuracy_history),
+      JSON.stringify(row.daily_counters),
+      JSON.stringify(row.activity_feed),
+    ],
+  )
+}
+
+describe('the size of a progression row', () => {
+  // RLS checks whose row it is, not what is in it. The client caps its lists,
+  // but the anon key is public: unbounded, a script could write megabytes per
+  // account, and a few dozen accounts would fill the free-tier database and
+  // put the whole project read-only.
+  it('accepts the largest row an honest client writes', async () => {
+    await upsertProgression(alice, snapshotToRow(alice, largestHonestSnapshot()))
+    // Twice: the second write is the update every later sync makes.
+    await upsertProgression(alice, snapshotToRow(alice, largestHonestSnapshot()))
+    await db.query('set local role postgres')
+    const { rows } = await db.query('select xp from progression where user_id = $1', [alice])
+    expect(rows).toHaveLength(1)
+  })
+
+  it('refuses a document of megabytes in the player’s own row', async () => {
+    await upsertProgression(alice, snapshotToRow(alice, largestHonestSnapshot()))
+    const bloated = largestHonestSnapshot()
+    bloated.activities[0]!.label = 'x'.repeat(1_000_000)
+    for (const userId of [alice, bob]) {
+      // Alice's row exists, so hers is the update; Bob has none, so his is the insert.
+      const error = await refused(() => upsertProgression(userId, snapshotToRow(userId, bloated)))
+      expect(error.message).toMatch(/progression_size/)
+    }
+  })
+
+  it('refuses an oversized badge list as well, since it is not a JSON column', async () => {
+    const error = await refused(() =>
+      upsertProgression(alice, {
+        ...snapshotToRow(alice, largestHonestSnapshot()),
+        unlocked_badges: Array(1_000).fill('x'.repeat(1_000)),
+      }),
+    )
+    expect(error.message).toMatch(/progression_size/)
   })
 })
 
