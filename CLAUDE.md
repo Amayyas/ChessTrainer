@@ -26,7 +26,7 @@ private.
 ## Configuration for this agent
 
 `.claude/` is part of the repository and follows its rules: English, formatted,
-reviewed. It holds four things.
+reviewed. It holds five things.
 
 `settings.json` registers one `PostToolUse` hook, `hooks/format-edited-file.sh`,
 which runs Prettier over every file this agent edits and ESLint `--fix` over the
@@ -50,5 +50,10 @@ the scheduled workflows that go red on their own schedule. `/verify-test` runs
 the "prove the test can fail" procedure — anchor, mutation, red run, restore —
 and reports the quoted failure. `/deploy-budget` measures the Netlify credit
 position rather than trusting the figures written down.
+
+`claude-security-guidance.md` holds the project's own security rules. The
+security-guidance plugin, for whoever has it installed, adds them to the review
+it runs at the end of a turn; its review of commits does not read them. A rule
+that changes in `AGENTS.md` or in `rules/migrations.md` changes there too.
 
 `settings.local.json`, if it exists, is personal and gitignored.
