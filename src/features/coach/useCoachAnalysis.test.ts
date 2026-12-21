@@ -33,12 +33,15 @@ let fixture = new Map<string, Entry>()
 let stalled = new Set<string>()
 /** FENs the engine declines outright, returning null rather than an analysis. */
 let refused = new Set<string>()
+/** FENs whose analysis waits for the test to open the gate. */
+let gated = new Map<string, Promise<void>>()
 /** How many times each FEN was submitted. */
 let calls = new Map<string, number>()
 
 const analyze = vi.fn(async (fen: string): Promise<Analysis | null> => {
   calls.set(fen, (calls.get(fen) ?? 0) + 1)
   if (stalled.has(fen)) return new Promise<never>(() => {})
+  await gated.get(fen)
   if (refused.has(fen)) return null
   const entry = fixture.get(fen) ?? { bestMoveUci: '(none)', whiteCp: 0 }
   // The engine reports from the side to move; the hook converts back. A mate
@@ -131,6 +134,7 @@ beforeEach(() => {
   fixture = new Map()
   stalled = new Set()
   refused = new Set()
+  gated = new Map()
   calls = new Map()
   analyze.mockClear()
 })
@@ -222,6 +226,31 @@ describe('useCoachAnalysis and checkmate', () => {
     // just below full marks rather than to it.
     expect(result.current.summary.accuracyBlack).toBeGreaterThan(90)
     expect(result.current.qualities.at(-1)).toBe('best')
+  })
+})
+
+describe('useCoachAnalysis when a move is played mid-analysis', () => {
+  it('keeps the result already being searched instead of searching it again', async () => {
+    // The cache is keyed by FEN, so an answer for the position before the move
+    // is as good after it. It used to be dropped because the board had moved
+    // on, and the position was searched a second time once the queue came back
+    // round to it — a wasted depth-14 search for every move played too soon.
+    const { game } = buildGame([{ san: 'e4', best: 'd4', baselineCp: 30, afterCp: 30 }])
+    const start = game.history[0]!.before
+    let open!: () => void
+    gated = new Map([[start, new Promise<void>((resolve) => (open = resolve))]])
+
+    const { result, rerender } = renderHook(
+      (current: UseChessGame) => useCoachAnalysis(current, { enabled: true }),
+      { initialProps: { fen: start, history: [] } as unknown as UseChessGame },
+    )
+    await waitFor(() => expect(calls.get(start)).toBe(1))
+
+    rerender(game)
+    await act(async () => open())
+    await waitFor(() => expect(result.current.summary.isComplete).toBe(true))
+
+    expect(calls.get(start)).toBe(1)
   })
 })
 
