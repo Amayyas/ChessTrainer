@@ -18,12 +18,18 @@
  */
 import { readFileSync } from 'node:fs'
 import { fileURLToPath } from 'node:url'
+import { PATHS } from '../src/routes.ts'
 import { headersFor, parseHeaderRules } from './lib/netlify-headers.mjs'
 
 const BASE = (process.argv[2] ?? 'https://chesstrainer.fr').replace(/\/$/, '')
 const RULES = parseHeaderRules(
   readFileSync(fileURLToPath(new URL('../netlify.toml', import.meta.url)), 'utf8'),
 )
+
+// The pages prerendered in full: the home page in each language, as
+// PRERENDERED_ROUTES in src/seo.ts says. Taken from src/routes.ts because Node
+// cannot load seo.ts, whose own imports carry no extension.
+const PRERENDERED = new Set(Object.values(PATHS).map((paths) => paths.home))
 
 /** @type {{ name: string, run: () => Promise<void> }[]} */
 const checks = []
@@ -123,9 +129,14 @@ check('every sitemap page names itself before any JS runs', async () => {
       canonicals.length === 1 && canonicals[0] === loc,
       `${loc} declares canonical ${canonicals.join(', ') || '(none)'}`,
     )
-    if (new URL(loc).pathname !== '/') {
-      assert(rootMarkup(body).length === 0, `${loc} got the landing markup, not an empty shell`)
-    }
+    const prerendered = PRERENDERED.has(new URL(loc).pathname)
+    const hasMarkup = rootMarkup(body).length > 0
+    assert(
+      hasMarkup === prerendered,
+      prerendered
+        ? `${loc} is missing its prerendered markup — did the prerender step run?`
+        : `${loc} got the landing markup, not an empty shell`,
+    )
     // Checked one by one: a single page with no title would otherwise count as
     // one more distinct entry in the set and pass the comparison below.
     const title = /<title>([^<]*)<\/title>/.exec(body)?.[1]?.trim()

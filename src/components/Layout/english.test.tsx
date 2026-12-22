@@ -68,7 +68,9 @@ describe.each(LOCALES)('the frame, in %s', (locale) => {
 
   it('the menu behind the bottom bar', async () => {
     frame(locale, ROUTES.coach)
-    await userEvent.click(screen.getByRole('button', { name: /^(Plus|More)\b/ }))
+    // No \b after the label: jsdom applies no stylesheet, so the sr-only
+    // description stays inline and joins the label without a space.
+    await userEvent.click(screen.getByRole('button', { name: /^(Plus|More)/ }))
     check(frenchIn(await screen.findByRole('dialog')))
   })
 
