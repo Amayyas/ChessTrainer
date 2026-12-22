@@ -16,7 +16,7 @@ import {
   mergeCounters,
   type DailyCounters,
 } from '@/features/progression/challenges'
-import { XP_REWARDS, huntXp, levelFromXp, type LevelProgress } from '@/features/progression/levels'
+import { XP_REWARDS, huntXp } from '@/features/progression/levels'
 import { mergeMistakes } from '@/features/puzzle/mistakes'
 import {
   EMPTY_PROGRESS,
@@ -79,7 +79,7 @@ export const EMPTY_STATS: ProgressionStats = {
 }
 
 /** How many recent activities the dashboard keeps. */
-const ACTIVITY_LIMIT = 12
+export const ACTIVITY_LIMIT = 12
 
 /**
  * Two views of the same feed, reconciled.
@@ -582,8 +582,3 @@ export const useProgressionStore = create<ProgressionState>()(
     },
   ),
 )
-
-/** Level and progress derived from the stored XP. */
-export function useLevelProgress(): LevelProgress {
-  return levelFromXp(useProgressionStore((state) => state.xp))
-}
