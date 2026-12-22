@@ -47,7 +47,9 @@ export const PATHS: Record<Locale, Record<RouteKey, string>> = {
 
 /** The language an address is in: English under the prefix, French everywhere else. */
 export function localeOf(pathname: string): Locale {
-  return pathname === ENGLISH_PREFIX || pathname.startsWith(`${ENGLISH_PREFIX}/`) ? 'en' : 'fr'
+  // Case-blind, as the router's matching is: /EN/coach opens the English page.
+  const path = pathname.toLowerCase()
+  return path === ENGLISH_PREFIX || path.startsWith(`${ENGLISH_PREFIX}/`) ? 'en' : 'fr'
 }
 
 /**
