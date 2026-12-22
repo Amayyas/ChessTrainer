@@ -1,5 +1,5 @@
 import { fonts, typeScale } from '@/lib/design-tokens'
-import { ROUTES } from '@/routes'
+import { ENGLISH_PREFIX, PATHS } from '@/routes'
 import { expect, test } from './csp'
 
 /**
@@ -18,7 +18,13 @@ import { expect, test } from './csp'
  */
 
 const SCALE = Object.values(typeScale).map(([size]) => Number.parseFloat(size) * 16)
-const ADDRESSES = [...Object.values(ROUTES), '/no-such-page']
+// Both languages: the English pages carry copy of their own, and are documents
+// of their own (en.html, en/*.html).
+const ADDRESSES = [
+  ...Object.values(PATHS).flatMap((paths) => Object.values(paths)),
+  '/no-such-page',
+  `${ENGLISH_PREFIX}/no-such-page`,
+]
 
 // The figurine face's family as the stack names it, without its quotes.
 const FIGURINE_FAMILY = fonts.figurine[0].replace(/"/g, '')
