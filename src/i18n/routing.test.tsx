@@ -32,6 +32,15 @@ describe('The English addresses', () => {
     // A French address that merely starts with the same letters is not English.
     expect(localeOf('/english')).toBe('fr')
   })
+
+  it('read in English whatever their case, as the router matches them', async () => {
+    // React Router matches paths case-insensitively, so /EN/... opens the
+    // English page; its words must be English too.
+    renderAppAt(PATHS.en.legal.toUpperCase())
+    // The page itself, not the page for an unknown address.
+    await screen.findByRole('heading', { level: 1, name: 'Legal notice' })
+    expect(document.documentElement.lang).toBe('en')
+  })
 })
 
 describe('translatePath', () => {
