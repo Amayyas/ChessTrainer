@@ -9,7 +9,9 @@ Stockfish 18, the `lite-single` build: NNUE eval with the small net embedded in
 the wasm, single-threaded. It is not an npm dependency — `stockfish@18` ships
 every build flavor, ~240 MB installed — so the two files the app serves are
 downloaded from a pinned GitHub release by `scripts/vendor-stockfish.mjs`,
-hash-checked, and committed under `public/stockfish/`. Bump `RELEASE` there and
+hash-checked, and committed under `public/stockfish/`. The release and the hashes
+are pinned in `scripts/lib/stockfish-pins.mjs`, and a unit test fails when a
+committed file stops matching them. Bump `RELEASE` and its hashes there and
 re-run `npm run vendor:stockfish` to update it.
 
 No threaded build is shipped. The threaded flavors want `SharedArrayBuffer`,
