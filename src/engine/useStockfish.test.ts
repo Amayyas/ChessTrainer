@@ -11,12 +11,16 @@ const engines = vi.hoisted(() => ({
   /** What each init() call does, in order; the last answer repeats. */
   answers: [] as ('ready' | 'fail')[],
   calls: 0,
+  /** When set, analyze() waits here for the test to answer it, in order. */
+  held: null as (() => void)[] | null,
 }))
 
 vi.mock('@/engine/stockfishEngine', () => ({
   StockfishEngine: class {
     analyze() {
-      return Promise.resolve({ bestMove: 'e2e4' })
+      const held = engines.held
+      if (!held) return Promise.resolve({ bestMove: 'e2e4' })
+      return new Promise((resolve) => held.push(() => resolve({ bestMove: 'e2e4' })))
     }
     init() {
       const answer = engines.answers[Math.min(engines.calls, engines.answers.length - 1)]
@@ -30,6 +34,7 @@ vi.mock('@/engine/stockfishEngine', () => ({
 beforeEach(() => {
   engines.answers = []
   engines.calls = 0
+  engines.held = null
   // jsdom has no Worker, and the hook stays idle without one.
   vi.stubGlobal('Worker', class {})
 })
@@ -85,5 +90,69 @@ describe('useStockfish', () => {
 
     act(() => result.current.retry())
     await waitFor(() => expect(result.current.isReady).toBe(true))
+  })
+
+  it('stays analysing until the last of several searches has answered', async () => {
+    // The coach starts a second search before the first answers. The flag used
+    // to drop with the first, so the page said the engine was ready while a
+    // search was still running.
+    engines.answers = ['ready']
+    engines.held = []
+    const { result } = renderHook(() => useStockfish())
+    await waitFor(() => expect(result.current.isReady).toBe(true))
+
+    let first: Promise<unknown> = Promise.resolve()
+    let second: Promise<unknown> = Promise.resolve()
+    act(() => {
+      first = result.current.analyze('a')
+      second = result.current.analyze('b')
+    })
+    await waitFor(() => expect(engines.held).toHaveLength(2))
+    expect(result.current.isAnalyzing).toBe(true)
+
+    await act(async () => {
+      engines.held?.[0]?.()
+      await first
+    })
+    expect(result.current.isAnalyzing).toBe(true)
+
+    await act(async () => {
+      engines.held?.[1]?.()
+      await second
+    })
+    expect(result.current.isAnalyzing).toBe(false)
+  })
+
+  it('ignores a search from a disposed engine when it answers late', async () => {
+    // Counted against the new engine, its answer would end that engine's
+    // running search in the page's eyes.
+    engines.answers = ['ready']
+    engines.held = []
+    const { result, rerender } = renderHook(({ enabled }) => useStockfish({ enabled }), {
+      initialProps: { enabled: true },
+    })
+    await waitFor(() => expect(result.current.isReady).toBe(true))
+
+    let stale: Promise<unknown> = Promise.resolve()
+    act(() => {
+      stale = result.current.analyze('a')
+    })
+    await waitFor(() => expect(engines.held).toHaveLength(1))
+
+    rerender({ enabled: false })
+    expect(result.current.isAnalyzing).toBe(false)
+    rerender({ enabled: true })
+    await waitFor(() => expect(result.current.isReady).toBe(true))
+
+    act(() => {
+      void result.current.analyze('b')
+    })
+    await waitFor(() => expect(engines.held).toHaveLength(2))
+
+    await act(async () => {
+      engines.held?.[0]?.()
+      await stale
+    })
+    expect(result.current.isAnalyzing).toBe(true)
   })
 })

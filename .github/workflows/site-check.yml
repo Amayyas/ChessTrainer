@@ -38,6 +38,12 @@ jobs:
         with:
           persist-credentials: false
 
+      # The script imports src/routes.ts, so it needs Node's type stripping:
+      # the release .nvmrc pins, not whatever the runner image ships.
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
+        with:
+          node-version-file: .nvmrc
+
       - name: check-deployed
         env:
           BASE_URL: ${{ inputs.base-url || 'https://chesstrainer.fr' }}
