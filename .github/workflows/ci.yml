@@ -283,6 +283,9 @@ jobs:
   e2e:
     name: Browser smoke
     runs-on: ubuntu-latest
+    # Usually under 3 minutes. Without a cap, a hung Chromium download holds the
+    # job for GitHub's 6-hour default, and every pull request behind it waits.
+    timeout-minutes: 20
     # jsdom stubs Worker and ResizeObserver, so the board, a played move and the
     # engine actually running are covered nowhere else. Runs a headless Chromium
     # against the built dist/, served the way Netlify serves it.
