@@ -184,11 +184,11 @@ export function useCoachAnalysis(
 
     const fenToAnalyze = target
     pending.current.add(fenToAnalyze)
-    let active = true
 
+    // No staleness guard: both writes are keyed by FEN, so an answer that lands
+    // after the board moved on is still true, and dropping it meant searching again.
     analyze(fenToAnalyze).then((result) => {
       pending.current.delete(fenToAnalyze)
-      if (!active) return
       if (!result) {
         // Counting the refusal is what lets the queue move on: nothing was
         // cached, so this is the only state change that will re-run the effect.
@@ -210,10 +210,6 @@ export function useCoachAnalysis(
         return next
       })
     })
-
-    return () => {
-      active = false
-    }
   }, [desiredFens, cache, refusals, enabled, isReady, analyze])
 
   // The positions given up on were refused by an engine that was down. Once it
