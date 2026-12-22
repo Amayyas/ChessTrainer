@@ -81,7 +81,7 @@ async function refused(run: () => Promise<unknown>): Promise<Error> {
     return error as Error
   }
   await db.query(`release savepoint ${point}`)
-  throw new Error('la requête a été acceptée alors qu’elle devait être refusée')
+  throw new Error('the statement was accepted where it should have been refused')
 }
 
 beforeAll(async () => {
