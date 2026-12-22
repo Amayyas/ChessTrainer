@@ -1,7 +1,8 @@
 /**
  * The Stockfish release public/stockfish/ is vendored from, and the SHA-256 of
  * each file it holds there. scripts/vendor-stockfish.mjs refuses a download
- * that differs.
+ * that differs; src/test/stockfishPins.test.ts fails when a committed file
+ * does, so a swapped engine cannot ride in on a binary diff nobody can read.
  *
  * Regenerate every hash on a bump and eyeball the three diffs — the license
  * included, since it rides the same tag.
