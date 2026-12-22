@@ -51,7 +51,7 @@ export const LAYOUT_MESSAGES = defineMessages({
     sections: {
       dashboard: {
         label: 'Dashboard',
-        shortLabel: 'Home',
+        shortLabel: 'Stats',
         description: 'Progress, daily challenges and recent activity',
       },
       coach: { label: 'Coach', description: 'Learn with the AI coach' },
