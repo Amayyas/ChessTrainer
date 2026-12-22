@@ -25,7 +25,7 @@ export const LAYOUT_MESSAGES = defineMessages({
       coach: { label: 'Coach', description: 'Mode apprentissage avec IA' },
       battle: { label: 'Affrontement', shortLabel: 'Duel', description: "Jouer contre l'IA" },
       puzzle: { label: 'Puzzle', description: 'Puzzles tactiques' },
-      hunt: { label: 'Chasse', description: 'Mode arcade Chasse aux Pieces' },
+      hunt: { label: 'Chasse', description: 'Mode arcade Chasse aux Pièces' },
       leaderboard: { label: 'Classement', description: 'Classement mondial' },
       profile: { label: 'Profil', description: 'Profil et progression' },
     }),
@@ -51,7 +51,7 @@ export const LAYOUT_MESSAGES = defineMessages({
     sections: {
       dashboard: {
         label: 'Dashboard',
-        shortLabel: 'Home',
+        shortLabel: 'Stats',
         description: 'Progress, daily challenges and recent activity',
       },
       coach: { label: 'Coach', description: 'Learn with the AI coach' },
