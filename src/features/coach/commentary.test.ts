@@ -117,6 +117,20 @@ describe('commentOn', () => {
     expect(said.reason?.kind).not.toBe('wins')
   })
 
+  it('reads past its horizon for the capture a last check puts off', () => {
+    // The check is the ninth move of the line, the last one counted; the bishop
+    // that took the knight just before falls two moves later.
+    const line = 'Kf8 Kd1 Kg8 Kd2 Kh8 Ke1 Kg8 Bxc6 Qh4+ Kf1 dxc6 Ke2'
+    const said = comment({
+      start: '3qk3/p2p4/2n5/1B6/8/8/6P1/R3K3 w - - 0 20',
+      played: 'Rxa7',
+      best: `Rxa7 ${line}`,
+      after: line,
+      quality: 'best',
+    })
+    expect(said.reason).toEqual({ kind: 'wins', won: { p: 1 }, lost: {} })
+  })
+
   it('does not blame a move for material the best one loses as well', () => {
     // White's queen and rook are forked whatever is played.
     const start = '4k3/8/8/8/8/1n6/8/Q2RK3 w - - 0 1'

@@ -122,7 +122,9 @@ function settledExchange(move: Move, line: readonly string[], from = move.before
   type Rest = { fen: string; promoted: Color | null } | null
   let settled: Rest = null
   let atRest: Rest = null
-  for (const uci of line.slice(0, LINE_PLIES + 1)) {
+  // Two moves past the horizon, where nothing settles any more: a check on the
+  // last one is parried first, and the capture it put off comes after.
+  for (const [ply, uci] of line.slice(0, LINE_PLIES + 3).entries()) {
     const reached = board.fen()
     const inCheck = board.isCheck()
     const next = play(board, uci)
@@ -130,7 +132,7 @@ function settledExchange(move: Move, line: readonly string[], from = move.before
     // Settled when the engine, free to take something, does something else. A
     // check only puts a capture off, so it counts until one follows.
     if (next.captured || next.promotion) settled = atRest
-    else if (!inCheck) {
+    else if (!inCheck && ply <= LINE_PLIES) {
       settled = { fen: reached, promoted }
       if (!next.san.includes('+')) atRest = settled
     }
