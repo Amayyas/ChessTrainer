@@ -164,6 +164,20 @@ describe('useCoachAnalysis summary', () => {
     expect(result.current.summary.accuracyBlack).toBeLessThan(50)
   })
 
+  it('grades the latest move of a game first', async () => {
+    // The opponent waits for that grade. In move order, a long game found again
+    // was searched from its first move, twice over, before it came.
+    const { game, baselines } = buildGame(LOPSIDED)
+    const { result } = renderAnalysis(game)
+    await waitFor(() => expect(result.current.summary.isComplete).toBe(true))
+    const last = game.history.at(-1)!
+    expect(analyze.mock.calls.slice(0, 3).map(([fen]) => fen)).toEqual([
+      last.after,
+      last.before,
+      baselines.at(-1),
+    ])
+  })
+
   it('measures a loss for Black rather than crediting it as a gain', async () => {
     // Evaluations are White-relative, so Black's mistakes move the number up.
     // Without the sign flip in evalMove, Black's 300cp blunder is read as
@@ -193,11 +207,12 @@ describe('useCoachAnalysis while the engine is still working', () => {
     // is built from the few moves analysed so far — which is how a 78% game was
     // saved as 100%. A number being present is not the signal; isComplete is.
     const { game, baselines } = buildGame(LOPSIDED)
-    // The last move's baseline never arrives, so the three before it are graded
-    // and it is not. Stalling an earlier one would prove less: the hook analyses
-    // one position at a time and each cache write drives the next, so a hung
-    // request halts the queue behind it rather than leaving a single hole.
-    stalled = new Set([baselines.at(-1)!])
+    // The second move's baseline never arrives, so the other three are graded
+    // and it is not. It is the last one searched, after the two latest moves and
+    // the first. Stalling an earlier one would prove less: the hook analyses one
+    // position at a time and each cache write drives the next, so a hung request
+    // halts the queue behind it rather than leaving a single hole.
+    stalled = new Set([baselines[1]!])
 
     const { result } = renderAnalysis(game)
     await waitFor(() => expect(result.current.summary.accuracyWhite).not.toBeNull())
@@ -264,9 +279,9 @@ describe('useCoachAnalysis when the engine refuses a position', () => {
     refused = new Set([game.history[0]!.after])
 
     const { result } = renderAnalysis(game)
-    // The last baseline sits far behind the refusal in the queue, so it is only
-    // reached if the refusal stopped blocking it.
-    await waitFor(() => expect(calls.get(baselines.at(-1)!)).toBeGreaterThan(0))
+    // The first move's baseline sits behind the refusal in the queue, so it is
+    // only reached if the refusal stopped blocking it.
+    await waitFor(() => expect(calls.get(baselines[0]!)).toBeGreaterThan(0))
 
     // Retried, since a refusal is usually transient — but not without end.
     expect(calls.get(game.history[0]!.after)).toBe(3)

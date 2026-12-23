@@ -1,13 +1,16 @@
-import { useCallback, useEffect, useState } from 'react'
+import { useCallback, useEffect, useRef, useState } from 'react'
 import { getLevel, type EngineLevel, type LevelId } from '@/engine/levels'
 import { useOpponent } from '@/engine/useOpponent'
 import { useChessGame, type UseChessGame } from '@/hooks/useChessGame'
 import {
   getTimeControl,
   useChessClock,
+  type ClockTimes,
   type TimeControlId,
   type UseChessClock,
 } from '@/hooks/useChessClock'
+import { useOwnerChange } from '@/hooks/useOwnerChange'
+import { useSavedBattle, type SavedBattle } from '@/store/savedGames'
 import { canCheckmate, createGame, type Color, type PieceSymbol, type Square } from '@/utils/chess'
 
 export type BattlePhase = 'setup' | 'playing' | 'over'
@@ -66,6 +69,8 @@ export interface UseBattleGame {
   isEngineStalled: boolean
   result: BattleResult | null
   start: (config: BattleConfig) => void
+  /** Goes on with a game left before its end, its clocks where they stood. */
+  continueGame: (saved: SavedBattle) => void
   /** Plays a move for the human side; ignored when it is not their turn. */
   playerMove: (from: Square, to: Square, promotion?: PieceSymbol) => boolean
   resign: () => void
@@ -102,6 +107,8 @@ export function useBattleGame(): UseBattleGame {
    * reset and never restarted.
    */
   const [deal, setDeal] = useState(0)
+  /** The clocks of a game being continued, until the effect below sets them going. */
+  const savedTimes = useRef<ClockTimes | null>(null)
 
   const level = getLevel(config.levelId)
   const timeControl = getTimeControl(config.timeControlId)
@@ -146,25 +153,77 @@ export function useBattleGame(): UseBattleGame {
    * was the one way back here: a "Rejouer" on the end-of-game card would call
    * this directly and inherit a spent clock and a mute engine.
    */
-  const start = useCallback(
-    (next: BattleConfig) => {
+  const dealGame = useCallback(
+    (next: BattleConfig, saved: SavedBattle | null) => {
       setConfig(next)
       setPlayerColor(resolveColor(next.colorChoice))
       setResult(null)
       resetOpponent()
       clockReset()
-      game.reset(next.startFen)
+      savedTimes.current = saved
+      if (saved) game.loadPgn(saved.pgn)
+      else game.reset(next.startFen)
       setDeal((count) => count + 1)
       setPhase('playing')
     },
     [game, clockReset, resetOpponent],
   )
+  const start = useCallback((next: BattleConfig) => dealGame(next, null), [dealGame])
+  const continueGame = useCallback(
+    (saved: SavedBattle) => dealGame(saved.config, saved),
+    [dealGame],
+  )
 
   // The clock starts on the side to move: White from the opening position,
-  // either side from a position taken up mid-game.
+  // either side from a position taken up mid-game. Here and not in dealGame:
+  // changing the time control puts the clocks back to its full time.
   useEffect(() => {
-    if (phase === 'playing' && game.sanHistory.length === 0) clockStart(game.turn)
+    if (phase !== 'playing') return
+    const times = savedTimes.current
+    if (!times && game.sanHistory.length > 0) return
+    savedTimes.current = null
+    clockStart(game.turn, times ?? undefined)
   }, [phase, deal, game.sanHistory.length, game.turn, clockStart])
+
+  // The game is kept on the device until it ends, so that closing the page does
+  // not lose it. A game without a move yet has nothing to keep.
+  const save = useRef(() => {})
+  const written = useRef('')
+  useEffect(() => {
+    save.current = () => {
+      if (phase !== 'playing' || game.sanHistory.length === 0) return
+      const current: SavedBattle = {
+        config: { ...config, colorChoice: playerColor === 'w' ? 'white' : 'black' },
+        pgn: game.pgn,
+        ...clock.times(),
+      }
+      written.current = JSON.stringify(current)
+      useSavedBattle.keep(current)
+    }
+  })
+  useEffect(() => save.current(), [phase, game.pgn, clock.active])
+  // One given up without a move replaced nothing, and drops nothing.
+  const hasMoves = game.sanHistory.length > 0
+  useEffect(() => {
+    if (phase === 'over' && hasMoves) useSavedBattle.keep(null)
+  }, [phase, hasMoves])
+  // And as the page is left, or coming back would refund the time spent on the
+  // move being thought about. Phones may only ever say that the page is hidden.
+  // Unless the game kept is no longer this one: finished, replaced or dropped,
+  // here or in another tab, it is not to be brought back. Compared as written,
+  // since a change made in another tab has the game read again from storage.
+  useEffect(() => {
+    const leave = () => {
+      if (JSON.stringify(useSavedBattle.getState().game) === written.current) save.current()
+    }
+    window.addEventListener('pagehide', leave)
+    document.addEventListener('visibilitychange', leave)
+    return () => {
+      window.removeEventListener('pagehide', leave)
+      document.removeEventListener('visibilitychange', leave)
+      leave()
+    }
+  }, [])
 
   // An engine that stopped answering has not lost on time, and the player has
   // not won: stop the clock rather than let it decide a game nobody played.
@@ -244,6 +303,10 @@ export function useBattleGame(): UseBattleGame {
     setPhase('setup')
   }, [clockReset, game, resetOpponent])
 
+  useOwnerChange(() => {
+    if (phase === 'playing') backToSetup()
+  })
+
   return {
     phase,
     game,
@@ -257,6 +320,7 @@ export function useBattleGame(): UseBattleGame {
     isEngineStalled,
     result,
     start,
+    continueGame,
     playerMove,
     resign,
     backToSetup,

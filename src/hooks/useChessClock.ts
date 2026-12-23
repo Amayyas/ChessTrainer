@@ -36,6 +36,11 @@ export function formatClock(ms: number, locale: Locale): string {
   return `${minutes}:${String(seconds).padStart(2, '0')}`
 }
 
+export interface ClockTimes {
+  whiteMs: number
+  blackMs: number
+}
+
 export interface UseChessClock {
   enabled: boolean
   whiteMs: number
@@ -44,13 +49,16 @@ export interface UseChessClock {
   active: Color | null
   /** Side that ran out of time, or null. */
   flagged: Color | null
-  start: (color: Color) => void
+  /** Runs `color`'s clock, from the times given when a game is taken up again. */
+  start: (color: Color, times?: ClockTimes) => void
   stop: () => void
   reset: () => void
   /** Called after `mover` played: adds their increment and hands the clock over. */
   press: (mover: Color) => void
   /** Whether `mover`'s time is already gone, counting what has run since the last tick. */
   expired: (mover: Color) => boolean
+  /** Both times as of now, counting what has run since the last tick. */
+  times: () => ClockTimes
 }
 
 const TICK_MS = 100
@@ -119,8 +127,13 @@ export function useChessClock(control: TimeControl): UseChessClock {
   }, [whiteMs, blackMs, enabled, flagged, active])
 
   const start = useCallback(
-    (color: Color) => {
-      if (enabled) setActive(color)
+    (color: Color, times?: ClockTimes) => {
+      if (!enabled) return
+      if (times) {
+        setWhiteMs(times.whiteMs)
+        setBlackMs(times.blackMs)
+      }
+      setActive(color)
     },
     [enabled],
   )
@@ -147,6 +160,11 @@ export function useChessClock(control: TimeControl): UseChessClock {
     [enabled, remaining],
   )
 
+  const times = useCallback(() => {
+    const now = Date.now()
+    return { whiteMs: remaining('w', now), blackMs: remaining('b', now) }
+  }, [remaining])
+
   const press = useCallback(
     (mover: Color) => {
       if (!enabled) return
@@ -172,5 +190,5 @@ export function useChessClock(control: TimeControl): UseChessClock {
     [enabled, control.incrementMs, remaining],
   )
 
-  return { enabled, whiteMs, blackMs, active, flagged, start, stop, reset, press, expired }
+  return { enabled, whiteMs, blackMs, active, flagged, start, stop, reset, press, expired, times }
 }

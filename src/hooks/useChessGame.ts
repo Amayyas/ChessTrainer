@@ -39,8 +39,13 @@ export interface UseChessGame {
  * ref, and mirrors it into React state through a version counter so every
  * mutation triggers exactly one re-render, even when a position repeats.
  */
-export function useChessGame(initialFen?: string): UseChessGame {
-  const gameRef = useRef<Chess>(new Chess(initialFen))
+export function useChessGame(initialFen?: string, initialPgn?: string): UseChessGame {
+  const [initial] = useState(() => {
+    const chess = new Chess(initialFen)
+    if (initialPgn) chess.loadPgn(initialPgn)
+    return chess
+  })
+  const gameRef = useRef<Chess>(initial)
   const [version, setVersion] = useState(0)
 
   const bump = useCallback(() => setVersion((v) => v + 1), [])

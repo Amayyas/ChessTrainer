@@ -1,9 +1,11 @@
-import { fireEvent, render, screen, within } from '@testing-library/react'
+import { act, fireEvent, render, screen, within } from '@testing-library/react'
 import { Chess } from 'chess.js'
 import { MemoryRouter } from 'react-router-dom'
 import { describe, expect, it, vi } from 'vitest'
 import CoachPage from '@/features/coach/CoachPage'
 import { readOpening } from '@/features/coach/openings'
+import { handOverSavedGames, useSavedCoachGame } from '@/store/savedGames'
+import { useProgressionStore } from '@/store/useProgressionStore'
 
 // The image itself needs a canvas; what is checked here is what the coach asks
 // it to draw.
@@ -94,6 +96,32 @@ describe('CoachPage free analysis', () => {
 
     expect(screen.getByText('FEN invalide.')).toBeInTheDocument()
     expect(screen.getByText('Trait aux blancs')).toBeInTheDocument()
+  })
+})
+
+describe('CoachPage with a game left before its end', () => {
+  it('takes the last player’s game off the board when their session is found over', () => {
+    useProgressionStore.setState({ ownerId: 'player-1' })
+    useSavedCoachGame.keep({ levelId: 2, color: 'w', pgn: '1. e4 e5 *' })
+    renderCoach()
+    expect(screen.getByTestId('move-history')).toHaveTextContent('e4')
+
+    act(() => {
+      handOverSavedGames('player-1', null)
+      useProgressionStore.getState().adoptOwner(null)
+    })
+    expect(screen.queryByTestId('move-history')).not.toBeInTheDocument()
+    expect(useSavedCoachGame.getState().game).toBeNull()
+  })
+
+  it('keeps a guest’s free analysis on the board when they sign in', () => {
+    useProgressionStore.setState({ ownerId: null })
+    renderCoach()
+    fireEvent.click(screen.getByRole('radio', { name: 'Analyse libre' }))
+    act(() => useProgressionStore.getState().adoptOwner('player-1'))
+    expect(screen.getByRole('radio', { name: 'Analyse libre' })).toBeChecked()
+    act(() => useProgressionStore.getState().adoptOwner(null))
+    expect(screen.getByRole('radio', { name: 'Analyse libre' })).toBeChecked()
   })
 })
 

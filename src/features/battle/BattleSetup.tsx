@@ -12,6 +12,7 @@ import type { BattleConfig, ColorChoice } from '@/features/battle/useBattleGame'
 import { LEVEL_TEXT } from '@/engine/levelText'
 import { BATTLE_MESSAGES } from '@/features/battle/messages'
 import { useMessages } from '@/i18n/locale'
+import type { SavedBattle } from '@/store/savedGames'
 
 interface BattleSetupProps {
   onStart: (config: BattleConfig) => void
@@ -23,6 +24,9 @@ interface BattleSetupProps {
    */
   engineFailed?: boolean
   onRetry?: () => void
+  /** The settings of a game left before its end, to go on with. */
+  saved?: SavedBattle['config']
+  onContinue?: () => void
   /** A position taken up from the coach, to play from instead of the opening one. */
   resume?: Resume | null
   /** Drops the resume, for a game from the opening position. */
@@ -49,6 +53,8 @@ const COLOR_CHOICES: { value: ColorChoice; glyph?: string }[] = [
 export default function BattleSetup({
   onStart,
   disabled = false,
+  saved,
+  onContinue,
   resume = null,
   onDropResume,
   engineFailed = false,
@@ -76,6 +82,30 @@ export default function BattleSetup({
 
   return (
     <Box className="mx-auto flex max-w-xl flex-col gap-6">
+      {saved && (
+        <section aria-labelledby="t-saved">
+          <h2 id="t-saved" className="mb-1 text-kicker font-semibold uppercase">
+            {t.savedHeading}
+          </h2>
+          <p className="text-body">
+            {t.savedGame(
+              t.levelName(saved.levelId, levels[saved.levelId].label),
+              saved.colorChoice,
+              saved.timeControlId === 'unlimited' ? null : t.timeControls[saved.timeControlId],
+            )}
+          </p>
+          <p className="mt-1 text-caption italic text-ink-soft">{t.savedNote}</p>
+          <Button
+            size="sm"
+            className="mt-2.5"
+            disabled={disabled || engineFailed}
+            onClick={onContinue}
+          >
+            {t.continueGame}
+          </Button>
+        </section>
+      )}
+
       {resume && (
         <section aria-labelledby="t-resume">
           <h2 id="t-resume" className="mb-1 text-kicker font-semibold uppercase">

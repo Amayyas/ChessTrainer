@@ -93,6 +93,10 @@ describe.each(LOCALES)('Battle, in %s', (locale) => {
         <BattleSetup onStart={vi.fn()} resume={resume} />
         <BattleSetup onStart={vi.fn()} engineFailed />
         <BattleSetup onStart={vi.fn()} disabled />
+        <BattleSetup
+          onStart={vi.fn()}
+          saved={{ levelId: 1, colorChoice: 'black', timeControlId: 'rapid' }}
+        />
       </>,
     )
     check(container)

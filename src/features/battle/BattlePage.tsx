@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
 import { useLocation, useNavigate } from 'react-router-dom'
 import { BlindBoard, BoardControls, ChessBoard, MoveHistory, MoveInput } from '@/components/Board'
 import { Box, Button, PageHeader, Tag } from '@/components/UI'
@@ -8,8 +8,10 @@ import ClockDisplay from '@/features/battle/ClockDisplay'
 import { readResume } from '@/features/battle/resume'
 import { useBattleGame, type BattleConfig } from '@/features/battle/useBattleGame'
 import { usePaths } from '@/i18n/paths'
+import { ownGame, useSavedBattle } from '@/store/savedGames'
 import { useProgressionStore } from '@/store/useProgressionStore'
 import { describeStatus } from '@/utils/chess'
+import { readSavedBattle } from '@/utils/readSavedGame'
 import { LEVEL_TEXT } from '@/engine/levelText'
 import { BATTLE_MESSAGES } from '@/features/battle/messages'
 import { useLocale, useMessages } from '@/i18n/locale'
@@ -45,12 +47,17 @@ export default function BattlePage() {
   // is training, not an exam — and is put away again with the same button.
   const [isBlindfold, setIsBlindfold] = useState(false)
   const [peeking, setPeeking] = useState(false)
-  const start = (config: BattleConfig) => {
+  const sitDown = (config: BattleConfig) => {
     setIsResumed(config.startFen !== undefined)
     setIsBlindfold(config.blindfold === true)
     setPeeking(false)
+  }
+  const start = (config: BattleConfig) => {
+    sitDown(config)
     battle.start(config)
   }
+  const kept = useSavedBattle(ownGame)
+  const saved = useMemo(() => (phase === 'setup' ? readSavedBattle(kept) : null), [phase, kept])
   const boardHidden = isBlindfold && phase === 'playing' && !peeking
 
   // Stamped the moment the game ends, so reviewing it later does not move it.
@@ -92,6 +99,12 @@ export default function BattlePage() {
           // Remounted when the resume changes, so its level is the one it brings.
           key={resume ? resume.fen : 'opening'}
           onStart={start}
+          saved={saved?.config}
+          onContinue={() => {
+            if (!saved) return
+            sitDown(saved.config)
+            battle.continueGame(saved)
+          }}
           disabled={!battle.isEngineReady}
           resume={resume}
           onDropResume={dropResume}
