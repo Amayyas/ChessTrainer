@@ -3,9 +3,8 @@ import { Chess } from 'chess.js'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { ENGINE_LEVELS, getLevel, type LevelId } from '@/engine/levels'
 import type { Analysis } from '@/engine/stockfishEngine'
+import { MAX_ENGINE_FAILURES, SEARCH_TIMEOUT_MS } from '@/engine/useOpponent'
 import {
-  MAX_ENGINE_FAILURES,
-  SEARCH_TIMEOUT_MS,
   useBattleGame,
   type BattleConfig,
   type UseBattleGame,
