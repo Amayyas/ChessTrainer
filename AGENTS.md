@@ -270,6 +270,14 @@ live outside the repository and are the owner's: the bilingual auth email
 templates pasted into Supabase, and the English pages added to its Redirect
 URLs (see [docs/releasing.md](docs/releasing.md)).
 
+**The coach plays, built in December 2026 and not yet released:** testers took
+the Coach for a game against an AI and never understood they were to move both
+sides. An opponent now answers, at a level of the ladder, and the coach says
+what each move is worth in a sentence, built from the engine's lines without
+generative AI. A mistake holds the game until it is taken back or played on.
+Moving both sides is free analysis. See
+[docs/move-grading.md](docs/move-grading.md).
+
 **Search Console:** the domain property is verified by DNS, the sitemap is
 submitted, and indexing has been requested for the home page. Nothing more to do
 but wait — a new domain takes days to appear, and the brand query longer.

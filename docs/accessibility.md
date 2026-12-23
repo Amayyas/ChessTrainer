@@ -116,6 +116,9 @@ before it ships.
   is made, and the description is how the position is read.
 - **On the Coach page a check is heard twice**: once in the move's announcement
   and once in the status line under the board.
+- **On a phone, tabbing through the Coach page does not follow the eye**: the
+  coach's word is drawn under the board, above the keyboard field, and comes
+  after it in the document.
 - **Leaving the coach's replay before its end** announces the move or moves
   that come back into view, as stepping forward does.
 - **The Piece Hunt's grace period** to step out of danger (`DANGER_GRACE_MS` in
