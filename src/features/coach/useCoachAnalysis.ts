@@ -169,6 +169,14 @@ export function useCoachAnalysis(
   const desiredFens = useMemo(() => {
     const set = new Set<string>()
     set.add(fen)
+    // The latest moves first: the opponent waits for the grade of the player's,
+    // and a game found again has every position still to go through.
+    for (const move of game.history.slice(-2).reverse()) {
+      set.add(move.before)
+      const replyFen = bestReplyFens.get(move.before)
+      if (replyFen) set.add(replyFen)
+      set.add(move.after)
+    }
     for (const move of game.history) {
       set.add(move.before)
       set.add(move.after)
