@@ -37,6 +37,7 @@ let givenUp = false
 
 /** What the page asks of its opponent, read back by the tests that care. */
 let asked: UseOpponentOptions | null = null
+const resetOpponent = vi.fn()
 vi.mock('@/engine/useOpponent', () => ({
   useOpponent: (_game: unknown, options: UseOpponentOptions) => {
     asked = options
@@ -46,7 +47,7 @@ vi.mock('@/engine/useOpponent', () => ({
       isThinking: false,
       isStalled: false,
       retry: vi.fn(),
-      reset: vi.fn(),
+      reset: resetOpponent,
     }
   },
 }))
@@ -385,28 +386,73 @@ describe('useCoachPageState', () => {
       expect(asked!.active).toBe(false)
     })
 
-    it('makes puzzles of the player’s mistakes, never of the opponent’s', async () => {
-      insightAt = (fen) => ({
-        eval: { cp: 20, mate: null },
-        bestMove: fen.split(' ')[1] === 'b' ? { from: 'd7', to: 'd5' } : { from: 'e2', to: 'e4' },
-      })
+    it('forgets the opponent’s failures when the mode is left and taken up again', () => {
       const hook = render()
-      act(() => void hook.result.current.play('f2', 'f3'))
-      answer(hook, 'e7', 'e5')
-      act(() => void hook.result.current.play('g2', 'g4'))
-      answer(hook, 'd8', 'h4')
-      expect(hook.result.current.game.status.isOver).toBe(true)
-
-      qualities = ['mistake', 'blunder', 'blunder', 'best']
-      summary = { ...summary, isComplete: true }
-      hook.rerender()
-      const mistakes = () => useProgressionStore.getState().puzzleProgress.mistakes
-      await waitFor(() => expect(mistakes()).toHaveLength(2))
-      expect(mistakes().map((m) => m.played)).toEqual(['f3', 'g4'])
-      // Assisted play: the game counts as one reviewed, and no accuracy moves.
-      expect(useProgressionStore.getState().xp).toBe(XP_REWARDS.coachGameAnalysed)
-      expect(useProgressionStore.getState().stats.battleAccuracy).toBeNull()
+      act(() => hook.result.current.selectMode('analysis'))
+      expect(resetOpponent).not.toHaveBeenCalled()
+      act(() => hook.result.current.selectMode('game'))
+      expect(resetOpponent).toHaveBeenCalled()
     })
+
+    it('names the better move in a review, even one opened while held', () => {
+      const hook = render()
+      playGraded(hook, 'g2', 'g4', 'blunder')
+      expect(hook.result.current.isBestShown).toBe(false)
+      act(() => hook.result.current.enterReplay())
+      expect(hook.result.current.isBestShown).toBe(true)
+    })
+
+    it.each([false, true])(
+      'makes puzzles of the player’s mistakes only (left for free analysis: %s)',
+      async (leaves) => {
+        insightAt = (fen) => ({
+          eval: { cp: 20, mate: null },
+          bestMove: fen.split(' ')[1] === 'b' ? { from: 'd7', to: 'd5' } : { from: 'e2', to: 'e4' },
+        })
+        const hook = render()
+        act(() => void hook.result.current.play('f2', 'f3'))
+        answer(hook, 'e7', 'e5')
+        act(() => void hook.result.current.play('g2', 'g4'))
+        answer(hook, 'd8', 'h4')
+        expect(hook.result.current.game.status.isOver).toBe(true)
+        if (leaves) act(() => hook.result.current.selectMode('analysis'))
+
+        qualities = ['mistake', 'blunder', 'blunder', 'best']
+        summary = { ...summary, isComplete: true }
+        hook.rerender()
+        const mistakes = () => useProgressionStore.getState().puzzleProgress.mistakes
+        await waitFor(() => expect(mistakes()).toHaveLength(2))
+        expect(mistakes().map((m) => m.played)).toEqual(['f3', 'g4'])
+        // Assisted play: the game counts as one reviewed, and no accuracy moves.
+        expect(useProgressionStore.getState().xp).toBe(XP_REWARDS.coachGameAnalysed)
+        expect(useProgressionStore.getState().stats.battleAccuracy).toBeNull()
+      },
+    )
+  })
+
+  it('makes puzzles of both sides again once free analysis starts a game of its own', async () => {
+    insightAt = (fen) => ({
+      eval: { cp: 20, mate: null },
+      bestMove: fen.split(' ')[1] === 'b' ? { from: 'd7', to: 'd5' } : { from: 'e2', to: 'e4' },
+    })
+    const hook = renderHook(() => useCoachPageState(), { wrapper: withRouter() })
+    act(() => void hook.result.current.play('a2', 'a3'))
+    act(() => hook.result.current.selectMode('analysis'))
+    act(() => hook.result.current.setFenInput(new Chess().fen()))
+    act(() => hook.result.current.loadFen())
+    for (const [from, to] of [
+      ['f2', 'f3'],
+      ['e7', 'e5'],
+      ['g2', 'g4'],
+      ['d8', 'h4'],
+    ] as const) {
+      act(() => void hook.result.current.play(from, to))
+    }
+    qualities = ['mistake', 'blunder', 'blunder', 'best']
+    summary = { ...summary, isComplete: true }
+    hook.rerender()
+    const mistakes = () => useProgressionStore.getState().puzzleProgress.mistakes
+    await waitFor(() => expect(mistakes().map((m) => m.played)).toEqual(['f3', 'e5', 'g4']))
   })
 
   describe('taking a mistake up again', () => {

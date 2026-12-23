@@ -101,9 +101,16 @@ export function useCoachPageState() {
     playedAt: string
   } | null>(null)
   const loadedPgn = useRef<string | null>(null)
+  /**
+   * The side taken against the opponent in the game on the board. It outlives a
+   * switch to free analysis, which keeps the game: whose mistakes they were does
+   * not change with the mode they are looked at in.
+   */
+  const facedAs = useRef<Color | null>(null)
   useEffect(() => {
     if (!handedOverPgn || loadedPgn.current === handedOverPgn) return
     loadedPgn.current = handedOverPgn
+    facedAs.current = null
     reviewed.current =
       handedOver?.playerColor && handedOver.levelLabel && handedOver.outcome
         ? {
@@ -121,21 +128,6 @@ export function useCoachPageState() {
       setReplayPly(0)
     }
   }, [handedOverPgn, handedOver, game])
-
-  const selectMode = useCallback(
-    (next: CoachMode) => {
-      if (next === mode) return
-      setReplayPly(null)
-      setFenRefused(false)
-      if (next === 'game') {
-        game.reset()
-        setStarted(false)
-        setOrientation(playerColor === 'w' ? 'white' : 'black')
-      } else setFenInput(game.fen)
-      setMode(next)
-    },
-    [mode, game, playerColor],
-  )
 
   const loadFen = useCallback(() => {
     const trimmed = fenInput.trim()
@@ -269,8 +261,10 @@ export function useCoachPageState() {
   useEffect(() => {
     if (game.sanHistory.length === 0) {
       recordedGame.current = null
+      facedAs.current = null
       return
     }
+    if (isVersus) facedAs.current = playerColor
 
     // This game is a battle under review only while it still is that game.
     const review = reviewed.current?.pgn === game.pgn ? reviewed.current : null
@@ -308,7 +302,7 @@ export function useCoachPageState() {
       game.history,
       analysis.qualities,
       analysis.analysisAt,
-      new Set<Color>(review ? [review.color] : isVersus ? [playerColor] : ['w', 'b']),
+      new Set<Color>(review ? [review.color] : facedAs.current ? [facedAs.current] : ['w', 'b']),
       new Date(),
       dayKey(),
     )
@@ -401,6 +395,19 @@ export function useCoachPageState() {
     resetOpponent()
     setStarted(false)
   }, [game, resetOpponent])
+  const selectMode = useCallback(
+    (next: CoachMode) => {
+      if (next === mode) return
+      setReplayPly(null)
+      setFenRefused(false)
+      if (next === 'game') {
+        newGame()
+        setOrientation(playerColor === 'w' ? 'white' : 'black')
+      } else setFenInput(game.fen)
+      setMode(next)
+    },
+    [mode, game.fen, newGame, playerColor],
+  )
   const chooseColor = useCallback((color: Color) => {
     setPlayerColor(color)
     setOrientation(color === 'w' ? 'white' : 'black')
@@ -457,7 +464,7 @@ export function useCoachPageState() {
     isHolding,
     playOn,
     /** The better move is shown at once, except where finding it is the exercise. */
-    isBestShown: !isHolding || revealedFen === game.fen,
+    isBestShown: inReplay || !isHolding || revealedFen === game.fen,
     revealBest,
 
     orientation,
