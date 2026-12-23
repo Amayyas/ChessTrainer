@@ -278,6 +278,10 @@ generative AI. A mistake holds the game until it is taken back or played on.
 Moving both sides is free analysis. See
 [docs/move-grading.md](docs/move-grading.md).
 
+**An unfinished game is kept, not yet released either:** on the device, one for
+the battle and one for the coach, dropped when the person at the browser
+changes. See [docs/architecture.md](docs/architecture.md).
+
 **Search Console:** the domain property is verified by DNS, the sitemap is
 submitted, and indexing has been requested for the home page. Nothing more to do
 but wait — a new domain takes days to appear, and the brand query longer.

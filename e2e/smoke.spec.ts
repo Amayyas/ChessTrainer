@@ -168,6 +168,45 @@ test('the coach’s opponent answers, and a mistake stops the game', async ({ pa
   await expect(takeBack).toHaveCount(0)
 })
 
+test('a game left before its end is found again, in both modes', async ({ page }) => {
+  const field = page.getByRole('textbox', { name: 'Jouer au clavier' })
+  const moves = page.getByTestId('move-history')
+  /** Where each move went, without its grade: that is worked out again. */
+  const squares = async () => (await moves.innerText()).match(/[a-h][1-8]/g)
+
+  // The coach opens on it.
+  await page.goto('/coach')
+  await field.fill('e4')
+  await field.press('Enter')
+  await expect(page.getByText('À vous de jouer.')).toBeVisible({ timeout: 30_000 })
+  const coachMoves = await squares()
+  expect(coachMoves!.length).toBeGreaterThan(1)
+  await page.reload()
+  await expect(moves).toBeVisible({ timeout: 30_000 })
+  expect(await squares()).toEqual(coachMoves)
+
+  // Battle offers it, and picks up the clock where it stood.
+  await page.goto('/battle')
+  await page.getByRole('radio', { name: 'Rapide (10+5)' }).click()
+  await page.getByRole('radio', { name: 'Noirs' }).click()
+  await page.getByRole('button', { name: 'Commencer la partie' }).click({ timeout: 30_000 })
+  await expect(moves).toBeVisible({ timeout: 30_000 })
+  const battleMoves = await squares()
+  expect(battleMoves).not.toBeNull()
+  const clock = page.getByLabel(/^Vous \(noirs\) :/)
+  await expect(clock).toHaveAccessibleName(/9:5\d$/, { timeout: 10_000 })
+  await page.reload()
+  await page.getByRole('button', { name: 'Continuer cette partie' }).click({ timeout: 30_000 })
+  expect(await squares()).toEqual(battleMoves)
+  await expect(clock).toHaveAccessibleName(/9:5\d$/)
+  await page.getByRole('button', { name: 'Abandonner' }).click()
+  await page.reload()
+  await expect(page.getByRole('button', { name: 'Commencer la partie' })).toBeVisible({
+    timeout: 30_000,
+  })
+  await expect(page.getByText('Partie en cours')).toHaveCount(0)
+})
+
 test('the coach boots the engine and shows the board', async ({ page }) => {
   await page.goto('/coach')
   await expect(page.getByText('Coach prêt')).toBeVisible({ timeout: 30_000 })

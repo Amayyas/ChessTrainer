@@ -64,6 +64,9 @@ A game can be played **blindfold**: the board is hidden, the last move is shown
 and announced, and moves are typed in French notation. The board comes back at
 the end of the game, or for a glance on demand.
 
+A game left before its end, here or against the coach's opponent, is kept in the
+browser and can be gone on with, its clocks where they stood.
+
 **Puzzles** — tactical positions to solve, tracked so you resume where you left
 off. Puzzle Rush strings them together against the clock, each puzzle harder
 than the last, until time or the allowed wrong moves run out — both set in

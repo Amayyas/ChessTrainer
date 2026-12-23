@@ -110,6 +110,10 @@ function French() {
           navigateur. Elle ne quitte pas votre appareil, et l'effacer suffit à la supprimer.
         </p>
         <p>
+          Avec ou sans compte, une partie quittée avant la fin y est aussi gardée, sur cet appareil
+          seulement, pour que vous puissiez la reprendre.
+        </p>
+        <p>
           Une fois connecté, l'application conserve aussi votre session dans ce même stockage local,
           afin de ne pas vous redemander votre mot de passe à chaque visite. L'application n'utilise
           aucun cookie.
@@ -274,6 +278,10 @@ function English() {
         <p>
           As a guest, your progress is kept in your browser’s local storage. It never leaves your
           device, and clearing that storage is enough to delete it.
+        </p>
+        <p>
+          With or without an account, a game left before its end is kept there too, on this device
+          only, so that you can go on with it.
         </p>
         <p>
           Once you are signed in, the app also keeps your session in that same local storage, so it
