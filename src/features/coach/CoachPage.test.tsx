@@ -29,9 +29,9 @@ function renderCoach() {
 // buttons carrying aria-pressed; a choice between two modes is a radio group,
 // and the toggle group it moved to says so.
 describe('CoachPage free analysis', () => {
-  it('starts in game mode with White to move', () => {
+  it('starts in a game against an opponent, the player to move', () => {
     renderCoach()
-    expect(screen.getByText('Trait aux blancs')).toBeInTheDocument()
+    expect(screen.getByText('À vous de jouer.')).toBeInTheDocument()
     expect(screen.queryByLabelText(/Position de départ/)).not.toBeInTheDocument()
   })
 
@@ -55,7 +55,7 @@ describe('CoachPage free analysis', () => {
     renderCoach()
     const state = within(screen.getByRole('region', { name: 'État de la partie' }))
     const line = state.getByRole('status')
-    expect(line).toHaveTextContent('Trait aux blancs')
+    expect(line).toHaveTextContent('À vous de jouer.')
 
     fireEvent.click(screen.getByRole('radio', { name: 'Analyse libre' }))
     // After 1.e4 e5 2.Bc4 d6 3.Bxf7+: Black is in check, and not mated.

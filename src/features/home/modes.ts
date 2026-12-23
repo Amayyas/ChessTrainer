@@ -38,7 +38,8 @@ export const MODES: ModeCard[] = [
     route: 'coach',
     glyph: '♞',
     title: 'Coach IA',
-    description: 'Analysez chaque coup avec Stockfish et progressez à votre rythme.',
+    description:
+      'Jouez contre un adversaire à votre niveau : le coach commente chacun de vos coups et vous arrête sur vos erreurs.',
     badge: 'Apprentissage',
   },
   {

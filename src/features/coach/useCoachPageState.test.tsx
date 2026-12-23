@@ -2,10 +2,12 @@ import { act, renderHook, waitFor } from '@testing-library/react'
 import { Chess } from 'chess.js'
 import { MemoryRouter } from 'react-router-dom'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import type { UseOpponentOptions } from '@/engine/useOpponent'
 import type { GameSummary } from '@/features/coach/useCoachAnalysis'
 import { useCoachPageState } from '@/features/coach/useCoachPageState'
 import { XP_REWARDS } from '@/features/progression/levels'
 import { useProgressionStore } from '@/store/useProgressionStore'
+import type { Square } from '@/utils/chess'
 import type { MoveQuality } from '@/utils/evaluation'
 
 /**
@@ -28,10 +30,27 @@ let summary: GameSummary = {
 
 /** The coach's grades, and what it knows of each position, as a test sets them. */
 let qualities: (MoveQuality | null)[] = []
-let insightAt: (fen: string) => { eval: unknown; bestMove: unknown } = () => ({
-  eval: null,
-  bestMove: null,
-})
+const UNKNOWN = { eval: null, bestMove: null, bestMoveUci: null, pv: [] }
+let insightAt: (fen: string) => Record<string, unknown> = () => UNKNOWN
+/** Whether the engine has refused the last move's positions for good. */
+let givenUp = false
+
+/** What the page asks of its opponent, read back by the tests that care. */
+let asked: UseOpponentOptions | null = null
+const resetOpponent = vi.fn()
+vi.mock('@/engine/useOpponent', () => ({
+  useOpponent: (_game: unknown, options: UseOpponentOptions) => {
+    asked = options
+    return {
+      isReady: true,
+      hasFailed: false,
+      isThinking: false,
+      isStalled: false,
+      retry: vi.fn(),
+      reset: resetOpponent,
+    }
+  },
+}))
 
 vi.mock('@/features/coach/useCoachAnalysis', () => ({
   useCoachAnalysis: () => ({
@@ -42,7 +61,8 @@ vi.mock('@/features/coach/useCoachAnalysis', () => ({
     bestMoveUci: null,
     qualities,
     summary,
-    analysisAt: (fen: string) => insightAt(fen),
+    analysisAt: (fen: string) => ({ ...UNKNOWN, ...insightAt(fen) }),
+    hasGivenUpOn: () => givenUp,
   }),
 }))
 
@@ -63,7 +83,9 @@ function withRouter(state?: unknown) {
 
 beforeEach(() => {
   qualities = []
-  insightAt = () => ({ eval: null, bestMove: null })
+  insightAt = () => UNKNOWN
+  givenUp = false
+  asked = null
   useProgressionStore.getState().reset()
   summary = { ...summary, isComplete: false, accuracyWhite: null, accuracyBlack: null }
 })
@@ -153,7 +175,11 @@ describe('useCoachPageState', () => {
     expect(result.current.game.sanHistory).toEqual(['e4', 'e5', 'Nf3'])
     expect(result.current.inReplay).toBe(true)
     expect(result.current.replayPly).toBe(0)
-    expect(result.current.mode).toBe('game')
+    // Not a game against the opponent: leaving the review must not find the
+    // engine playing on in it.
+    expect(result.current.mode).toBe('analysis')
+    act(() => result.current.exitReplay())
+    expect(asked!.active).toBe(false)
   })
 
   it('records a finished game once, with the reviewed side’s accuracy', async () => {
@@ -208,6 +234,225 @@ describe('useCoachPageState', () => {
     expect(result.current.game.status.isOver).toBe(true)
     // summary.isComplete stays false — nothing recorded.
     expect(useProgressionStore.getState().xp).toBe(0)
+  })
+
+  describe('against the opponent', () => {
+    const render = () => renderHook(() => useCoachPageState(), { wrapper: withRouter() })
+    /** Plays for the player, then gives the move its grade. */
+    const playGraded = (
+      hook: ReturnType<typeof render>,
+      from: Square,
+      to: Square,
+      quality: MoveQuality | null,
+    ) => {
+      act(() => void hook.result.current.play(from, to))
+      qualities = [...hook.result.current.game.history.map(() => null).slice(1), quality]
+      hook.rerender()
+    }
+    const answer = (hook: ReturnType<typeof render>, from: Square, to: Square) =>
+      act(() => void hook.result.current.game.move(from, to))
+
+    it('plays White at first, and lets the player move one side only', () => {
+      const hook = render()
+      expect(asked).toMatchObject({ color: 'b' })
+      act(() => void hook.result.current.play('e2', 'e4'))
+      expect(hook.result.current.game.sanHistory).toEqual(['e4'])
+
+      expect(hook.result.current.canPlay).toBe(false)
+      let applied = true
+      act(() => {
+        applied = hook.result.current.play('e7', 'e5')
+      })
+      expect(applied).toBe(false)
+      expect(hook.result.current.game.sanHistory).toEqual(['e4'])
+    })
+
+    it('waits for a player who takes Black to say start', () => {
+      const hook = render()
+      act(() => hook.result.current.chooseColor('b'))
+      expect(asked).toMatchObject({ color: 'w', active: false })
+      expect(hook.result.current.orientation).toBe('black')
+      expect(hook.result.current.isSettingUp).toBe(true)
+
+      act(() => hook.result.current.startGame())
+      expect(asked!.active).toBe(true)
+      expect(hook.result.current.isSettingUp).toBe(false)
+    })
+
+    it('answers a sound move once it is graded, and not before', () => {
+      const hook = render()
+      playGraded(hook, 'e2', 'e4', null)
+      expect(asked!.active).toBe(false)
+      expect(hook.result.current.statusLabel).toBe('L’adversaire attend l’avis du coach.')
+
+      qualities = ['good']
+      hook.rerender()
+      expect(asked!.active).toBe(true)
+    })
+
+    it('answers a move that will never be graded, rather than freeze the board', () => {
+      const hook = render()
+      playGraded(hook, 'e2', 'e4', null)
+      expect(asked!.active).toBe(false)
+      givenUp = true
+      hook.rerender()
+      expect(asked!.active).toBe(true)
+    })
+
+    it.each(['mistake', 'blunder'] as const)('holds the game on a %s until told', (quality) => {
+      const hook = render()
+      playGraded(hook, 'g2', 'g4', quality)
+      expect(hook.result.current.isHolding).toBe(true)
+      expect(asked!.active).toBe(false)
+      expect(hook.result.current.isBestShown).toBe(false)
+
+      act(() => hook.result.current.revealBest())
+      expect(hook.result.current.isBestShown).toBe(true)
+      expect(hook.result.current.isHolding).toBe(true)
+
+      act(() => hook.result.current.playOn())
+      expect(hook.result.current.isHolding).toBe(false)
+      expect(asked!.active).toBe(true)
+    })
+
+    it('holds again on a poor move taken back and played once more', () => {
+      const hook = render()
+      playGraded(hook, 'g2', 'g4', 'mistake')
+      act(() => hook.result.current.revealBest())
+      act(() => hook.result.current.playOn())
+      act(() => hook.result.current.takeBack())
+      playGraded(hook, 'g2', 'g4', 'mistake')
+      expect(hook.result.current.isHolding).toBe(true)
+      expect(hook.result.current.isBestShown).toBe(false)
+    })
+
+    it('does not hold the game on an inaccuracy', () => {
+      const hook = render()
+      playGraded(hook, 'g2', 'g4', 'inaccuracy')
+      expect(hook.result.current.isHolding).toBe(false)
+      expect(asked!.active).toBe(true)
+    })
+
+    it('takes back one move while held, two once the opponent has answered', () => {
+      const hook = render()
+      playGraded(hook, 'g2', 'g4', 'mistake')
+      act(() => hook.result.current.takeBack())
+      expect(hook.result.current.game.sanHistory).toEqual([])
+      expect(hook.result.current.canTakeBack).toBe(false)
+
+      playGraded(hook, 'e2', 'e4', 'good')
+      answer(hook, 'e7', 'e5')
+      act(() => hook.result.current.takeBack())
+      expect(hook.result.current.game.sanHistory).toEqual([])
+    })
+
+    it('leaves the opponent’s first move alone when the player has none', () => {
+      const hook = render()
+      act(() => hook.result.current.chooseColor('b'))
+      act(() => hook.result.current.startGame())
+      answer(hook, 'e2', 'e4')
+      expect(hook.result.current.canTakeBack).toBe(false)
+      act(() => hook.result.current.takeBack())
+      expect(hook.result.current.game.sanHistory).toEqual(['e4'])
+    })
+
+    it('keeps speaking of the player’s move after the answer', () => {
+      insightAt = () => ({ eval: { cp: 0, mate: null } })
+      const hook = render()
+      playGraded(hook, 'e2', 'e4', 'good')
+      expect(hook.result.current.comment?.san).toBe('e4')
+      answer(hook, 'e7', 'e5')
+      qualities = ['good', 'best']
+      hook.rerender()
+      expect(hook.result.current.comment?.san).toBe('e4')
+    })
+
+    it('offers hints at the player’s turn only: they would be the opponent’s', () => {
+      const hook = render()
+      expect(hook.result.current.canAskHint).toBe(true)
+      playGraded(hook, 'e2', 'e4', 'good')
+      expect(hook.result.current.canAskHint).toBe(false)
+    })
+
+    it('stops the opponent during a review, and for a new game', () => {
+      const hook = render()
+      playGraded(hook, 'e2', 'e4', 'good')
+      expect(asked!.active).toBe(true)
+      act(() => hook.result.current.enterReplay())
+      expect(asked!.active).toBe(false)
+      act(() => hook.result.current.exitReplay())
+      act(() => hook.result.current.newGame())
+      expect(hook.result.current.isSettingUp).toBe(true)
+      expect(asked!.active).toBe(false)
+    })
+
+    it('forgets the opponent’s failures when the mode is left and taken up again', () => {
+      const hook = render()
+      act(() => hook.result.current.selectMode('analysis'))
+      expect(resetOpponent).not.toHaveBeenCalled()
+      act(() => hook.result.current.selectMode('game'))
+      expect(resetOpponent).toHaveBeenCalled()
+    })
+
+    it('names the better move in a review, even one opened while held', () => {
+      const hook = render()
+      playGraded(hook, 'g2', 'g4', 'blunder')
+      expect(hook.result.current.isBestShown).toBe(false)
+      act(() => hook.result.current.enterReplay())
+      expect(hook.result.current.isBestShown).toBe(true)
+    })
+
+    it.each([false, true])(
+      'makes puzzles of the player’s mistakes only (left for free analysis: %s)',
+      async (leaves) => {
+        insightAt = (fen) => ({
+          eval: { cp: 20, mate: null },
+          bestMove: fen.split(' ')[1] === 'b' ? { from: 'd7', to: 'd5' } : { from: 'e2', to: 'e4' },
+        })
+        const hook = render()
+        act(() => void hook.result.current.play('f2', 'f3'))
+        answer(hook, 'e7', 'e5')
+        act(() => void hook.result.current.play('g2', 'g4'))
+        answer(hook, 'd8', 'h4')
+        expect(hook.result.current.game.status.isOver).toBe(true)
+        if (leaves) act(() => hook.result.current.selectMode('analysis'))
+
+        qualities = ['mistake', 'blunder', 'blunder', 'best']
+        summary = { ...summary, isComplete: true }
+        hook.rerender()
+        const mistakes = () => useProgressionStore.getState().puzzleProgress.mistakes
+        await waitFor(() => expect(mistakes()).toHaveLength(2))
+        expect(mistakes().map((m) => m.played)).toEqual(['f3', 'g4'])
+        // Assisted play: the game counts as one reviewed, and no accuracy moves.
+        expect(useProgressionStore.getState().xp).toBe(XP_REWARDS.coachGameAnalysed)
+        expect(useProgressionStore.getState().stats.battleAccuracy).toBeNull()
+      },
+    )
+  })
+
+  it('makes puzzles of both sides again once free analysis starts a game of its own', async () => {
+    insightAt = (fen) => ({
+      eval: { cp: 20, mate: null },
+      bestMove: fen.split(' ')[1] === 'b' ? { from: 'd7', to: 'd5' } : { from: 'e2', to: 'e4' },
+    })
+    const hook = renderHook(() => useCoachPageState(), { wrapper: withRouter() })
+    act(() => void hook.result.current.play('a2', 'a3'))
+    act(() => hook.result.current.selectMode('analysis'))
+    act(() => hook.result.current.setFenInput(new Chess().fen()))
+    act(() => hook.result.current.loadFen())
+    for (const [from, to] of [
+      ['f2', 'f3'],
+      ['e7', 'e5'],
+      ['g2', 'g4'],
+      ['d8', 'h4'],
+    ] as const) {
+      act(() => void hook.result.current.play(from, to))
+    }
+    qualities = ['mistake', 'blunder', 'blunder', 'best']
+    summary = { ...summary, isComplete: true }
+    hook.rerender()
+    const mistakes = () => useProgressionStore.getState().puzzleProgress.mistakes
+    await waitFor(() => expect(mistakes().map((m) => m.played)).toEqual(['f3', 'e5', 'g4']))
   })
 
   describe('taking a mistake up again', () => {

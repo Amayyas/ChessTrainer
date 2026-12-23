@@ -174,6 +174,30 @@ classDiagram
         +resign() void
     }
 
+    class useOpponent {
+        <<hook>>
+        +boolean isReady
+        +boolean isThinking
+        +boolean isStalled
+        +retry() void
+        +reset() void
+    }
+
+    class CoachPageState {
+        <<hook>>
+        +Color playerColor
+        +Comment comment
+        +boolean isHolding
+        +play(from, to, promo) boolean
+        +takeBack() void
+        +playOn() void
+    }
+
+    class commentary {
+        <<pure module>>
+        +commentOn(move, quality, analysisAt) Comment
+    }
+
     class CoachAnalysis {
         <<hook>>
         +WhiteEval currentEval
@@ -233,7 +257,12 @@ classDiagram
     UseChessGame ..> chessjs : delegates the rules
     UseBattleGame *-- UseChessGame : composes
     UseBattleGame *-- UseChessClock : composes
-    UseBattleGame ..> useStockfish : makes the engine play
+    UseBattleGame *-- useOpponent : composes
+    useOpponent ..> useStockfish : makes the engine play
+    CoachPageState *-- UseChessGame : composes
+    CoachPageState *-- useOpponent : composes
+    CoachPageState *-- CoachAnalysis : composes
+    CoachPageState ..> commentary : explains the last move
     CoachAnalysis ..> UseChessGame : reads the game
     CoachAnalysis ..> useStockfish : analyses every move
     PuzzleSession ..> UseChessGame : validates the solution
@@ -242,6 +271,10 @@ classDiagram
 
 The only mode that depends on neither chess.js nor the engine is the Piece Hunt:
 it is an arcade game, not a game of chess.
+
+The coach runs two workers: its own analysis at full strength, and the opponent
+at the level chosen. They are kept apart so that a level's settings never touch
+a grade. The second is loaded once the first is ready, from the cache.
 
 ---
 

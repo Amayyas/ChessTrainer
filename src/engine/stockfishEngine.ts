@@ -127,6 +127,8 @@ export class StockfishEngine {
    * generation and does nothing but reject its own promise.
    */
   private generation = 0
+  /** How many times it was disposed, so a search queued before one never runs after it. */
+  private disposals = 0
   private readonly download: (url: string) => Promise<void>
 
   constructor(
@@ -268,7 +270,9 @@ export class StockfishEngine {
    * once Stockfish reports its best move. Calls are serialised.
    */
   analyze(fen: string, depth: number): Promise<Analysis> {
+    const queuedAt = this.disposals
     const run = async (): Promise<Analysis> => {
+      if (this.disposals !== queuedAt) throw new Error('Stockfish was shut down before the search')
       await this.init()
       const search = new Promise<Analysis>((resolve) => {
         let scoreCp: number | null = null
@@ -353,6 +357,7 @@ export class StockfishEngine {
     // and clear the queue too, since nothing is expected to run after this.
     if (this.worker) this.send('quit')
     this.recycleWorker()
+    this.disposals += 1
     this.queue = Promise.resolve()
     this.level = null
   }

@@ -23,11 +23,16 @@ Every page comes in a day and an evening edition — paper and ink, or the same
 column on a warm black page — following the system's setting or the
 player's choice in the footer.
 
-**AI Coach** — play both sides and get a running evaluation, a grade for every
-move on seven tiers, from the engine's own move down to a blunder, measured by
-the centipawns it lost against the best line, and the best continuation drawn as
-an arrow. [How a move is graded](docs/move-grading.md). Hints are
+**AI Coach** — play an opponent at a level you choose, with a coach who says in
+a sentence what each of your moves is worth: the piece it loses, the mate it
+misses, the castling it throws away. On a mistake or a blunder the game stops,
+and you take the move back, see the better one, or play on. The sentences are
+built from Stockfish's analysis and hand-written rules, with no generative AI.
+Every move carries a grade on seven tiers, from the engine's own move down to a
+blunder, measured by the centipawns it lost against the best line.
+[How a move is graded and explained](docs/move-grading.md). Hints are
 revealed one step at a time, so you can ask for a nudge instead of the answer.
+Free analysis, beside it, moves both sides from any position.
 The opening is named as it is played, in French, with the move that left
 theory. Finished games can be replayed move by move, and from any move graded a
 mistake or a blunder, the position before it can be taken up against the

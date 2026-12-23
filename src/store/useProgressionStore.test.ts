@@ -106,8 +106,8 @@ describe('useProgressionStore', () => {
 
   it('still counts the daily challenge for a game that carries no accuracy', () => {
     // A game played in the coach itself moves the challenge but must not move
-    // the statistic: both sides are the player's there, moves can be taken back
-    // and hints asked for, so it says nothing about how well they play.
+    // the statistic: moves can be taken back there and hints asked for, on
+    // the coach's advice, so it says nothing about how well they play alone.
     store().recordCoachAnalysis({ battleAccuracy: null })
     expect(store().daily.coachAnalyses).toBe(1)
     expect(store().stats.battleAccuracySamples).toBe(0)

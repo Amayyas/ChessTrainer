@@ -38,7 +38,8 @@ export const HOME_MESSAGES = defineMessages({
     modes: {
       coach: {
         title: 'AI Coach',
-        description: 'Review every move with Stockfish and improve at your own pace.',
+        description:
+          'Play an opponent at your level: the coach comments on every move and stops you on your mistakes.',
         badge: 'Learning',
       },
       battle: {
@@ -98,7 +99,7 @@ export const LANDING_MESSAGES = defineMessages({
     levelsNote: 'Des estimations pour se situer, pas un classement officiel.',
     gradingTitle: 'Le coach note chacun de vos coups',
     gradingBody:
-      'Après chaque partie, Stockfish rejoue vos coups et les classe du meilleur coup à la gaffe, avec la meilleure alternative affichée sur l’échiquier.',
+      'Pendant la partie, il vous dit en une phrase ce que vaut le coup que vous venez de jouer, du meilleur coup à la gaffe. Sur une erreur, il vous laisse reprendre votre coup ou voir ce qu’il fallait jouer.',
     signs: 'Signes conventionnels',
   },
   en: {
@@ -120,7 +121,7 @@ export const LANDING_MESSAGES = defineMessages({
     levelsNote: 'Estimates to place yourself, not an official rating.',
     gradingTitle: 'The coach grades every move you play',
     gradingBody:
-      'After each game, Stockfish replays your moves and grades them from best move to blunder, with the best alternative shown on the board.',
+      'As you play, it tells you in a sentence what your last move is worth, from best move to blunder. On a mistake, you can take the move back or see what to play instead.',
     signs: 'Key to the signs',
   },
 })
