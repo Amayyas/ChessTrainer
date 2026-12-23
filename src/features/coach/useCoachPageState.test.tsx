@@ -1,12 +1,13 @@
 import { act, renderHook, waitFor } from '@testing-library/react'
 import { Chess } from 'chess.js'
+import { useLayoutEffect } from 'react'
 import { MemoryRouter, useLocation, useNavigate } from 'react-router-dom'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import type { UseOpponentOptions } from '@/engine/useOpponent'
 import type { GameSummary } from '@/features/coach/useCoachAnalysis'
 import { useCoachPageState } from '@/features/coach/useCoachPageState'
 import { XP_REWARDS } from '@/features/progression/levels'
-import { useSavedCoachGame } from '@/store/savedGames'
+import { handOverSavedGames, useSavedCoachGame } from '@/store/savedGames'
 import { useProgressionStore } from '@/store/useProgressionStore'
 import type { Square } from '@/utils/chess'
 import type { MoveQuality } from '@/utils/evaluation'
@@ -404,6 +405,23 @@ describe('useCoachPageState', () => {
       expect(current).toMatchObject({ playerColor: 'b', levelId: 4, orientation: 'black' })
       expect(current.isSettingUp).toBe(false)
       expect(asked).toMatchObject({ color: 'w', active: true })
+    })
+
+    it('does not pass a game on when the page opens as its owner changes', () => {
+      useProgressionStore.setState({ ownerId: 'player-1' })
+      useSavedCoachGame.keep({ levelId: 2, color: 'w', pgn: pgnOf('e4', 'e5') })
+      const Router = withRouter()
+      /** Settles the owner in the very commit the page mounts in, as the sync can. */
+      function Settling({ children }: { children: React.ReactNode }) {
+        useLayoutEffect(() => {
+          handOverSavedGames(useProgressionStore.getState().ownerId, null)
+          useProgressionStore.getState().adoptOwner(null)
+        }, [])
+        return <Router>{children}</Router>
+      }
+      const { result } = renderHook(() => useCoachPageState(), { wrapper: Settling })
+      expect(result.current.game.sanHistory).toEqual([])
+      expect(kept()).toBeNull()
     })
 
     it('still holds a game left on a mistake', () => {

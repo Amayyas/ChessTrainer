@@ -13,7 +13,7 @@ import { addMistakes } from '@/features/puzzle/mistakes'
 import { dayKey } from '@/features/puzzle/progress'
 import { useChessGame } from '@/hooks/useChessGame'
 import { useOwnerChange } from '@/hooks/useOwnerChange'
-import { ownGame, useSavedCoachGame } from '@/store/savedGames'
+import { ownGame, useSavedCoachGame, type SavedCoachGame } from '@/store/savedGames'
 import { useProgressionStore } from '@/store/useProgressionStore'
 import {
   createGame,
@@ -395,10 +395,12 @@ export function useCoachPageState() {
 
   // The game against the opponent is kept on the device until it ends. Free
   // analysis is not one, and leaves the game kept as it was.
+  const written = useRef<SavedCoachGame | null>(null)
   useEffect(() => {
     if (!isVersus || !started) return
     const isLeft = game.sanHistory.length > 0 && !game.status.isOver
-    useSavedCoachGame.keep(isLeft ? { levelId, color: playerColor, pgn: game.pgn } : null)
+    written.current = isLeft ? { levelId, color: playerColor, pgn: game.pgn } : null
+    useSavedCoachGame.keep(written.current)
   }, [
     isVersus,
     started,
@@ -433,6 +435,8 @@ export function useCoachPageState() {
   // expired. The next person starts from a board of their own.
   useOwnerChange(() => {
     if (isVersus) clearBoard()
+    // Kept in the very commit the owner changed in, it bears the wrong name.
+    if (useSavedCoachGame.getState().game === written.current) useSavedCoachGame.keep(null)
   })
   const selectMode = useCallback(
     (next: CoachMode) => {
