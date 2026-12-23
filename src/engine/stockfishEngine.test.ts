@@ -238,6 +238,20 @@ describe('StockfishEngine', () => {
 
     await firstRejects
   })
+
+  it('boots no worker for a search still queued when it was disposed', async () => {
+    // Nobody owns the engine any more: a worker started then is never stopped.
+    behaviour = 'no-bestmove'
+    const engine = new StockfishEngine('/x/stockfish.js', { analysisTimeoutMs: 40 })
+    const running = expect(engine.analyze('fen', 12)).rejects.toThrow(/timed out/)
+    const queued = expect(engine.analyze('other', 12)).rejects.toThrow(/shut down/)
+    await new Promise((resolve) => setTimeout(resolve, 10))
+
+    engine.dispose()
+    await running
+    await queued
+    expect(workers).toHaveLength(1)
+  })
 })
 
 describe('StockfishEngine — downloading the engine', () => {
