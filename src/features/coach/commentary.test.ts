@@ -105,6 +105,18 @@ describe('commentOn', () => {
     expect(said.reason).toBeNull()
   })
 
+  it('does not take a check for the end of an exchange', () => {
+    // The line stops on the recapture, a check thrown in before it.
+    const said = comment({
+      start: '3qk3/3p4/2n5/1B6/8/8/6P1/4K3 w - - 0 20',
+      played: 'Bxc6',
+      best: 'Bxc6 Qh4+ Kf1 dxc6',
+      after: 'Qh4+ Kf1 dxc6',
+      quality: 'best',
+    })
+    expect(said.reason?.kind).not.toBe('wins')
+  })
+
   it('does not blame a move for material the best one loses as well', () => {
     // White's queen and rook are forked whatever is played.
     const start = '4k3/8/8/8/8/1n6/8/Q2RK3 w - - 0 1'

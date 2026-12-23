@@ -112,21 +112,28 @@ function exchangeBetween(from: string, to: string, color: Color, promoted: Color
 
 /**
  * The material `move` ends up winning or losing its side, once the engine's
- * `line` after it has settled, counted from the position `from`. Null when it never does within LINE_PLIES, or
- * when there is no line: a count taken mid-exchange would name a piece about to
- * be won back.
+ * `line` after it has settled, counted from the position `from`. Null when it
+ * never does within LINE_PLIES, or when there is no line: a count taken
+ * mid-exchange would name a piece about to be won back.
  */
 function settledExchange(move: Move, line: readonly string[], from = move.before): Exchange | null {
   const board = new Chess(move.after)
   let promoted: Color | null = move.promotion ? move.color : null
-  let settled: { fen: string; promoted: Color | null } | null = null
+  type Rest = { fen: string; promoted: Color | null } | null
+  let settled: Rest = null
+  let atRest: Rest = null
   for (const uci of line.slice(0, LINE_PLIES + 1)) {
     const reached = board.fen()
     const inCheck = board.isCheck()
     const next = play(board, uci)
     if (!next) break
-    // Settled when the engine, free to take something, does something else.
-    if (!next.captured && !next.promotion && !inCheck) settled = { fen: reached, promoted }
+    // Settled when the engine, free to take something, does something else. A
+    // check only puts a capture off, so it counts until one follows.
+    if (next.captured || next.promotion) settled = atRest
+    else if (!inCheck) {
+      settled = { fen: reached, promoted }
+      if (!next.san.includes('+')) atRest = settled
+    }
     if (next.promotion) promoted = next.color
   }
   return settled && exchangeBetween(from, settled.fen, move.color, settled.promoted)
