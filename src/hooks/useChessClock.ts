@@ -36,6 +36,11 @@ export function formatClock(ms: number, locale: Locale): string {
   return `${minutes}:${String(seconds).padStart(2, '0')}`
 }
 
+export interface ClockTimes {
+  whiteMs: number
+  blackMs: number
+}
+
 export interface UseChessClock {
   enabled: boolean
   whiteMs: number
@@ -44,7 +49,8 @@ export interface UseChessClock {
   active: Color | null
   /** Side that ran out of time, or null. */
   flagged: Color | null
-  start: (color: Color) => void
+  /** Runs `color`'s clock, from the times given when a game is taken up again. */
+  start: (color: Color, times?: ClockTimes) => void
   stop: () => void
   reset: () => void
   /** Called after `mover` played: adds their increment and hands the clock over. */
@@ -119,8 +125,13 @@ export function useChessClock(control: TimeControl): UseChessClock {
   }, [whiteMs, blackMs, enabled, flagged, active])
 
   const start = useCallback(
-    (color: Color) => {
-      if (enabled) setActive(color)
+    (color: Color, times?: ClockTimes) => {
+      if (!enabled) return
+      if (times) {
+        setWhiteMs(times.whiteMs)
+        setBlackMs(times.blackMs)
+      }
+      setActive(color)
     },
     [enabled],
   )

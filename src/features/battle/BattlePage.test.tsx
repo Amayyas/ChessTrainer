@@ -1,11 +1,13 @@
 import { render, screen } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
+import { DEFAULT_POSITION } from 'chess.js'
 import { MemoryRouter, Route, Routes, useLocation } from 'react-router-dom'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { ENGINE_LEVELS } from '@/engine/levels'
 import BattlePage from '@/features/battle/BattlePage'
 import type { UseBattleGame } from '@/features/battle/useBattleGame'
 import { ROUTES } from '@/routes'
+import { useSavedBattle } from '@/store/savedGames'
 import { useProgressionStore } from '@/store/useProgressionStore'
 
 // The board and the move list are not what is under test, and the board pulls
@@ -179,6 +181,70 @@ describe('BattlePage with a game taken up from the coach', () => {
     expect(handed).not.toHaveProperty('outcome')
     expect(handed).not.toHaveProperty('levelLabel')
     expect(handed).toHaveProperty('levelId')
+  })
+})
+
+describe('BattlePage with a game left before its end', () => {
+  const page = () => (
+    <MemoryRouter>
+      <BattlePage />
+    </MemoryRouter>
+  )
+  const recordBattle = vi.fn()
+
+  beforeEach(() => {
+    recordBattle.mockClear()
+    useProgressionStore.setState({ recordBattle })
+    useSavedBattle.keep(null)
+  })
+
+  /** Goes on with a game kept with these settings, then wins it. */
+  async function continueToAWin(settings: { startFen?: string; blindfold?: boolean }) {
+    const saved = {
+      config: {
+        levelId: 3 as const,
+        colorChoice: 'white' as const,
+        timeControlId: 'unlimited' as const,
+        blindfold: false,
+        ...settings,
+      },
+      pgn: '1. e4 *',
+      whiteMs: 0,
+      blackMs: 0,
+    }
+    useSavedBattle.keep(saved)
+    const continueGame = vi.fn()
+    battle = playing({ phase: 'setup', continueGame })
+    const view = render(page())
+    await userEvent.click(screen.getByRole('button', { name: 'Continuer cette partie' }))
+    expect(continueGame).toHaveBeenCalledWith(saved)
+    battle = playing()
+    view.rerender(page())
+    const shown = document.body.textContent
+    battle = playing({ phase: 'over', result: { outcome: 'win', ending: 'checkmate-win' } })
+    view.rerender(page())
+    return shown
+  }
+
+  it('offers nothing when no game was left', () => {
+    battle = playing({ phase: 'setup' })
+    render(page())
+    expect(screen.queryByText('Partie en cours')).not.toBeInTheDocument()
+  })
+
+  it('goes on with it, and counts it once won', async () => {
+    expect(await continueToAWin({})).toContain('plateau dessiné')
+    expect(recordBattle).toHaveBeenCalledOnce()
+  })
+
+  it('keeps the board hidden in a blindfold game', async () => {
+    expect(await continueToAWin({ blindfold: true })).toContain('plateau masqué')
+  })
+
+  it('still counts nothing for a practice game', async () => {
+    // From the opening position too, when the mistake was the first move.
+    await continueToAWin({ startFen: DEFAULT_POSITION })
+    expect(recordBattle).not.toHaveBeenCalled()
   })
 })
 

@@ -40,6 +40,11 @@ export const BATTLE_MESSAGES = defineMessages({
     stalledBody:
       "L'IA n'a pas répondu malgré plusieurs tentatives. La partie ne peut pas se poursuivre.",
     resign: 'Abandonner',
+    savedHeading: 'Partie en cours',
+    savedGame: (level: string, color: 'white' | 'black', timeControl: string | null) =>
+      `${level}, avec les ${color === 'white' ? 'blancs' : 'noirs'}${timeControl ? `, ${timeControl}` : ''}.`,
+    savedNote: 'En jouer une autre l’efface.',
+    continueGame: 'Continuer cette partie',
     resumeHeading: 'Reprise',
     resumeBefore: (moveNumber: string) => `La partie reprend juste avant ${moveNumber}`,
     resumeAfter: (side: Side) => `, avec les ${side === 'w' ? 'blancs' : 'noirs'}. Trouvez mieux.`,
@@ -100,6 +105,11 @@ export const BATTLE_MESSAGES = defineMessages({
     movesPlayed: 'Moves played',
     stalledBody: 'The AI did not answer after several attempts. The game cannot go on.',
     resign: 'Resign',
+    savedHeading: 'Game in progress',
+    savedGame: (level: string, color: 'white' | 'black', timeControl: string | null) =>
+      `${level}, with ${color === 'white' ? 'White' : 'Black'}${timeControl ? `, ${timeControl}` : ''}.`,
+    savedNote: 'Playing another one erases it.',
+    continueGame: 'Continue this game',
     resumeHeading: 'Taking up',
     resumeBefore: (moveNumber: string) => `The game resumes just before ${moveNumber}`,
     resumeAfter: (side: Side) => `, with ${side === 'w' ? 'White' : 'Black'}. Find better.`,

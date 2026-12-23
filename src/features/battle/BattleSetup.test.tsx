@@ -110,6 +110,27 @@ describe('BattleSetup', () => {
     expect(onStart).not.toHaveBeenCalled()
   })
 
+  describe('with a game left before its end', () => {
+    const saved = { levelId: 5, colorChoice: 'black', timeControlId: 'rapid' } as const
+
+    it('says which game it is, and goes on with it', async () => {
+      const onContinue = vi.fn()
+      render(<BattleSetup onStart={vi.fn()} saved={saved} onContinue={onContinue} />)
+      const section = screen.getByRole('region', { name: 'Partie en cours' })
+      expect(section).toHaveTextContent(ENGINE_LEVELS[4]!.label)
+      expect(section).toHaveTextContent('avec les noirs, Rapide (10+5).')
+      await userEvent.click(screen.getByRole('button', { name: 'Continuer cette partie' }))
+      expect(onContinue).toHaveBeenCalledOnce()
+    })
+
+    it('waits for the engine, or the clock would run with nobody to answer', () => {
+      const { rerender } = render(<BattleSetup onStart={vi.fn()} saved={saved} disabled />)
+      expect(screen.getByRole('button', { name: 'Continuer cette partie' })).toBeDisabled()
+      rerender(<BattleSetup onStart={vi.fn()} saved={saved} engineFailed />)
+      expect(screen.getByRole('button', { name: 'Continuer cette partie' })).toBeDisabled()
+    })
+  })
+
   describe('with a position taken up from the coach', () => {
     const resume = {
       fen: 'r1bqkbnr/pppp1ppp/2n5/4p2Q/2B1P3/8/PPPP1PPP/RNB1K1NR b KQkq - 3 3',
