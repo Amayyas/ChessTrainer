@@ -57,6 +57,8 @@ export interface UseChessClock {
   press: (mover: Color) => void
   /** Whether `mover`'s time is already gone, counting what has run since the last tick. */
   expired: (mover: Color) => boolean
+  /** Both times as of now, counting what has run since the last tick. */
+  times: () => ClockTimes
 }
 
 const TICK_MS = 100
@@ -158,6 +160,11 @@ export function useChessClock(control: TimeControl): UseChessClock {
     [enabled, remaining],
   )
 
+  const times = useCallback(() => {
+    const now = Date.now()
+    return { whiteMs: remaining('w', now), blackMs: remaining('b', now) }
+  }, [remaining])
+
   const press = useCallback(
     (mover: Color) => {
       if (!enabled) return
@@ -183,5 +190,5 @@ export function useChessClock(control: TimeControl): UseChessClock {
     [enabled, control.incrementMs, remaining],
   )
 
-  return { enabled, whiteMs, blackMs, active, flagged, start, stop, reset, press, expired }
+  return { enabled, whiteMs, blackMs, active, flagged, start, stop, reset, press, expired, times }
 }

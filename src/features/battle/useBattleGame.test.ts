@@ -1048,6 +1048,27 @@ describe('useBattleGame keeping a game left before its end', () => {
     expect(kept()).toEqual(other)
   })
 
+  it('does not refund the time since the last tick', async () => {
+    const { result, unmount } = await leaveMidGame()
+    const shown = result.current.clock.whiteMs
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(50)
+    })
+    expect(result.current.clock.whiteMs).toBe(shown)
+    unmount()
+    expect(kept()!.whiteMs).toBe(shown - 50)
+  })
+
+  it('still counts that time when a sign-in in another tab has read the game back', async () => {
+    const { result, unmount } = await leaveMidGame()
+    await act(async () => {
+      await useSavedBattle.persist.rehydrate()
+    })
+    const { whiteMs } = result.current.clock
+    unmount()
+    expect(kept()!.whiteMs).toBe(whiteMs)
+  })
+
   it('does not bring back a game finished in another tab', async () => {
     const { unmount } = await leaveMidGame()
     useSavedBattle.keep(null)

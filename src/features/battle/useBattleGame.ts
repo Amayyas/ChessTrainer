@@ -188,17 +188,16 @@ export function useBattleGame(): UseBattleGame {
   // The game is kept on the device until it ends, so that closing the page does
   // not lose it. A game without a move yet has nothing to keep.
   const save = useRef(() => {})
-  const written = useRef<unknown>(null)
+  const written = useRef('')
   useEffect(() => {
     save.current = () => {
       if (phase !== 'playing' || game.sanHistory.length === 0) return
       const current: SavedBattle = {
         config: { ...config, colorChoice: playerColor === 'w' ? 'white' : 'black' },
         pgn: game.pgn,
-        whiteMs: clock.whiteMs,
-        blackMs: clock.blackMs,
+        ...clock.times(),
       }
-      written.current = current
+      written.current = JSON.stringify(current)
       useSavedBattle.keep(current)
     }
   })
@@ -211,10 +210,11 @@ export function useBattleGame(): UseBattleGame {
   // And as the page is left, or coming back would refund the time spent on the
   // move being thought about. Phones may only ever say that the page is hidden.
   // Unless the game kept is no longer this one: finished, replaced or dropped,
-  // here or in another tab, it is not to be brought back.
+  // here or in another tab, it is not to be brought back. Compared as written,
+  // since a change made in another tab has the game read again from storage.
   useEffect(() => {
     const leave = () => {
-      if (useSavedBattle.getState().game === written.current) save.current()
+      if (JSON.stringify(useSavedBattle.getState().game) === written.current) save.current()
     }
     window.addEventListener('pagehide', leave)
     document.addEventListener('visibilitychange', leave)

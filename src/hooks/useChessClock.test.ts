@@ -79,6 +79,14 @@ describe('useChessClock', () => {
     expect(result.current.whiteMs).toBe(602_650)
   })
 
+  it('reads the times as of now, between two ticks', () => {
+    const { result } = renderHook(() => useChessClock(getTimeControl('blitz')))
+    act(() => result.current.start('w'))
+    act(() => vi.advanceTimersByTime(1_050))
+    expect(result.current.whiteMs).toBe(299_000)
+    expect(result.current.times()).toEqual({ whiteMs: 298_950, blackMs: 300_000 })
+  })
+
   it('flags a player who runs out of time while making their move', () => {
     // 50 ms on the clock, pressed after 80 ms: the 100 ms interval has not
     // fired yet, so only press's own settling can catch the expiry. The
