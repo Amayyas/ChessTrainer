@@ -23,6 +23,10 @@ interface PositionAnalysis {
 export interface PositionInsight {
   eval: WhiteEval | null
   bestMove: { from: Square; to: Square } | null
+  /** The engine's move in UCI, promotion included; null when there is none. */
+  bestMoveUci: string | null
+  /** The line the engine expects from here, in UCI moves. */
+  pv: readonly string[]
 }
 
 export interface GameSummary {
@@ -52,7 +56,14 @@ export interface CoachAnalysis {
   qualities: (MoveQuality | null)[]
   summary: GameSummary
   analysisAt: (fen: string) => PositionInsight
+  /**
+   * Whether `move` will stay ungraded: the engine declined, for good, one of
+   * the positions its grade needs. Someone waiting on the grade can stop.
+   */
+  hasGivenUpOn: (move: UseChessGame['history'][number]) => boolean
 }
+
+const NO_LINE: readonly string[] = []
 
 /**
  * How many times a position is re-submitted after the engine declines it.
@@ -66,7 +77,7 @@ function turnOf(fen: string): Color {
 }
 
 /** FEN after playing a UCI move on `fen`, or null if it is not legal. */
-function applyUci(fen: string, uci: string): string | null {
+export function applyUci(fen: string, uci: string): string | null {
   const parsed = parseUciMove(uci)
   if (!parsed) return null
   try {
@@ -345,9 +356,23 @@ export function useCoachAnalysis(
   const analysisAt = useCallback(
     (targetFen: string): PositionInsight => {
       const entry = cache.get(targetFen)
-      return { eval: entry?.eval ?? null, bestMove: uciToSquares(entry?.bestMoveUci ?? null) }
+      const bestMove = uciToSquares(entry?.bestMoveUci ?? null)
+      return {
+        eval: entry?.eval ?? null,
+        bestMove,
+        bestMoveUci: bestMove ? entry!.bestMoveUci : null,
+        pv: entry?.pv ?? NO_LINE,
+      }
     },
     [cache],
+  )
+
+  const hasGivenUpOn = useCallback(
+    (move: UseChessGame['history'][number]) =>
+      [move.before, bestReplyFens.get(move.before), move.after].some(
+        (needed) => needed !== undefined && (refusals.get(needed) ?? 0) >= MAX_REFUSALS,
+      ),
+    [bestReplyFens, refusals],
   )
 
   return {
@@ -361,5 +386,6 @@ export function useCoachAnalysis(
     qualities,
     summary,
     analysisAt,
+    hasGivenUpOn,
   }
 }

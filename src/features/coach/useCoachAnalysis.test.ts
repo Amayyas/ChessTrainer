@@ -275,6 +275,21 @@ describe('useCoachAnalysis when the engine refuses a position', () => {
   })
 })
 
+describe('useCoachAnalysis and a move it will never grade', () => {
+  it('says so only once the engine has refused for good', async () => {
+    // The coach holds its opponent until the player's move is graded. Left
+    // waiting on a grade that never comes, the board would simply stop.
+    const { game } = buildGame(LOPSIDED)
+    refused = new Set([game.history[0]!.after])
+    const { result } = renderAnalysis(game)
+    expect(result.current.hasGivenUpOn(game.history[0]!)).toBe(false)
+
+    await waitFor(() => expect(result.current.hasGivenUpOn(game.history[0]!)).toBe(true))
+    expect(result.current.qualities[0]).toBeNull()
+    expect(result.current.hasGivenUpOn(game.history[3]!)).toBe(false)
+  })
+})
+
 describe('useCoachAnalysis after the engine is retried', () => {
   it('gives the positions it gave up on another chance', async () => {
     // Refusals from an engine that was down are not the positions' fault. Kept,

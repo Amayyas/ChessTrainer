@@ -84,10 +84,11 @@ export async function bootEngine(page, { name = 'sf', options = [] } = {}) {
             // Bound lines (lowerbound/upperbound) are a search mid-flight, not
             // a finished score for the line.
             // A line with no pv keeps the slot's previous move, as the app does.
-            const move = line.match(/ pv (\S+)/)?.[1]
+            const pv = line.match(/ pv (.+)$/)?.[1].split(' ')
+            const move = pv?.[0]
             if (line.startsWith('info') && score && !/ (lower|upper)bound/.test(line)) {
               const slot = multipv ? Number(multipv[1]) : 1
-              if (move) scores.set(slot, { kind: score[1], value: Number(score[2]), move })
+              if (move) scores.set(slot, { kind: score[1], value: Number(score[2]), move, pv })
               else if (!scores.has(slot))
                 scores.set(slot, { kind: score[1], value: Number(score[2]), move: null })
             }
