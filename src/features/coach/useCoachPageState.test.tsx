@@ -1,11 +1,12 @@
 import { act, renderHook, waitFor } from '@testing-library/react'
 import { Chess } from 'chess.js'
-import { MemoryRouter } from 'react-router-dom'
+import { MemoryRouter, useLocation, useNavigate } from 'react-router-dom'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import type { UseOpponentOptions } from '@/engine/useOpponent'
 import type { GameSummary } from '@/features/coach/useCoachAnalysis'
 import { useCoachPageState } from '@/features/coach/useCoachPageState'
 import { XP_REWARDS } from '@/features/progression/levels'
+import { useSavedCoachGame } from '@/store/savedGames'
 import { useProgressionStore } from '@/store/useProgressionStore'
 import type { Square } from '@/utils/chess'
 import type { MoveQuality } from '@/utils/evaluation'
@@ -87,6 +88,7 @@ beforeEach(() => {
   givenUp = false
   asked = null
   useProgressionStore.getState().reset()
+  useSavedCoachGame.keep(null)
   summary = { ...summary, isComplete: false, accuracyWhite: null, accuracyBlack: null }
 })
 
@@ -384,6 +386,97 @@ describe('useCoachPageState', () => {
       act(() => hook.result.current.newGame())
       expect(hook.result.current.isSettingUp).toBe(true)
       expect(asked!.active).toBe(false)
+    })
+
+    const kept = () => useSavedCoachGame.getState().game
+
+    it('finds the game left before its end, on the same side and level', () => {
+      const first = render()
+      act(() => first.result.current.chooseColor('b'))
+      act(() => first.result.current.setLevelId(4))
+      act(() => first.result.current.startGame())
+      answer(first, 'e2', 'e4')
+      playGraded(first, 'e7', 'e5', 'good')
+      first.unmount()
+
+      const { current } = render().result
+      expect(current.game.sanHistory).toEqual(['e4', 'e5'])
+      expect(current).toMatchObject({ playerColor: 'b', levelId: 4, orientation: 'black' })
+      expect(current.isSettingUp).toBe(false)
+      expect(asked).toMatchObject({ color: 'w', active: true })
+    })
+
+    it('still holds a game left on a mistake', () => {
+      const first = render()
+      playGraded(first, 'g2', 'g4', 'mistake')
+      first.unmount()
+      expect(render().result.current.isHolding).toBe(true)
+    })
+
+    it('keeps nothing once the game is over, taken back to its start or dropped', () => {
+      const hook = render()
+      playGraded(hook, 'f2', 'f3', 'good')
+      expect(kept()).not.toBeNull()
+      act(() => hook.result.current.takeBack())
+      expect(kept()).toBeNull()
+
+      playGraded(hook, 'f2', 'f3', 'good')
+      act(() => hook.result.current.newGame())
+      expect(kept()).toBeNull()
+
+      playGraded(hook, 'f2', 'f3', 'good')
+      answer(hook, 'e7', 'e5')
+      playGraded(hook, 'g2', 'g4', 'good')
+      expect(kept()).not.toBeNull()
+      answer(hook, 'd8', 'h4')
+      expect(hook.result.current.game.status.isOver).toBe(true)
+      expect(kept()).toBeNull()
+    })
+
+    it('finds the game again after a detour through free analysis', () => {
+      const hook = render()
+      playGraded(hook, 'e2', 'e4', 'good')
+      answer(hook, 'e7', 'e5')
+      act(() => hook.result.current.selectMode('analysis'))
+      act(() => void hook.result.current.play('d2', 'd4'))
+      act(() => hook.result.current.newGame())
+      act(() => hook.result.current.selectMode('game'))
+      expect(hook.result.current.game.sanHistory).toEqual(['e4', 'e5'])
+      expect(hook.result.current.isSettingUp).toBe(false)
+    })
+
+    it('leaves the review out of the history once a game is played, or a reload would open it', () => {
+      const state = { pgn: foolsMatePgn }
+      const { result } = renderHook(
+        () => ({ coach: useCoachPageState(), at: useLocation(), go: useNavigate() }),
+        { wrapper: withRouter(state) },
+      )
+      expect(result.current.at.state).toEqual(state)
+      act(() => result.current.coach.selectMode('game'))
+      expect(result.current.at.state).toBeNull()
+      expect(result.current.coach.isSettingUp).toBe(true)
+
+      // The same game can still be asked for again.
+      act(() => void result.current.go('/coach', { state }))
+      expect(result.current.coach.inReplay).toBe(true)
+      expect(result.current.coach.game.sanHistory).toHaveLength(4)
+    })
+
+    it('gives way to a game handed over, and comes back after its review', () => {
+      const left = { levelId: 5, color: 'b', pgn: pgnOf('d4') } as const
+      useSavedCoachGame.keep(left)
+      const { result } = renderHook(() => useCoachPageState(), {
+        wrapper: withRouter({ pgn: foolsMatePgn, playerColor: 'w' }),
+      })
+      expect(result.current.inReplay).toBe(true)
+      expect(result.current.game.sanHistory).toHaveLength(4)
+      // The board is the reviewed game's, not turned for the one left.
+      expect(result.current.orientation).toBe('white')
+      expect(kept()).toEqual(left)
+
+      act(() => result.current.selectMode('game'))
+      expect(result.current.game.sanHistory).toEqual(['d4'])
+      expect(result.current).toMatchObject({ playerColor: 'b', levelId: 5, orientation: 'black' })
     })
 
     it('forgets the opponent’s failures when the mode is left and taken up again', () => {

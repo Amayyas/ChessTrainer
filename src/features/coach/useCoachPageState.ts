@@ -1,6 +1,6 @@
 import { Chess } from 'chess.js'
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
-import { useLocation } from 'react-router-dom'
+import { useLocation, useNavigate } from 'react-router-dom'
 import { getLevel, type LevelId } from '@/engine/levels'
 import { useOpponent } from '@/engine/useOpponent'
 import type { Resume } from '@/features/battle/resume'
@@ -12,6 +12,8 @@ import { collectMistakes } from '@/features/puzzle/collectMistakes'
 import { addMistakes } from '@/features/puzzle/mistakes'
 import { dayKey } from '@/features/puzzle/progress'
 import { useChessGame } from '@/hooks/useChessGame'
+import { useOwnerChange } from '@/hooks/useOwnerChange'
+import { ownGame, useSavedCoachGame } from '@/store/savedGames'
 import { useProgressionStore } from '@/store/useProgressionStore'
 import {
   createGame,
@@ -20,6 +22,7 @@ import {
   type PieceSymbol,
   type Square,
 } from '@/utils/chess'
+import { readSavedCoachGame } from '@/utils/readSavedGame'
 import type { Hint } from '@/components/HintList'
 import { COACH_MESSAGES } from '@/features/coach/messages'
 import { useLocale, useMessages } from '@/i18n/locale'
@@ -43,10 +46,21 @@ type CoachMode = 'game' | 'analysis'
 export function useCoachPageState() {
   const locale = useLocale()
   const t = useMessages(COACH_MESSAGES)
-  const game = useChessGame()
+  const location = useLocation()
+  const navigate = useNavigate()
+  // The game left before its end is found again on arrival, unless another is
+  // handed over to be reviewed.
+  const [saved] = useState(() =>
+    (location.state as { pgn?: string } | null)?.pgn
+      ? null
+      : readSavedCoachGame(ownGame(useSavedCoachGame.getState())),
+  )
+  const game = useChessGame(undefined, saved?.pgn)
   const analysis = useCoachAnalysis(game, { enabled: true })
 
-  const [orientation, setOrientation] = useState<'white' | 'black'>('white')
+  const [orientation, setOrientation] = useState<'white' | 'black'>(
+    saved?.color === 'b' ? 'black' : 'white',
+  )
   const [hintLevel, setHintLevel] = useState(0)
   const [replayPly, setReplayPly] = useState<number | null>(null)
   // Best-move arrow is off by default (play your own move first) but available
@@ -59,11 +73,11 @@ export function useCoachPageState() {
   // Whether the pasted FEN was refused; said in the reader's language when shown.
   const [fenRefused, setFenRefused] = useState(false)
 
-  const [playerColor, setPlayerColor] = useState<Color>('w')
-  const [levelId, setLevelId] = useState<LevelId>(DEFAULT_LEVEL)
+  const [playerColor, setPlayerColor] = useState<Color>(saved?.color ?? 'w')
+  const [levelId, setLevelId] = useState<LevelId>(saved?.levelId ?? DEFAULT_LEVEL)
   // Whether the opponent may move at all: a player who takes Black still has a
   // level to choose before White's first move.
-  const [started, setStarted] = useState(false)
+  const [started, setStarted] = useState(saved !== null)
   // The position of a poor move the player chose to play on from, and of one
   // whose better move they asked to see. The next move played clears both.
   const [acceptedFen, setAcceptedFen] = useState<string | null>(null)
@@ -73,7 +87,6 @@ export function useCoachPageState() {
 
   // A game handed over from the battle mode opens straight into replay, so it
   // can be reviewed move by move with the annotations.
-  const location = useLocation()
   const handedOver = location.state as {
     pgn?: string
     playerColor?: Color
@@ -108,6 +121,7 @@ export function useCoachPageState() {
    */
   const facedAs = useRef<Color | null>(null)
   useEffect(() => {
+    if (!handedOverPgn) loadedPgn.current = null
     if (!handedOverPgn || loadedPgn.current === handedOverPgn) return
     loadedPgn.current = handedOverPgn
     facedAs.current = null
@@ -379,6 +393,22 @@ export function useCoachPageState() {
       ]
     : []
 
+  // The game against the opponent is kept on the device until it ends. Free
+  // analysis is not one, and leaves the game kept as it was.
+  useEffect(() => {
+    if (!isVersus || !started) return
+    const isLeft = game.sanHistory.length > 0 && !game.status.isOver
+    useSavedCoachGame.keep(isLeft ? { levelId, color: playerColor, pgn: game.pgn } : null)
+  }, [
+    isVersus,
+    started,
+    game.sanHistory.length,
+    game.status.isOver,
+    game.pgn,
+    levelId,
+    playerColor,
+  ])
+
   const lastPly = plyFens.length - 1
 
   const flipBoard = useCallback(
@@ -390,23 +420,42 @@ export function useCoachPageState() {
     () => setHintLevel((level) => Math.min(MAX_HINT_LEVEL, level + 1)),
     [],
   )
-  const newGame = useCallback(() => {
+  const clearBoard = useCallback(() => {
     game.reset()
     resetOpponent()
     setStarted(false)
   }, [game, resetOpponent])
+  const newGame = useCallback(() => {
+    clearBoard()
+    if (isVersus) useSavedCoachGame.keep(null)
+  }, [clearBoard, isVersus])
+  // The page can be open on the last player's game before their session is found
+  // expired. The next person starts from a board of their own.
+  useOwnerChange(() => {
+    if (isVersus) clearBoard()
+  })
   const selectMode = useCallback(
     (next: CoachMode) => {
       if (next === mode) return
       setReplayPly(null)
       setFenRefused(false)
       if (next === 'game') {
-        newGame()
-        setOrientation(playerColor === 'w' ? 'white' : 'black')
+        // Back to the game left for the analysis, or for a review.
+        const left = readSavedCoachGame(ownGame(useSavedCoachGame.getState()))
+        clearBoard()
+        if (left && game.loadPgn(left.pgn)) {
+          setLevelId(left.levelId)
+          setPlayerColor(left.color)
+          setStarted(true)
+        }
+        // The review is left: out of the history entry too, or a reload would
+        // open it again in place of the game played since.
+        if (handedOverPgn) navigate(location.pathname, { replace: true, state: null })
+        setOrientation((left?.color ?? playerColor) === 'w' ? 'white' : 'black')
       } else setFenInput(game.fen)
       setMode(next)
     },
-    [mode, game.fen, newGame, playerColor],
+    [mode, game, clearBoard, playerColor, handedOverPgn, navigate, location.pathname],
   )
   const chooseColor = useCallback((color: Color) => {
     setPlayerColor(color)
