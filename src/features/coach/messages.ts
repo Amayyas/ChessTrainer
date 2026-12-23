@@ -161,7 +161,7 @@ function reasonFr(reason: Reason): string {
     case 'missesPromotion':
       return 'Il y avait un pion à mener au bout.'
     case 'losesCastling':
-      return 'Ce coup fait perdre le droit de roquer. Roquez avant de bouger le roi et les tours.'
+      return 'Ce coup fait perdre le droit de roquer. Gardez-le tant que le roi n’est pas à l’abri.'
     case 'losesEdge':
       return 'Ce coup laisse filer l’avantage.'
     case 'givesEdge':
@@ -203,7 +203,7 @@ function reasonEn(reason: Reason): string {
     case 'missesPromotion':
       return 'There was a pawn to bring through.'
     case 'losesCastling':
-      return 'This move gives up the right to castle. Castle before moving the king and the rooks.'
+      return 'This move gives up the right to castle. Keep it until the king is safe.'
     case 'losesEdge':
       return 'This move lets the advantage slip.'
     case 'givesEdge':
