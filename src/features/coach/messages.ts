@@ -138,6 +138,8 @@ function reasonFr(reason: Reason): string {
       return 'Échec et mat : la partie est gagnée.'
     case 'allowsMate':
       return `Ce coup permet à l’adversaire de mater ${inMoves(reason.moves)}.`
+    case 'hastensMate':
+      return `Le mat était inévitable, mais ce coup l’accélère : mat ${inMoves(reason.moves)}.`
     case 'missesMate':
       return `Il y avait un mat ${inMoves(reason.moves)}.`
     case 'slowsMate':
@@ -150,6 +152,8 @@ function reasonFr(reason: Reason): string {
       return `Ce coup gagne ${tradeFr(reason.won, reason.lost)}.`
     case 'recaptures':
       return 'Ce coup reprend ce qui venait d’être pris.'
+    case 'missesRecapture':
+      return 'Il fallait reprendre la pièce qui venait de prendre.'
     case 'promotes':
       return 'Le pion arrive au bout et est promu.'
     case 'allowsPromotion':
@@ -176,6 +180,8 @@ function reasonEn(reason: Reason): string {
       return 'Checkmate: the game is won.'
     case 'allowsMate':
       return `This move lets the opponent mate ${inMoves(reason.moves)}.`
+    case 'hastensMate':
+      return `Mate could not be avoided, but this move hastens it: mate ${inMoves(reason.moves)}.`
     case 'missesMate':
       return `There was a mate ${inMoves(reason.moves)}.`
     case 'slowsMate':
@@ -188,6 +194,8 @@ function reasonEn(reason: Reason): string {
       return `This move wins ${tradeEn(reason.won, reason.lost)}.`
     case 'recaptures':
       return 'This move takes back what was just taken.'
+    case 'missesRecapture':
+      return 'The piece that had just captured was there to take back.'
     case 'promotes':
       return 'The pawn gets through and is promoted.'
     case 'allowsPromotion':
@@ -250,7 +258,7 @@ export const COACH_MESSAGES = defineMessages({
       /** After the move in notation, the same in words, for who does not read it. */
       bestInWords: (move: BetterMove, piece: string) =>
         isCastling(move)
-          ? ` (${move.san === 'O-O' ? 'petit' : 'grand'} roque).`
+          ? ` (${move.san.startsWith('O-O-O') ? 'grand' : 'petit'} roque).`
           : ` (${piece} de\u00a0${move.from} en\u00a0${move.to}).`,
       takeBack: 'Reprendre mon coup',
       showBest: 'Voir le meilleur coup',
@@ -374,7 +382,7 @@ export const COACH_MESSAGES = defineMessages({
       best: 'The best move was ',
       bestInWords: (move: BetterMove, piece: string) =>
         isCastling(move)
-          ? ` (castling ${move.san === 'O-O' ? 'kingside' : 'queenside'}).`
+          ? ` (castling ${move.san.startsWith('O-O-O') ? 'queenside' : 'kingside'}).`
           : ` (${piece} from\u00a0${move.from} to\u00a0${move.to}).`,
       takeBack: 'Take my move back',
       showBest: 'Show the best move',

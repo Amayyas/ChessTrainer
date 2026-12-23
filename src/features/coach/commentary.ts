@@ -14,6 +14,8 @@ export type Reason =
   | { kind: 'mates' }
   /** The other side mates in this many moves. */
   | { kind: 'allowsMate'; moves: number }
+  /** It was going to anyway, but not this soon. */
+  | { kind: 'hastensMate'; moves: number }
   | { kind: 'missesMate'; moves: number }
   /** Still mates, later than it could have. */
   | { kind: 'slowsMate'; moves: number }
@@ -21,6 +23,7 @@ export type Reason =
   | { kind: 'missesGain'; won: PieceCount; lost: PieceCount }
   | { kind: 'wins'; won: PieceCount; lost: PieceCount }
   | { kind: 'recaptures' }
+  | { kind: 'missesRecapture' }
   | { kind: 'promotes' }
   /** The other side gets a pawn through to promote. */
   | { kind: 'allowsPromotion' }
@@ -109,11 +112,11 @@ function exchangeBetween(from: string, to: string, color: Color, promoted: Color
 
 /**
  * The material `move` ends up winning or losing its side, once the engine's
- * `line` after it has settled. Null when it never does within LINE_PLIES, or
+ * `line` after it has settled, counted from the position `from`. Null when it never does within LINE_PLIES, or
  * when there is no line: a count taken mid-exchange would name a piece about to
  * be won back.
  */
-function settledExchange(move: Move, line: readonly string[]): Exchange | null {
+function settledExchange(move: Move, line: readonly string[], from = move.before): Exchange | null {
   const board = new Chess(move.after)
   let promoted: Color | null = move.promotion ? move.color : null
   let settled: { fen: string; promoted: Color | null } | null = null
@@ -126,11 +129,13 @@ function settledExchange(move: Move, line: readonly string[]): Exchange | null {
     if (!next.captured && !next.promotion && !inCheck) settled = { fen: reached, promoted }
     if (next.promotion) promoted = next.color
   }
-  return settled && exchangeBetween(move.before, settled.fen, move.color, settled.promoted)
+  return settled && exchangeBetween(from, settled.fen, move.color, settled.promoted)
 }
 
 /** From how many centipawns a side is said to have the advantage. */
 const EDGE_CP = 150
+/** How far the score must move for the advantage to have changed hands. */
+const SWING_CP = 100
 
 /** Whether the advantage changed hands between the best move and the one played. */
 function swingOf(best: PositionInsight, played: PositionInsight, color: Color): Reason | null {
@@ -138,6 +143,7 @@ function swingOf(best: PositionInsight, played: PositionInsight, color: Color): 
   const sign = color === 'w' ? 1 : -1
   const could = best.eval.cp * sign
   const did = played.eval.cp * sign
+  if (could - did < SWING_CP) return null
   if (could > -EDGE_CP && did <= -EDGE_CP) return { kind: 'givesEdge' }
   if (could >= EDGE_CP && did < EDGE_CP) return { kind: 'losesEdge' }
   return null
@@ -174,16 +180,19 @@ export function commentOn(
   const after = analysisAt(move.after)
   const best = before.bestMoveUci ? play(new Chess(move.before), before.bestMoveUci) : null
   const played = settledExchange(move, after.pv)
+  // Taking back is counted with what was just taken: it completes a trade, and
+  // wins only what the other side gave up over it.
+  const tradeStart = (taking: Move) =>
+    taking.captured && previous?.captured && previous.to === taking.to ? previous.before : null
 
   if (!isFault(quality)) {
     if (move.promotion) return { ...comment, reason: { kind: 'promotes' } }
-    // Taking back what was just taken wins nothing overall.
-    if (move.captured && previous?.captured && previous.to === move.to) {
-      return { ...comment, reason: { kind: 'recaptures' } }
+    const start = tradeStart(move)
+    const trade = start ? settledExchange(move, after.pv, start) : played
+    if (move.captured && trade && trade.promoted === null && trade.net >= 1) {
+      return { ...comment, reason: { kind: 'wins', won: trade.won, lost: trade.lost } }
     }
-    if (move.captured && played && played.promoted === null && played.net >= 1) {
-      return { ...comment, reason: { kind: 'wins', won: played.won, lost: played.lost } }
-    }
+    if (start) return { ...comment, reason: { kind: 'recaptures' } }
     return { ...comment, reason: themeOf(move, best, quality) }
   }
 
@@ -195,14 +204,17 @@ export function commentOn(
   const mateBefore = mateFor(before, move.color)
   const mateAfter = mateFor(after, move.color)
   if (mateAfter !== null && mateAfter < 0) {
-    return { ...comment, reason: { kind: 'allowsMate', moves: -mateAfter }, reply }
+    const mateAnyway = best ? mateFor(analysisAt(best.after), move.color) : null
+    const kind = mateAnyway !== null && mateAnyway < 0 ? 'hastensMate' : 'allowsMate'
+    return { ...comment, reason: { kind, moves: -mateAfter }, reply }
   }
   if (mateBefore !== null && mateBefore > 0) {
     const kind = mateAfter !== null && mateAfter > 0 ? 'slowsMate' : 'missesMate'
     return { ...comment, reason: { kind, moves: mateBefore } }
   }
 
-  const instead = best ? settledExchange(best, analysisAt(best.after).pv) : null
+  const bestLine = best ? analysisAt(best.after).pv : []
+  const instead = best ? settledExchange(best, bestLine) : null
   if (played && instead && played.promoted !== instead.promoted) {
     if (played.promoted !== null && played.promoted !== move.color) {
       return { ...comment, reason: { kind: 'allowsPromotion' }, reply }
@@ -219,8 +231,11 @@ export function commentOn(
     if (played.net <= -1 && cost * 2 >= -played.net) {
       return { ...comment, reason: { kind: 'loses', lost: played.lost, won: played.won }, reply }
     }
-    if (instead.net >= 1 && cost * 2 >= instead.net) {
-      return { ...comment, reason: { kind: 'missesGain', won: instead.won, lost: instead.lost } }
+    if (best && instead.net >= 1 && cost * 2 >= instead.net) {
+      const start = tradeStart(best)
+      const trade = start ? settledExchange(best, bestLine, start) : instead
+      if (!trade || trade.net < 1) return { ...comment, reason: { kind: 'missesRecapture' } }
+      return { ...comment, reason: { kind: 'missesGain', won: trade.won, lost: trade.lost } }
     }
   }
 

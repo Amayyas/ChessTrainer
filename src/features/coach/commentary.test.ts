@@ -26,6 +26,8 @@ interface Scene {
   /** White-relative mate distances. */
   mateBefore?: number
   mateAfter?: number
+  /** After the best move. */
+  mateBest?: number
   /** White-relative scores after the best move and after the one played. */
   cpBest?: number
   cpAfter?: number
@@ -52,7 +54,7 @@ function comment({ setup = '', start, played, best, after, quality, ...known }: 
   const bestBoard = new Chess(before)
   const [first, ...rest] = best.split(' ')
   bestBoard.move(first!)
-  know(bestBoard.fen(), rest.join(' '), undefined, known.cpBest)
+  know(bestBoard.fen(), rest.join(' '), known.mateBest, known.cpBest)
   know(move.after, after, known.mateAfter, known.cpAfter)
 
   return commentOn(
@@ -189,6 +191,19 @@ describe('commentOn', () => {
     expect(black.reason).toEqual({ kind: 'allowsMate', moves: 1 })
   })
 
+  it('does not blame a move for a mate that was coming anyway', () => {
+    const said = comment({
+      setup: 'f3 e5',
+      played: 'g4',
+      best: 'e4 Nf6',
+      after: 'Qh4#',
+      quality: 'inaccuracy',
+      mateBest: -6,
+      mateAfter: -1,
+    })
+    expect(said.reason).toEqual({ kind: 'hastensMate', moves: 1 })
+  })
+
   it('tells a mate missed from a mate only delayed', () => {
     const scene: Scene = {
       setup: 'e4 e5 Qh5 Nc6 Bc4 Nf6',
@@ -235,6 +250,9 @@ describe('commentOn', () => {
     }
     expect(comment({ ...quiet, cpBest: 300, cpAfter: 20 }).reason).toEqual({ kind: 'losesEdge' })
     expect(comment({ ...quiet, cpBest: 0, cpAfter: -300 }).reason).toEqual({ kind: 'givesEdge' })
+    // Across the line, but barely: nothing changed hands.
+    expect(comment({ ...quiet, cpBest: 155, cpAfter: 120 }).reason).toBeNull()
+    expect(comment({ ...quiet, cpBest: -120, cpAfter: -155 }).reason).toBeNull()
     // Winning before and still winning: the grade says enough.
     expect(comment({ ...quiet, cpBest: 900, cpAfter: 600 }).reason).toBeNull()
 
@@ -288,6 +306,41 @@ describe('commentOn', () => {
       quality: 'best',
     })
     expect(back.reason).toEqual({ kind: 'recaptures' })
+  })
+
+  it('says what taking back nets, when the other side gave up more', () => {
+    // 1…Qxb7 took a protected pawn: the bishop wins a queen for it.
+    const won = comment({
+      start: '1q2k3/1P6/8/8/8/5B2/8/4K3 b - - 0 1',
+      setup: 'Qxb7',
+      played: 'Bxb7',
+      best: 'Bxb7 Kd7 Kd2',
+      after: 'Kd7 Kd2 Kc7',
+      quality: 'best',
+    })
+    expect(won.reason).toEqual({ kind: 'wins', won: { q: 1 }, lost: { p: 1 } })
+  })
+
+  it('says a piece was to be taken back, not that one was free', () => {
+    const said = comment({
+      setup: 'e4 e5 Nf3 Nc6 Bb5 a6 Bxc6',
+      played: 'h6',
+      best: 'dxc6 O-O Bg4',
+      after: 'Ba4 b5 Bb3',
+      quality: 'blunder',
+    })
+    expect(said.reason).toEqual({ kind: 'missesRecapture' })
+
+    // The queen that took a protected pawn was there to win, for that pawn.
+    const queen = comment({
+      start: '1q2k3/1P6/8/8/8/5B2/8/4K3 b - - 0 1',
+      setup: 'Qxb7',
+      played: 'Kd2',
+      best: 'Bxb7 Kd7 Kd2',
+      after: 'Kd7 Bg4+ Kc7',
+      quality: 'blunder',
+    })
+    expect(queen.reason).toEqual({ kind: 'missesGain', won: { q: 1 }, lost: { p: 1 } })
   })
 
   it('says a promotion as one, never as a queen lost by a side that has none', () => {

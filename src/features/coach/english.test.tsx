@@ -19,6 +19,7 @@ import ShareDiagram from '@/features/share/ShareDiagram'
 import LocaleProvider from '@/i18n/LocaleProvider'
 import { LOCALES } from '@/i18n/locale'
 import { frenchIn } from '@/test/frenchIn'
+import type { Square } from '@/utils/chess'
 
 // chessground draws on a real canvas of squares; what is said around it is
 // what is read here.
@@ -154,12 +155,14 @@ describe.each(LOCALES)('The coach, in %s', (locale) => {
     const reasons: Record<Exclude<Reason['kind'], Merit['kind']>, Reason> = {
       mates: { kind: 'mates' },
       allowsMate: { kind: 'allowsMate', moves: 2 },
+      hastensMate: { kind: 'hastensMate', moves: 2 },
       missesMate: { kind: 'missesMate', moves: 1 },
       slowsMate: { kind: 'slowsMate', moves: 3 },
       loses: { kind: 'loses', ...trade },
       missesGain: { kind: 'missesGain', ...trade },
       wins: { kind: 'wins', ...trade },
       recaptures: { kind: 'recaptures' },
+      missesRecapture: { kind: 'missesRecapture' },
       promotes: { kind: 'promotes' },
       allowsPromotion: { kind: 'allowsPromotion' },
       missesPromotion: { kind: 'missesPromotion' },
@@ -183,6 +186,14 @@ describe.each(LOCALES)('The coach, in %s', (locale) => {
         ? 'This move loses a queen and a knight for two pawns.'
         : 'Ce coup perd une dame et un cavalier contre deux pions.',
     )
+  })
+
+  it('names the side castled to, check or not', () => {
+    const side = (san: string, to: Square) =>
+      t.says.bestInWords({ san, piece: 'k', from: 'e1', to }, '')
+    expect(side('O-O+', 'g1')).toBe(side('O-O', 'g1'))
+    expect(side('O-O-O+', 'c1')).toBe(side('O-O-O', 'c1'))
+    expect(side('O-O', 'g1')).not.toBe(side('O-O-O', 'c1'))
   })
 
   it('stops the game on a blunder, and names the better move only when asked', () => {
