@@ -1,5 +1,5 @@
 import { create } from 'zustand'
-import { persist } from 'zustand/middleware'
+import { createJSONStorage, persist } from 'zustand/middleware'
 import type { LevelId } from '@/engine/levels'
 import type { BattleConfig } from '@/features/battle/useBattleGame'
 import { useProgressionStore } from '@/store/useProgressionStore'
@@ -28,13 +28,32 @@ export interface SavedCoachGame {
 }
 
 /**
+ * The browser's storage, minus its refusals: a full one throws on writing, and
+ * a game that cannot be kept must still be played.
+ */
+const storage = createJSONStorage<Kept>(() => {
+  const device = localStorage
+  return {
+    getItem: (name) => device.getItem(name),
+    removeItem: (name) => device.removeItem(name),
+    setItem: (name, value) => {
+      try {
+        device.setItem(name, value)
+      } catch {
+        // The game goes on, and is only lost with the page.
+      }
+    },
+  }
+})
+
+/**
  * One unfinished game, kept on the device. What comes back from storage is
  * unchecked, hence `unknown`: it is read through `utils/readSavedGame`. That
  * takes chess.js, which this file, loaded with every page, must not.
  */
 const savedGame = <T>(name: string) => {
   const store = create<Kept>()(
-    persist((): Kept => ({ game: null, ownerId: null }), { name, version: 1 }),
+    persist((): Kept => ({ game: null, ownerId: null }), { name, version: 1, storage }),
   )
   // Another tab may finish, replace or drop the game: this one must not go on
   // offering it. The home page is prerendered, where there is no window.

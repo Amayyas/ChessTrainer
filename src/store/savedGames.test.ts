@@ -1,4 +1,4 @@
-import { beforeEach, describe, expect, it } from 'vitest'
+import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { handOverSavedGames, ownGame, useSavedBattle, useSavedCoachGame } from '@/store/savedGames'
 import { useProgressionStore } from '@/store/useProgressionStore'
 
@@ -31,6 +31,18 @@ it('finds the game again when the page loads', async () => {
   localStorage.setItem(BATTLE_KEY, JSON.stringify({ state: { game: battle }, version: 1 }))
   await useSavedBattle.persist.rehydrate()
   expect(useSavedBattle.getState().game).toEqual(battle)
+})
+
+it('lets the game go on when the device has no room left to keep it', () => {
+  const full = vi.spyOn(Storage.prototype, 'setItem').mockImplementation(() => {
+    throw new DOMException('full', 'QuotaExceededError')
+  })
+  try {
+    expect(() => useSavedBattle.keep(battle)).not.toThrow()
+    expect(full).toHaveBeenCalled()
+  } finally {
+    full.mockRestore()
+  }
 })
 
 it('follows what another tab does with the game', () => {
