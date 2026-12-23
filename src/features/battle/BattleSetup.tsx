@@ -1,11 +1,12 @@
-import { useId, useState, type ReactNode } from 'react'
+import { useState } from 'react'
 import { ENGINE_LEVELS, type LevelId } from '@/engine/levels'
 import { TIME_CONTROLS, type TimeControlId } from '@/hooks/useChessClock'
 import { Box, Button } from '@/components/UI'
 import Alert from '@/components/UI/Alert'
 import Notation from '@/components/UI/Notation'
-import { ToggleGroup, ToggleGroupItem } from '@/components/UI/ToggleGroup'
+import { ToggleGroupItem } from '@/components/UI/ToggleGroup'
 import type { Resume } from '@/features/battle/resume'
+import Setting from '@/features/battle/Setting'
 import { moveNumberIn } from '@/utils/notation'
 import type { BattleConfig, ColorChoice } from '@/features/battle/useBattleGame'
 import { LEVEL_TEXT } from '@/engine/levelText'
@@ -37,52 +38,6 @@ const COLOR_CHOICES: { value: ColorChoice; glyph?: string }[] = [
   { value: 'black', glyph: '♚' },
   { value: 'random' },
 ]
-
-/**
- * One setting: a heading, and the group of choices it names.
- *
- * The heading labels the group through aria-labelledby rather than merely
- * sitting above it. Before, a screen reader met three unnamed collections of
- * pressed buttons, and which setting it was in was prose beside them.
- */
-function Setting<T extends string>({
-  title,
-  value,
-  onChange,
-  className,
-  children,
-}: {
-  title: string
-  value: T
-  onChange: (value: T) => void
-  className?: string
-  children: ReactNode
-}) {
-  const headingId = useId()
-
-  return (
-    <div>
-      <h2 id={headingId} className="mb-3 text-kicker font-semibold uppercase">
-        {title}
-      </h2>
-      <ToggleGroup
-        type="single"
-        variant="plain"
-        value={value}
-        // A setting has no empty state, and Radix would give it one: pressing
-        // the option already on deselects it. The colour would become neither
-        // white nor black, and the game would start on whatever that means.
-        onValueChange={(next) => {
-          if (next) onChange(next as T)
-        }}
-        aria-labelledby={headingId}
-        className={className}
-      >
-        {children}
-      </ToggleGroup>
-    </div>
-  )
-}
 
 /**
  * Pre-game settings: level, colour and time control.
