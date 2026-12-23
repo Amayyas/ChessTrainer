@@ -279,9 +279,9 @@ describe('useCoachAnalysis when the engine refuses a position', () => {
     refused = new Set([game.history[0]!.after])
 
     const { result } = renderAnalysis(game)
-    // The last baseline sits far behind the refusal in the queue, so it is only
-    // reached if the refusal stopped blocking it.
-    await waitFor(() => expect(calls.get(baselines.at(-1)!)).toBeGreaterThan(0))
+    // The first move's baseline sits behind the refusal in the queue, so it is
+    // only reached if the refusal stopped blocking it.
+    await waitFor(() => expect(calls.get(baselines[0]!)).toBeGreaterThan(0))
 
     // Retried, since a refusal is usually transient — but not without end.
     expect(calls.get(game.history[0]!.after)).toBe(3)

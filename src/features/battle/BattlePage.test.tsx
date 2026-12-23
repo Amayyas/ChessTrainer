@@ -13,9 +13,9 @@ import { useProgressionStore } from '@/store/useProgressionStore'
 // The board and the move list are not what is under test, and the board pulls
 // in chessground; the page is checked around them.
 vi.mock('@/components/Board', () => ({
-  BlindBoard: () => <p>plateau masqué</p>,
+  BlindBoard: () => <p>board hidden</p>,
   BoardControls: () => null,
-  ChessBoard: () => <p>plateau dessiné</p>,
+  ChessBoard: () => <p>board drawn</p>,
   MoveHistory: () => null,
   MoveInput: () => null,
 }))
@@ -233,12 +233,12 @@ describe('BattlePage with a game left before its end', () => {
   })
 
   it('goes on with it, and counts it once won', async () => {
-    expect(await continueToAWin({})).toContain('plateau dessiné')
+    expect(await continueToAWin({})).toContain('board drawn')
     expect(recordBattle).toHaveBeenCalledOnce()
   })
 
   it('keeps the board hidden in a blindfold game', async () => {
-    expect(await continueToAWin({ blindfold: true })).toContain('plateau masqué')
+    expect(await continueToAWin({ blindfold: true })).toContain('board hidden')
   })
 
   it('still counts nothing for a practice game', async () => {
@@ -270,8 +270,8 @@ describe('BattlePage blindfold', () => {
 
   it('hides the board while the game is on, and says so in the header', async () => {
     await startBlind()
-    expect(screen.getByText('plateau masqué')).toBeInTheDocument()
-    expect(screen.queryByText('plateau dessiné')).not.toBeInTheDocument()
+    expect(screen.getByText('board hidden')).toBeInTheDocument()
+    expect(screen.queryByText('board drawn')).not.toBeInTheDocument()
     expect(screen.getByText(/· à l’aveugle/)).toBeInTheDocument()
   })
 
@@ -279,11 +279,11 @@ describe('BattlePage blindfold', () => {
     await startBlind()
     const peek = screen.getByRole('button', { name: 'Jeter un œil au plateau' })
     await userEvent.click(peek)
-    expect(screen.getByText('plateau dessiné')).toBeInTheDocument()
+    expect(screen.getByText('board drawn')).toBeInTheDocument()
     expect(peek).toHaveAttribute('aria-pressed', 'true')
 
     await userEvent.click(screen.getByRole('button', { name: 'Masquer le plateau' }))
-    expect(screen.getByText('plateau masqué')).toBeInTheDocument()
+    expect(screen.getByText('board hidden')).toBeInTheDocument()
   })
 
   it('shows the board once the game is over', async () => {
@@ -293,13 +293,13 @@ describe('BattlePage blindfold', () => {
       result: { outcome: 'loss', ending: 'resigned' },
     })
     view.rerender(page())
-    expect(screen.getByText('plateau dessiné')).toBeInTheDocument()
+    expect(screen.getByText('board drawn')).toBeInTheDocument()
     expect(screen.queryByRole('button', { name: /Jeter un œil/ })).not.toBeInTheDocument()
   })
 
   it('draws the board as usual when it was not hidden', () => {
     battle = playing()
     render(page())
-    expect(screen.getByText('plateau dessiné')).toBeInTheDocument()
+    expect(screen.getByText('board drawn')).toBeInTheDocument()
   })
 })

@@ -1,5 +1,6 @@
 import { Chess } from 'chess.js'
 import { describe, expect, it } from 'vitest'
+import { ENGINE_LEVELS } from '@/engine/levels'
 import type { SavedBattle, SavedCoachGame } from '@/store/savedGames'
 import { readSavedBattle, readSavedCoachGame } from '@/utils/readSavedGame'
 
@@ -36,7 +37,10 @@ describe('reading a saved game', () => {
 
   it.each([
     ['no game', null],
-    ['a level the ladder lacks', { ...battle, config: { ...battle.config, levelId: 9 } }],
+    [
+      'a level the ladder lacks',
+      { ...battle, config: { ...battle.config, levelId: ENGINE_LEVELS.length + 1 } },
+    ],
     ['a colour not drawn yet', { ...battle, config: { ...battle.config, colorChoice: 'random' } }],
     ['an unknown time control', { ...battle, config: { ...battle.config, timeControlId: 'x' } }],
     [

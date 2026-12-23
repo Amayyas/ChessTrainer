@@ -3,6 +3,7 @@ import userEvent from '@testing-library/user-event'
 import { describe, expect, it, vi } from 'vitest'
 import { ENGINE_LEVELS } from '@/engine/levels'
 import BattleSetup from '@/features/battle/BattleSetup'
+import { BATTLE_MESSAGES } from '@/features/battle/messages'
 import { TIME_CONTROLS } from '@/hooks/useChessClock'
 
 /**
@@ -118,7 +119,9 @@ describe('BattleSetup', () => {
       render(<BattleSetup onStart={vi.fn()} saved={saved} onContinue={onContinue} />)
       const section = screen.getByRole('region', { name: 'Partie en cours' })
       expect(section).toHaveTextContent(ENGINE_LEVELS[4]!.label)
-      expect(section).toHaveTextContent('avec les noirs, Rapide (10+5).')
+      expect(section).toHaveTextContent(
+        `avec les noirs, ${BATTLE_MESSAGES.fr.timeControls[saved.timeControlId]}.`,
+      )
       await userEvent.click(screen.getByRole('button', { name: 'Continuer cette partie' }))
       expect(onContinue).toHaveBeenCalledOnce()
     })
