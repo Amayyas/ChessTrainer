@@ -5,11 +5,14 @@ import { MemoryRouter } from 'react-router-dom'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { Chess } from 'chess.js'
 import CoachPage from '@/features/coach/CoachPage'
+import CoachSays from '@/features/coach/CoachSays'
+import type { Reason } from '@/features/coach/commentary'
 import GameSummary from '@/features/coach/GameSummary'
 import LichessImport from '@/features/coach/LichessImport'
 import { LichessImportError } from '@/features/coach/lichess'
 import { COACH_MESSAGES } from '@/features/coach/messages'
 import OpeningNote from '@/features/coach/OpeningNote'
+import type { Merit } from '@/features/coach/strategy'
 import { readOpening } from '@/features/coach/openings'
 import { SHARE_MESSAGES } from '@/features/share/messages'
 import ShareDiagram from '@/features/share/ShareDiagram'
@@ -135,6 +138,87 @@ describe.each(LOCALES)('The coach, in %s', (locale) => {
     expect(screen.getByText(locale === 'en' ? '0 inaccuracies' : '0 imprécision')).toBeVisible()
     expect(screen.getByText(locale === 'en' ? '1 mistake' : '1 erreur')).toBeVisible()
     expect(screen.getByText(locale === 'en' ? '2 blunders' : '2 gaffes')).toBeVisible()
+    check(container)
+  })
+
+  it('says every reason the coach can give, and the grade when it has none', () => {
+    const merits = [
+      { kind: 'castles' },
+      { kind: 'develops', piece: 'b' },
+      { kind: 'centre' },
+      { kind: 'passedPawn', square: 'd5' },
+      { kind: 'openFile', file: 'e' },
+    ] satisfies Merit[]
+    const trade = { won: { p: 2 }, lost: { q: 1, n: 1 } }
+    // Keyed by kind, so a reason added without a line here fails to compile.
+    const reasons: Record<Exclude<Reason['kind'], Merit['kind']>, Reason> = {
+      mates: { kind: 'mates' },
+      allowsMate: { kind: 'allowsMate', moves: 2 },
+      missesMate: { kind: 'missesMate', moves: 1 },
+      slowsMate: { kind: 'slowsMate', moves: 3 },
+      loses: { kind: 'loses', ...trade },
+      missesGain: { kind: 'missesGain', ...trade },
+      wins: { kind: 'wins', ...trade },
+      recaptures: { kind: 'recaptures' },
+      promotes: { kind: 'promotes' },
+      allowsPromotion: { kind: 'allowsPromotion' },
+      missesPromotion: { kind: 'missesPromotion' },
+      losesCastling: { kind: 'losesCastling' },
+      losesEdge: { kind: 'losesEdge' },
+      givesEdge: { kind: 'givesEdge' },
+      instead: { kind: 'instead', merit: { kind: 'castles' } },
+    }
+    const said = [
+      ...Object.values(reasons),
+      ...merits,
+      ...merits.map((merit): Reason => ({ kind: 'instead', merit })),
+    ].map((reason) => t.says.reason(reason))
+    for (const phrase of [...said, ...Object.values(t.says.unexplained)]) {
+      expect(phrase).toMatch(/^[A-ZÉ].*\.$/)
+      expect(phrase).not.toMatch(/undefined|\[object/)
+    }
+    checkPhrase([...said, ...Object.values(t.says.unexplained)].join(' '))
+    expect(t.says.reason(reasons.loses)).toBe(
+      locale === 'en'
+        ? 'This move loses a queen and a knight for two pawns.'
+        : 'Ce coup perd une dame et un cavalier contre deux pions.',
+    )
+  })
+
+  it('stops the game on a blunder, and names the better move only when asked', () => {
+    const decision = { takeBack: vi.fn(), showBest: vi.fn(), playOn: vi.fn() }
+    const says = (isBestShown: boolean) => (
+      <LocaleProvider locale={locale}>
+        <CoachSays
+          comment={{
+            san: 'Nxe5',
+            before: 'r1bqkbnr/pppp1ppp/2n5/4p3/4P3/5N2/PPPP1PPP/RNBQKB1R w KQkq - 2 3',
+            quality: 'blunder',
+            reason: { kind: 'loses', lost: { n: 1 }, won: { p: 1 } },
+            reply: 'Nxe5',
+            best: { san: 'Bb5', piece: 'b', from: 'f1', to: 'b5' },
+          }}
+          idle=""
+          isBestShown={isBestShown}
+          decision={decision}
+        />
+      </LocaleProvider>
+    )
+    const { container, rerender } = render(says(false))
+    const words = screen.getByRole('status')
+    expect(words).not.toHaveTextContent('b5')
+    fireEvent.click(screen.getByRole('button', { name: t.says.showBest }))
+    expect(decision.showBest).toHaveBeenCalledOnce()
+    check(container)
+
+    rerender(says(true))
+    expect(words).toHaveTextContent('b5')
+    expect(words).toHaveTextContent(`${t.hint.pieces.b}`)
+    expect(screen.queryByRole('button', { name: t.says.showBest })).not.toBeInTheDocument()
+    fireEvent.click(screen.getByRole('button', { name: t.says.takeBack }))
+    fireEvent.click(screen.getByRole('button', { name: t.says.playOn }))
+    expect(decision.takeBack).toHaveBeenCalledOnce()
+    expect(decision.playOn).toHaveBeenCalledOnce()
     check(container)
   })
 

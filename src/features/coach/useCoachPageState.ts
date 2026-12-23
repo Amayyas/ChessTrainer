@@ -1,9 +1,11 @@
 import { Chess } from 'chess.js'
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { useLocation } from 'react-router-dom'
-import type { LevelId } from '@/engine/levels'
+import { getLevel, type LevelId } from '@/engine/levels'
+import { useOpponent } from '@/engine/useOpponent'
 import type { Resume } from '@/features/battle/resume'
 import type { BattleOutcome } from '@/features/battle/useBattleGame'
+import { commentOn } from '@/features/coach/commentary'
 import { useCoachAnalysis } from '@/features/coach/useCoachAnalysis'
 import { useOpening } from '@/features/coach/useOpening'
 import { collectMistakes } from '@/features/puzzle/collectMistakes'
@@ -11,7 +13,13 @@ import { addMistakes } from '@/features/puzzle/mistakes'
 import { dayKey } from '@/features/puzzle/progress'
 import { useChessGame } from '@/hooks/useChessGame'
 import { useProgressionStore } from '@/store/useProgressionStore'
-import { createGame, describeStatus, type Color, type Square } from '@/utils/chess'
+import {
+  createGame,
+  describeStatus,
+  type Color,
+  type PieceSymbol,
+  type Square,
+} from '@/utils/chess'
 import type { Hint } from '@/components/HintList'
 import { COACH_MESSAGES } from '@/features/coach/messages'
 import { useLocale, useMessages } from '@/i18n/locale'
@@ -19,12 +27,16 @@ import { useLocale, useMessages } from '@/i18n/locale'
 /** How many hint steps there are: piece, origin square, then the move itself. */
 const MAX_HINT_LEVEL = 3
 
+/** The opponent offered first: it takes what it is given, and still errs. */
+const DEFAULT_LEVEL: LevelId = 2
+
 type CoachMode = 'game' | 'analysis'
 
 /**
  * Everything behind the Coach screen: the game, the engine analysis, and the
- * orchestration that used to sit inline in the page — mode and free-analysis
- * FEN, progressive hints, the move-by-move replay, the battle handed over for
+ * orchestration that used to sit inline in the page — the opponent and when it
+ * may answer, the coach's word on the last move, mode and free-analysis FEN,
+ * progressive hints, the move-by-move replay, the battle handed over for
  * review, and recording a finished game once. The component renders from what
  * this returns and holds no logic of its own.
  */
@@ -40,12 +52,22 @@ export function useCoachPageState() {
   // Best-move arrow is off by default (play your own move first) but available
   // on demand: the arrow is meant to be toggleable, not always on.
   const [showArrow, setShowArrow] = useState(false)
-  // "Partie" plays from the start; "Analyse libre" starts from a pasted FEN
-  // (play a full game against yourself, or analyse freely).
+  // 'game' plays one side against an opponent, with the coach commenting;
+  // 'analysis' moves both sides, from the start or from a pasted FEN.
   const [mode, setMode] = useState<CoachMode>('game')
   const [fenInput, setFenInput] = useState('')
   // Whether the pasted FEN was refused; said in the reader's language when shown.
   const [fenRefused, setFenRefused] = useState(false)
+
+  const [playerColor, setPlayerColor] = useState<Color>('w')
+  const [levelId, setLevelId] = useState<LevelId>(DEFAULT_LEVEL)
+  // Whether the opponent may move at all: a player who takes Black still has a
+  // level to choose before White's first move.
+  const [started, setStarted] = useState(false)
+  // The position of a poor move the player chose to play on from, and of one
+  // whose better move they asked to see. The next move played clears both.
+  const [acceptedFen, setAcceptedFen] = useState<string | null>(null)
+  const [revealedFen, setRevealedFen] = useState<string | null>(null)
 
   useEffect(() => setHintLevel(0), [game.fen])
 
@@ -93,7 +115,9 @@ export function useCoachPageState() {
           }
         : null
     if (game.loadPgn(handedOverPgn)) {
-      setMode('game')
+      // Free analysis, so that leaving the review does not find an opponent
+      // playing on in a game it was never part of.
+      setMode('analysis')
       setReplayPly(0)
     }
   }, [handedOverPgn, handedOver, game])
@@ -103,11 +127,14 @@ export function useCoachPageState() {
       if (next === mode) return
       setReplayPly(null)
       setFenRefused(false)
-      if (next === 'game') game.reset()
-      else setFenInput(game.fen)
+      if (next === 'game') {
+        game.reset()
+        setStarted(false)
+        setOrientation(playerColor === 'w' ? 'white' : 'black')
+      } else setFenInput(game.fen)
       setMode(next)
     },
-    [mode, game],
+    [mode, game, playerColor],
   )
 
   const loadFen = useCallback(() => {
@@ -131,6 +158,48 @@ export function useCoachPageState() {
   }, [game.history, game.fen])
 
   const inReplay = replayPly !== null
+
+  const isVersus = mode === 'game'
+  const lastIndex = game.history.length - 1
+  const last = game.history[lastIndex]
+  const isPlayerTurn = !isVersus || game.turn === playerColor
+  const isAwaited = isVersus && last?.color === playerColor && !game.status.isOver
+  const lastQuality = analysis.qualities[lastIndex] ?? null
+  /** The player's move is in, and the coach has not judged it yet. */
+  const isGrading =
+    isAwaited && lastQuality === null && last !== undefined && !analysis.hasGivenUpOn(last)
+  /**
+   * The coach stops the game on a mistake or a blunder, and the opponent waits
+   * for the player to take it back or play on. Worked out rather than stored,
+   * so no path can leave the game held with nothing to decide.
+   */
+  const isHolding =
+    isAwaited &&
+    (lastQuality === 'mistake' || lastQuality === 'blunder') &&
+    acceptedFen !== game.fen
+
+  const opponent = useOpponent(game, {
+    // After the coach's own engine: the second worker then finds the wasm in
+    // the cache rather than downloading it alongside the first.
+    enabled: isVersus && analysis.isReady,
+    level: getLevel(levelId),
+    color: playerColor === 'w' ? 'b' : 'w',
+    active: isVersus && started && !inReplay && !isGrading && !isHolding,
+  })
+  const resetOpponent = opponent.reset
+
+  const canPlay = !inReplay && !game.status.isOver && isPlayerTurn
+  const play = useCallback(
+    (from: Square, to: Square, promotion?: PieceSymbol) => {
+      if (!canPlay) return false
+      if (game.move(from, to, promotion) === null) return false
+      setStarted(true)
+      setAcceptedFen(null)
+      setRevealedFen(null)
+      return true
+    },
+    [canPlay, game],
+  )
   const viewFen = inReplay ? (plyFens[replayPly] ?? game.fen) : game.fen
   const insight = inReplay
     ? analysis.analysisAt(viewFen)
@@ -142,6 +211,29 @@ export function useCoachPageState() {
     [game.history, inReplay, replayPly],
   )
   const opening = useOpening(viewMoves)
+
+  // The move the coach speaks of: in review the one that led to the board, in a
+  // game the player's last, whether or not the opponent has answered it.
+  const spokenIndex = inReplay
+    ? replayPly - 1
+    : isVersus
+      ? last?.color === playerColor
+        ? lastIndex
+        : lastIndex - 1
+      : lastIndex
+  const { qualities, analysisAt, hasGivenUpOn } = analysis
+  const comment = useMemo(() => {
+    const move = game.history[spokenIndex]
+    const quality = qualities[spokenIndex]
+    if (!move || !quality) return null
+    // The engine's own move is graded the moment it is played, before the
+    // position it leads to is read: waiting for that says the comment once.
+    const isRead = analysisAt(move.after).eval !== null || move.san.includes('#')
+    if (!isRead && !hasGivenUpOn(move)) return null
+    return commentOn(move, quality, analysisAt, game.history[spokenIndex - 1])
+  }, [game.history, spokenIndex, qualities, analysisAt, hasGivenUpOn])
+  const spokenMove = game.history[spokenIndex]
+  const cannotJudge = comment === null && spokenMove !== undefined && hasGivenUpOn(spokenMove)
 
   /**
    * In review, the move on the board when the coach graded it a mistake or a
@@ -209,13 +301,14 @@ export function useCoachPageState() {
         : undefined,
     })
 
-    // Its mistakes become puzzles: the side played in a battle under review,
-    // both sides of a game played here, where both are the player's.
+    // Its mistakes become puzzles: the side played in a battle under review or
+    // against the opponent here, both in free analysis, where both are the
+    // player's.
     const fresh = collectMistakes(
       game.history,
       analysis.qualities,
       analysis.analysisAt,
-      new Set<Color>(review ? [review.color] : ['w', 'b']),
+      new Set<Color>(review ? [review.color] : isVersus ? [playerColor] : ['w', 'b']),
       new Date(),
       dayKey(),
     )
@@ -235,16 +328,32 @@ export function useCoachPageState() {
     analysis.analysisAt,
     recordCoachAnalysis,
     setPuzzleProgress,
+    isVersus,
+    playerColor,
   ])
 
-  const statusLabel = describeStatus(game.status, game.turn, locale)
+  const isCheckToAnswer = game.status.isCheck && isPlayerTurn && !game.status.isOver
+  const saysWhoseMove = isVersus && !inReplay && !game.status.isOver && !isCheckToAnswer
+  const statusLabel = !saysWhoseMove
+    ? describeStatus(game.status, game.turn, locale)
+    : isPlayerTurn
+      ? t.turn.yours
+      : isHolding
+        ? t.turn.decide
+        : isGrading
+          ? t.turn.grading
+          : started
+            ? t.turn.opponent
+            : t.turn.start
   const statusTone: 'ink' | 'alert' | 'muted' = game.status.isOver
     ? 'ink'
-    : game.status.isCheck
+    : isCheckToAnswer
       ? 'alert'
       : 'muted'
 
-  const showBestArrow = showArrow && insight.bestMove !== null && (inReplay || !game.status.isOver)
+  // At the player's turn only: the engine's move for the side to move is the
+  // opponent's otherwise, which is no advice.
+  const showBestArrow = showArrow && insight.bestMove !== null && (inReplay || canPlay)
   const arrows = showBestArrow
     ? ([[insight.bestMove!.from, insight.bestMove!.to]] as [Square, Square][])
     : undefined
@@ -287,7 +396,31 @@ export function useCoachPageState() {
     () => setHintLevel((level) => Math.min(MAX_HINT_LEVEL, level + 1)),
     [],
   )
-  const newGame = useCallback(() => game.reset(), [game])
+  const newGame = useCallback(() => {
+    game.reset()
+    resetOpponent()
+    setStarted(false)
+  }, [game, resetOpponent])
+  const chooseColor = useCallback((color: Color) => {
+    setPlayerColor(color)
+    setOrientation(color === 'w' ? 'white' : 'black')
+  }, [])
+  const startGame = useCallback(() => setStarted(true), [])
+
+  const canTakeBack = isVersus
+    ? game.history.some((move) => move.color === playerColor)
+    : game.history.length > 0
+  /** Back to the player's last turn: over the opponent's answer too, if it came. */
+  const takeBack = useCallback(() => {
+    if (!canTakeBack) return
+    if (isVersus && last?.color !== playerColor) game.undo()
+    game.undo()
+  }, [canTakeBack, isVersus, last, playerColor, game])
+  const playOn = useCallback(() => setAcceptedFen(game.fen), [game.fen])
+  const revealBest = useCallback(() => setRevealedFen(game.fen), [game.fen])
+
+  /** The opponent is loaded after the coach's engine, so one of them is down, not both. */
+  const retryEngines = () => (analysis.hasFailed ? analysis.retry() : opponent.retry())
   const enterReplay = useCallback(() => setReplayPly(lastPly), [lastPly])
   const exitReplay = useCallback(() => setReplayPly(null), [])
   const goToStart = useCallback(() => setReplayPly(0), [])
@@ -301,6 +434,31 @@ export function useCoachPageState() {
   return {
     game,
     analysis,
+
+    hasFailed: analysis.hasFailed || (isVersus && opponent.isStalled),
+    retryEngines,
+
+    playerColor,
+    chooseColor,
+    levelId,
+    setLevelId,
+    /** The opponent and the colour are still to be chosen. */
+    isSettingUp: isVersus && !inReplay && !started && game.history.length === 0,
+    startGame,
+
+    canPlay,
+    play,
+    canTakeBack,
+    takeBack,
+
+    comment,
+    /** The engine refused the move's positions for good: no comment will come. */
+    cannotJudge,
+    isHolding,
+    playOn,
+    /** The better move is shown at once, except where finding it is the exercise. */
+    isBestShown: !isHolding || revealedFen === game.fen,
+    revealBest,
 
     orientation,
     flipBoard,
@@ -317,6 +475,7 @@ export function useCoachPageState() {
 
     hintLevel,
     hintMessages,
+    canAskHint: canPlay,
     canRevealHint: analysis.isReady && hintLevel < MAX_HINT_LEVEL,
     revealHint,
     maxHintLevel: MAX_HINT_LEVEL,

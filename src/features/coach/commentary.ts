@@ -50,7 +50,7 @@ export interface Comment {
   reason: Reason | null
   /** The answer to fear, in English SAN, when it is what makes the move bad. */
   reply: string | null
-  /** The engine's move, when it is not the one played. */
+  /** The engine's move, for a move at fault. */
   best: BetterMove | null
 }
 
@@ -176,7 +176,6 @@ export function commentOn(
   const played = settledExchange(move, after.pv)
 
   if (!isFault(quality)) {
-    if (quality !== 'best' && best && best.san !== move.san) comment.best = betterMove(best)
     if (move.promotion) return { ...comment, reason: { kind: 'promotes' } }
     // Taking back what was just taken wins nothing overall.
     if (move.captured && previous?.captured && previous.to === move.to) {
