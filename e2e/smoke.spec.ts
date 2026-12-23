@@ -127,9 +127,50 @@ test('the landing’s diagram holds its squares before chessground arrives', asy
   await expect(page.locator('.cg-wrap piece').first()).toBeVisible({ timeout: 30_000 })
 })
 
+/** The coach's free analysis, where both sides are the player's and nobody answers. */
+async function openFreeAnalysis(page: Page) {
+  await page.goto('/coach')
+  await expect(page.locator('.cg-wrap piece').first()).toBeVisible({ timeout: 30_000 })
+  await page.getByRole('radio', { name: 'Analyse libre' }).click()
+}
+
+test('the coach’s opponent answers, and a mistake stops the game', async ({ page }) => {
+  await page.goto('/coach')
+  await expect(page.getByText('Coach prêt')).toBeVisible({ timeout: 30_000 })
+  const field = page.getByRole('textbox', { name: 'Jouer au clavier' })
+  const moves = page.getByTestId('move-history')
+  const coach = page.getByRole('region', { name: 'Le coach' })
+  const play = async (move: string) => {
+    await field.fill(move)
+    await field.press('Enter')
+  }
+
+  // 1.g4 is held: the opponent waits, and the coach says what it thinks.
+  await play('g4')
+  const takeBack = coach.getByRole('button', { name: 'Reprendre mon coup' })
+  await expect(takeBack).toBeVisible({ timeout: 30_000 })
+  await expect(coach.getByRole('status')).toContainText('1.g4')
+  await takeBack.click()
+  await expect(page.locator('.cg-wrap square.last-move:visible')).toHaveCount(0)
+  await expect(moves).toHaveCount(0)
+
+  // Played again and played on: Black answers, and it is the player's turn.
+  await play('g4')
+  await coach.getByRole('button', { name: 'Continuer quand même' }).click({ timeout: 30_000 })
+  await expect(page.getByText('À vous de jouer.')).toBeVisible({ timeout: 30_000 })
+  await expect(moves).toContainText(/g4\D+\S*[a-h][1-8]/)
+
+  // A sound move is answered without a word from the player.
+  await page.getByRole('button', { name: 'Nouvelle partie' }).click()
+  await play('e4')
+  await expect(page.getByText('À vous de jouer.')).toBeVisible({ timeout: 30_000 })
+  await expect(moves).toContainText(/e4\D+\S*[a-h][1-8]/)
+  await expect(takeBack).toHaveCount(0)
+})
+
 test('the coach boots the engine and shows the board', async ({ page }) => {
   await page.goto('/coach')
-  await expect(page.getByText('IA prête')).toBeVisible({ timeout: 30_000 })
+  await expect(page.getByText('Coach prêt')).toBeVisible({ timeout: 30_000 })
   await expect(page.getByRole('img', { name: 'Échiquier' })).toBeVisible()
   // Every piece of the starting position; chessground also keeps a hidden ghost
   // piece for dragging, which is not one.
@@ -195,8 +236,7 @@ test('a promotion taken back leaves the board playable', async ({ page }) => {
 })
 
 test('a square keeps its marks under the ones a selection adds', async ({ page }) => {
-  await page.goto('/coach')
-  await expect(page.locator('.cg-wrap piece').first()).toBeVisible({ timeout: 30_000 })
+  await openFreeAnalysis(page)
   const field = page.getByRole('textbox', { name: 'Jouer au clavier' })
   /** A square's computed style, found by the marks it carries. */
   const styleOf = (marks: string, property: 'backgroundColor' | 'boxShadow') =>
@@ -214,7 +254,6 @@ test('a square keeps its marks under the ones a selection adds', async ({ page }
   expect(await styleOf('.last-move.move-dest', 'backgroundColor')).not.toBe('rgba(0, 0, 0, 0)')
 
   // A king in check picked up shows the check's rule and the ring inside it.
-  await page.getByText('Analyse libre', { exact: true }).click()
   await page.getByLabel('Position de départ (FEN)').fill('4k3/8/8/8/8/8/4r3/4K3 w - - 0 1')
   await page.getByRole('button', { name: 'Charger' }).click()
   await clickSquare(page, 'e1')
@@ -225,8 +264,7 @@ test('a square keeps its marks under the ones a selection adds', async ({ page }
 
 test('the board reads to a screen reader: the position, then each move', async ({ page }) => {
   // chessground draws one picture; the words are what assistive technology has.
-  await page.goto('/coach')
-  await expect(page.locator('.cg-wrap piece').first()).toBeVisible({ timeout: 30_000 })
+  await openFreeAnalysis(page)
   const board = page.getByRole('img', { name: 'Échiquier' })
   await expect(board).toHaveAccessibleDescription(
     /^Blancs : Roi e1 ; Dame d1 .* Trait aux blancs\.$/,
@@ -241,8 +279,7 @@ test('the board reads to a screen reader: the position, then each move', async (
 
 test('a move typed into the field under the board is played on it', async ({ page }) => {
   // chessground answers the pointer alone; the field is the keyboard's way in.
-  await page.goto('/coach')
-  await expect(page.locator('.cg-wrap piece').first()).toBeVisible({ timeout: 30_000 })
+  await openFreeAnalysis(page)
   const field = page.getByRole('textbox', { name: 'Jouer au clavier' })
 
   await field.fill('e4')
@@ -471,7 +508,7 @@ test.describe('on a phone, while a slow page arrives', () => {
     // in view and be pushed off it by the page — 0.17 — and the coach's header
     // changed height when the engine came up.
     const shift = await shiftWhileArriving(page, '/coach', /\/assets\/CoachPage-[\w-]+\.js$/, () =>
-      expect(page.getByText('IA prête')).toBeVisible({ timeout: 30_000 }),
+      expect(page.getByText('Coach prêt')).toBeVisible({ timeout: 30_000 }),
     )
     expect(shift).toBeLessThan(0.001)
   })
