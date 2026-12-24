@@ -1,9 +1,12 @@
 # shellcheck shell=bash
-# Shared by rls-db.sh and gen-db-types.sh — source it, do not run it.
+# Shared by rls-db.sh, gen-db-types.sh and backup-lib.sh — source it, do not run
+# it.
 #
 # `pg_up <container-name> <host-port>` removes any old container of that name,
-# starts postgres:16-alpine, waits for the real server, and applies the
-# bootstrap plus every migration in the order a fresh Supabase project would.
+# starts postgres:17-alpine (production's major version), waits for the real
+# server, and applies the bootstrap plus every migration in the order a fresh
+# Supabase project would. It answers on this machine only: a backup loaded into it
+# holds real players' addresses.
 # The container is left running; the caller decides when to remove it.
 
 pg_up() {
@@ -14,7 +17,7 @@ pg_up() {
   docker rm -f "$name" >/dev/null 2>&1 || true
   docker run -d --name "$name" \
     -e POSTGRES_PASSWORD=test -e POSTGRES_DB=chesstrainer \
-    -p "$port":5432 postgres:16-alpine >/dev/null
+    -p "127.0.0.1:$port":5432 postgres:17-alpine >/dev/null
 
   # The default socket check passes against initdb's throwaway server moments
   # before it is torn down ("the database system is shutting down"). That server
@@ -36,12 +39,13 @@ pg_up() {
     return 1
   }
 
-  local file
+  # Each `drop … if exists` says what it did not find: only errors are news.
+  local file quiet='PGOPTIONS=-c client_min_messages=error'
   docker cp "$root/supabase/tests/bootstrap.sql" "$name":/tmp/apply.sql >/dev/null
-  docker exec -i "$name" psql -U postgres -d chesstrainer -v ON_ERROR_STOP=1 -q -f /tmp/apply.sql
+  docker exec -i -e "$quiet" "$name" psql -U postgres -d chesstrainer -v ON_ERROR_STOP=1 -q -f /tmp/apply.sql
   for file in "$root"/supabase/migrations/*.sql; do
     echo "applying $(basename "$file")"
     docker cp "$file" "$name":/tmp/apply.sql >/dev/null
-    docker exec -i "$name" psql -U postgres -d chesstrainer -v ON_ERROR_STOP=1 -q -f /tmp/apply.sql
+    docker exec -i -e "$quiet" "$name" psql -U postgres -d chesstrainer -v ON_ERROR_STOP=1 -q -f /tmp/apply.sql
   done
 }

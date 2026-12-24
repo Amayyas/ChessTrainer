@@ -124,7 +124,7 @@ jobs:
     # covers, so they are tested against a real Postgres rather than read.
     services:
       postgres:
-        image: postgres:16-alpine
+        image: postgres:17-alpine
         env:
           POSTGRES_PASSWORD: test
           POSTGRES_DB: chesstrainer
