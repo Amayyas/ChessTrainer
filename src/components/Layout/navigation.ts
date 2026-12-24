@@ -1,12 +1,16 @@
-import { ROUTES, type RoutePath } from '@/routes'
+import type { LAYOUT_MESSAGES } from '@/components/Layout/messages'
+import type { RouteKey } from '@/routes'
+
+/** A section's key in LAYOUT_MESSAGES, where its name and description are written. */
+export type SectionKey = keyof (typeof LAYOUT_MESSAGES)['fr']['sections']
 
 export interface NavItem {
-  path: RoutePath
-  label: string
+  /** The page it opens, at its address in the language being read. */
+  route: RouteKey
+  /** Its name, short name and description, in each language. */
+  section: SectionKey
   /** Unicode chess-piece glyph — avoids pulling in an icon dependency. */
   glyph: string
-  /** Read by screen readers in place of the glyph (accessibility). */
-  description: string
   /**
    * The mobile bottom bar exposes the dashboard and the 4 game modes, and
    * spends its sixth and last column on the button that opens the full menu.
@@ -17,62 +21,16 @@ export interface NavItem {
    * behind that sixth column, the profile included.
    */
   inBottomBar: boolean
-  /** Fallback for the bottom bar: at 375px an item only gets about 75px. */
-  shortLabel?: string
 }
 
 export const NAV_ITEMS: NavItem[] = [
-  {
-    path: ROUTES.dashboard,
-    label: 'Tableau de bord',
-    shortLabel: 'Tableau',
-    glyph: '♔',
-    description: 'Progression, défis du jour et activité récente',
-    inBottomBar: true,
-  },
-  {
-    path: ROUTES.coach,
-    label: 'Coach',
-    glyph: '♞',
-    description: 'Mode apprentissage avec IA',
-    inBottomBar: true,
-  },
-  {
-    path: ROUTES.battle,
-    label: 'Affrontement',
-    shortLabel: 'Duel',
-    glyph: '♜',
-    description: "Jouer contre l'IA",
-    inBottomBar: true,
-  },
-  {
-    path: ROUTES.puzzle,
-    label: 'Puzzle',
-    glyph: '♝',
-    description: 'Puzzles tactiques',
-    inBottomBar: true,
-  },
-  {
-    path: ROUTES.hunt,
-    label: 'Chasse',
-    glyph: '♟',
-    description: 'Mode arcade Chasse aux Pieces',
-    inBottomBar: true,
-  },
-  {
-    path: ROUTES.leaderboard,
-    label: 'Classement',
-    glyph: '♛',
-    description: 'Classement mondial',
-    inBottomBar: false,
-  },
-  {
-    path: ROUTES.profile,
-    label: 'Profil',
-    glyph: '♚',
-    description: 'Profil et progression',
-    inBottomBar: false,
-  },
+  { route: 'dashboard', section: 'dashboard', glyph: '♔', inBottomBar: true },
+  { route: 'coach', section: 'coach', glyph: '♞', inBottomBar: true },
+  { route: 'battle', section: 'battle', glyph: '♜', inBottomBar: true },
+  { route: 'puzzle', section: 'puzzle', glyph: '♝', inBottomBar: true },
+  { route: 'hunt', section: 'hunt', glyph: '♟', inBottomBar: true },
+  { route: 'leaderboard', section: 'leaderboard', glyph: '♛', inBottomBar: false },
+  { route: 'profile', section: 'profile', glyph: '♚', inBottomBar: false },
 ]
 
 export const BOTTOM_BAR_ITEMS = NAV_ITEMS.filter((item) => item.inBottomBar)

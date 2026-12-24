@@ -3,7 +3,7 @@ import userEvent from '@testing-library/user-event'
 import { MemoryRouter } from 'react-router-dom'
 import { describe, expect, it } from 'vitest'
 import App from '@/App'
-import { ROUTES } from '@/routes'
+import { PATHS, ROUTES } from '@/routes'
 
 /**
  * The bottom bar is the only navigation a phone gets: the masthead's section
@@ -72,5 +72,24 @@ describe('BottomBar', () => {
     // Navigating without closing would leave the menu covering the page it
     // just went to.
     expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
+  })
+
+  it('names the dashboard tab, in English, after the page it opens', async () => {
+    render(
+      <MemoryRouter initialEntries={[PATHS.en.dashboard]}>
+        <App />
+      </MemoryRouter>,
+    )
+    await screen.findByRole('heading', { level: 1 })
+
+    const bar = screen
+      .getAllByRole('navigation', { name: 'Main navigation' })
+      .find((element) => element.closest('header') === null)!
+    const tab = within(bar)
+      .getAllByRole('link')
+      .find((link) => link.getAttribute('href') === PATHS.en.dashboard)!
+    // Not "Home": the landing page is home, and this tab opens the dashboard.
+    // Seven letters at most fit a column at 320px.
+    expect(tab.querySelector('span:not(.sr-only):not([aria-hidden])')).toHaveTextContent(/^Stats$/)
   })
 })

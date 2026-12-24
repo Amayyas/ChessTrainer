@@ -11,7 +11,7 @@ import {
 } from '@/features/puzzle/usePuzzleRunner'
 import { useProgressionStore } from '@/store/useProgressionStore'
 
-const DEFAULT_DIFFICULTY: Difficulty = 'intermediaire'
+export const DEFAULT_DIFFICULTY: Difficulty = 'intermediaire'
 
 export interface UsePracticeSession extends PuzzleRunner {
   puzzle: Puzzle | null

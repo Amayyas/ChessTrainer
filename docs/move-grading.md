@@ -121,6 +121,34 @@ half-analysed game must not feed the player's statistics.
 When a complete review is of a battle game, the player's accuracy feeds
 `battleAccuracy` and the accuracy history in the progression store.
 
+## What the coach says
+
+The grade says how much a move cost; the sentence beside it says why.
+[`commentary.ts`](../src/features/coach/commentary.ts) works that out from the
+engine's own lines, already in the cache, and returns a code that the page puts
+into the reader's language. No generative model is involved. The first reason
+that holds is the one given:
+
+1. a mate delivered, allowed or missed;
+2. material: the pieces that change hands in the line the engine expects, read
+   where the exchange settles, and only the part the best move would not have
+   lost as well;
+3. a theme, from [`strategy.ts`](../src/features/coach/strategy.ts): castling
+   thrown away, a piece brought out, a pawn in the center, a passed pawn, a rook
+   on an open file;
+4. otherwise nothing concrete, and a sentence that claims no more than the grade.
+
+A fault is only named when the best move did not share it. And a theme is only
+kept when it tells poor moves from sound ones:
+[`measure-coach-themes.mjs`](../scripts/measure-coach-themes.mjs) plays games
+between weak levels and counts. Doubled and isolated pawns, an early queen, a
+piece moved twice and a king's cover opened were written, came out about as
+often on good moves as on bad, and were removed. Run it before adding one.
+
+On a mistake or a blunder of the player's, the game is held until they take the
+move back or play on. A position the engine refuses for good (`hasGivenUpOn`)
+never holds it: the opponent answers a move that will not be graded.
+
 ## Changing the model
 
 - Change a threshold in `classifyMove` and this page in the same commit; the

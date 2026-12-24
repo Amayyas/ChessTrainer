@@ -1,7 +1,7 @@
 import { useEffect, useRef } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { authLinkType } from '@/lib/supabase'
-import { ROUTES } from '@/routes'
+import { usePaths } from '@/i18n/paths'
 import { useAuthStore } from '@/store/useAuthStore'
 
 /**
@@ -18,6 +18,7 @@ import { useAuthStore } from '@/store/useAuthStore'
  * was dropped.
  */
 export default function AuthLinkLanding() {
+  const paths = usePaths()
   const navigate = useNavigate()
   const isReady = useAuthStore((state) => state.isReady)
   // Once only: the visitor is free to navigate away afterwards, and a second
@@ -27,10 +28,10 @@ export default function AuthLinkLanding() {
   useEffect(() => {
     if (!isReady || handled.current || !authLinkType) return
     handled.current = true
-    navigate(authLinkType === 'recovery' ? ROUTES.resetPassword : ROUTES.profile, {
+    navigate(authLinkType === 'recovery' ? paths.resetPassword : paths.profile, {
       replace: true,
     })
-  }, [isReady, navigate])
+  }, [isReady, navigate, paths])
 
   return null
 }

@@ -161,7 +161,21 @@ repository is being worked on.
   ones are written into the bundle at build time, so changing one means
   rebuilding — which is a deploy.
 - **Supabase:** the Site URL and the Redirect URLs, matched exactly — a deployed
-  address missing from them fails every sign-in.
+  address missing from them fails every sign-in. Each page an email or Google
+  sends a player back to is listed in both languages: the profile and the new
+  password page, French at the root and English under `/en/`. An English one
+  missing falls back to the Site URL, which lands the player on the French
+  page. The auth email templates are pasted into the dashboard from
+  `supabase/templates/`, with their subjects from `supabase/config.toml`.
+- **Supabase's custom SMTP** (Authentication > Emails > SMTP Settings): the auth
+  mail goes out through the `contact@chesstrainer.fr` mailbox, on
+  `smtp.mail.ovh.net`, port 465. The sender address has to be the mailbox's own.
+  Changing the mailbox password means entering the new one here, or no
+  confirmation or password reset is sent. Turning custom SMTP off goes back to
+  Supabase's built-in service, which
+  [its documentation](https://supabase.com/docs/guides/auth/auth-smtp) reserves
+  for testing: it writes only to the project team's addresses, a couple of
+  messages an hour, and on this project's plan it locks the templates.
 - **GitHub:** branch protection on `main` and its required checks, matched by
   name; the `RELEASE_PLEASE_TOKEN`, `SUPABASE_URL` and `SUPABASE_ANON_KEY`
   secrets.

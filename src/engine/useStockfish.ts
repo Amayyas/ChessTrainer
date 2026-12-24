@@ -36,7 +36,8 @@ export function useStockfish({
   const engineRef = useRef<StockfishEngine | null>(null)
   const [isReady, setIsReady] = useState(false)
   const [hasFailed, setHasFailed] = useState(false)
-  const [isAnalyzing, setIsAnalyzing] = useState(false)
+  /** Searches still running: the coach can start one before the last has answered. */
+  const [searches, setSearches] = useState(0)
   /** Bumped on every mount of the engine, so a late answer from an old one is ignored. */
   const mounted = useRef(0)
 
@@ -71,6 +72,7 @@ export function useStockfish({
       engineRef.current = null
       setIsReady(false)
       setHasFailed(false)
+      setSearches(0)
     }
   }, [enabled, load])
 
@@ -85,7 +87,7 @@ export function useStockfish({
       if (!engine) return null
 
       const mount = mounted.current
-      setIsAnalyzing(true)
+      setSearches((n) => n + 1)
       try {
         try {
           // Resolves at once while the worker lives. After a timeout recycled
@@ -103,7 +105,8 @@ export function useStockfish({
       } catch {
         return null
       } finally {
-        setIsAnalyzing(false)
+        // A search from a disposed engine was already cleared by the cleanup.
+        if (mounted.current === mount) setSearches((n) => n - 1)
       }
     },
     [depth],
@@ -113,5 +116,5 @@ export function useStockfish({
     await engineRef.current?.configureLevel(level)
   }, [])
 
-  return { isReady, hasFailed, retry, isAnalyzing, analyze, configureLevel }
+  return { isReady, hasFailed, retry, isAnalyzing: searches > 0, analyze, configureLevel }
 }

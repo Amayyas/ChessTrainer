@@ -1,5 +1,7 @@
 import Button from '@/components/UI/Button'
 import { useBoardStore } from '@/store/useBoardStore'
+import { BOARD_MESSAGES } from '@/components/Board/messages'
+import { useMessages } from '@/i18n/locale'
 import { cn } from '@/utils/cn'
 
 /**
@@ -9,6 +11,7 @@ import { cn } from '@/utils/cn'
  * squares are plain, as a printed form is ticked.
  */
 export default function SquaresToggle({ className }: { className?: string }) {
+  const t = useMessages(BOARD_MESSAGES)
   const plain = useBoardStore((state) => state.squares === 'plain')
   const setSquares = useBoardStore((state) => state.setSquares)
   return (
@@ -29,7 +32,7 @@ export default function SquaresToggle({ className }: { className?: string }) {
           </svg>
         )}
       </span>
-      Cases unies
+      {t.plainSquares}
     </Button>
   )
 }

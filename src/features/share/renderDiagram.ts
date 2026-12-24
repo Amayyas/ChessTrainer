@@ -1,3 +1,5 @@
+import type { Locale } from '@/i18n/locale'
+import { SHARE_MESSAGES } from '@/features/share/messages'
 import { squaresSvg } from '@/components/Board/boardTheme'
 import { brand, fonts, newsprint } from '@/lib/design-tokens'
 import type { Color } from '@/utils/chess'
@@ -78,7 +80,11 @@ export interface DiagramRequest {
  * pieces — its caption in the column's words, and where to find the site.
  * Always the day edition: a picture sent away is printed on paper.
  */
-export async function renderDiagram({ fen, orientation, lastMove }: DiagramRequest): Promise<Blob> {
+export async function renderDiagram(
+  { fen, orientation, lastMove }: DiagramRequest,
+  locale: Locale,
+): Promise<Blob> {
+  const words = SHARE_MESSAGES[locale]
   const canvas = document.createElement('canvas')
   canvas.width = WIDTH
   canvas.height = HEIGHT
@@ -86,7 +92,7 @@ export async function renderDiagram({ fen, orientation, lastMove }: DiagramReque
   if (!ctx) throw new Error('no 2D canvas here')
 
   const layout = diagramLayout(fen, orientation)
-  const caption = diagramCaption(fen, lastMove)
+  const caption = diagramCaption(fen, lastMove, locale)
   const squares = `data:image/svg+xml,${encodeURIComponent(squaresSvg('hatched'))}`
   const names = [...new Set(layout.pieces.map((placed) => placed.piece))]
   // Settled, not all-or-nothing: a face that will not load leaves the text in
@@ -135,12 +141,12 @@ export async function renderDiagram({ fen, orientation, lastMove }: DiagramReque
   ctx.textBaseline = 'alphabetic'
   const italic = `italic 400 38px ${SERIF}`
   const runs: Run[] = [
-    { text: 'Diagramme', font: `700 38px ${SERIF}` },
+    { text: words.diagram, font: `700 38px ${SERIF}` },
     { text: ' · ', font: `400 38px ${SERIF}` },
     { text: caption.sentence, font: italic },
   ]
   if (caption.lastMove) {
-    runs.push({ text: ` Après ${caption.lastMove.number}`, font: italic })
+    runs.push({ text: ` ${words.after} ${caption.lastMove.number}`, font: italic })
     for (const part of notationParts(caption.lastMove.san)) {
       runs.push(
         'piece' in part

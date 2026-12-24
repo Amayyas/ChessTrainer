@@ -2,16 +2,30 @@ import { useState } from 'react'
 import { BoardControls, ChessBoard, MoveInput } from '@/components/Board'
 import { Box, Button, PageHeader, Tag } from '@/components/UI'
 import StatusLine from '@/components/UI/StatusLine'
-import { ENDGAMES, GOAL_LABELS, type Endgame } from '@/features/puzzle/endgames'
-import { HOLD_MOVES, useEndgameSession } from '@/features/puzzle/useEndgameSession'
+import { ENDGAMES, type Endgame } from '@/features/puzzle/endgames'
+import { PUZZLE_MESSAGES } from '@/features/puzzle/messages'
+import { HOLD_MOVES, useEndgameSession, type Verdict } from '@/features/puzzle/useEndgameSession'
 import { useProgressionStore } from '@/store/useProgressionStore'
 import { describeStatus } from '@/utils/chess'
 import { cn } from '@/utils/cn'
+import { useLocale, useMessages } from '@/i18n/locale'
 
 const PANEL_HEAD = 'text-kicker font-semibold uppercase'
 
-/** The side the player takes, as the column names it. */
-const SIDES = { w: 'les blancs', b: 'les noirs' } as const
+type EndgameText = (typeof PUZZLE_MESSAGES)['fr']['endgames']
+
+/** How the endgame ended, in the reader's language. */
+function endingText(t: EndgameText, verdict: Verdict): string {
+  switch (verdict.ending) {
+    case 'draw-held':
+    case 'draw-thrown':
+      return t.endings[verdict.ending](t.draws[verdict.draw ?? 'draw'])
+    case 'moves-held':
+      return t.endings['moves-held'](HOLD_MOVES)
+    default:
+      return t.endings[verdict.ending]()
+  }
+}
 
 /** The list: each endgame, its goal, and whether it is mastered. */
 function EndgameList({
@@ -22,12 +36,11 @@ function EndgameList({
   onChoose: (endgame: Endgame) => void
 }) {
   const count = ENDGAMES.filter((endgame) => mastered.includes(endgame.id)).length
+  const text = useMessages(PUZZLE_MESSAGES)
+  const t = text.endgames
   return (
     <div>
-      <PageHeader
-        title="Puzzles"
-        subtitle={`Finales à connaître — ${count} sur ${ENDGAMES.length} maîtrisée${count > 1 ? 's' : ''}.`}
-      />
+      <PageHeader title={text.title} subtitle={t.listSubtitle(count, ENDGAMES.length)} />
       <ol className="mx-auto flex max-w-2xl flex-col">
         {ENDGAMES.map((endgame) => {
           const isMastered = mastered.includes(endgame.id)
@@ -40,15 +53,11 @@ function EndgameList({
               >
                 <span>
                   <span className="block text-heading transition-colors group-hover:text-rubric">
-                    {endgame.title}
+                    {t.text[endgame.id]?.title}
                   </span>
-                  <span className="text-caption italic text-ink-soft">
-                    {GOAL_LABELS[endgame.goal]}
-                  </span>
+                  <span className="text-caption italic text-ink-soft">{t.goals[endgame.goal]}</span>
                 </span>
-                <Tag tone={isMastered ? 'ink' : 'muted'}>
-                  {isMastered ? 'Maîtrisée' : 'À travailler'}
-                </Tag>
+                <Tag tone={isMastered ? 'ink' : 'muted'}>{isMastered ? t.mastered : t.toWork}</Tag>
               </button>
             </li>
           )
@@ -61,6 +70,10 @@ function EndgameList({
 /** One endgame on the board, against the engine. */
 function EndgameBoard({ endgame, onBack }: { endgame: Endgame; onBack: () => void }) {
   const session = useEndgameSession(endgame)
+  const locale = useLocale()
+  const text = useMessages(PUZZLE_MESSAGES)
+  const t = text.endgames
+  const words = t.text[endgame.id]
   const { game, player, status } = session
   const playing = status === 'playing'
   const yourTurn = playing && game.turn === player && !session.isThinking
@@ -68,15 +81,15 @@ function EndgameBoard({ endgame, onBack }: { endgame: Endgame; onBack: () => voi
   return (
     <div>
       <PageHeader
-        title="Puzzles"
-        subtitle={endgame.title}
+        title={text.title}
+        subtitle={words?.title}
         actions={
           <StatusLine busy={session.isThinking || !session.isEngineReady}>
             {!session.isEngineReady
-              ? 'Chargement de l’IA…'
+              ? t.loadingEngine
               : session.isThinking
-                ? 'L’IA réfléchit…'
-                : describeStatus(game.status, game.turn)}
+                ? t.thinking
+                : describeStatus(game.status, game.turn, locale)}
           </StatusLine>
         }
       />
@@ -102,46 +115,46 @@ function EndgameBoard({ endgame, onBack }: { endgame: Endgame; onBack: () => voi
               onMove={session.playerMove}
               getLegalTargets={game.getLegalTargets}
               isPromotion={game.isPromotion}
-              idleMessage={playing ? 'Ce n’est pas à vous de jouer.' : 'La finale est terminée.'}
+              idleMessage={playing ? t.notYourTurn : t.over}
             />
           </BoardControls>
         </div>
 
         <div className="flex flex-col gap-[22px] lg:border-l lg:border-ink/30 lg:pl-11">
           <div>
-            <h2 className={PANEL_HEAD}>Objectif</h2>
+            <h2 className={PANEL_HEAD}>{t.goalHeading}</h2>
             <p className="mt-1 text-body">
-              Vous jouez {SIDES[player]}. {GOAL_LABELS[endgame.goal]}
-              {endgame.goal === 'hold' ? ` pendant ${HOLD_MOVES} coups` : ''}, contre l’IA à pleine
-              force.
+              {t.goal(player, t.goals[endgame.goal], endgame.goal === 'hold' ? HOLD_MOVES : null)}
             </p>
             {endgame.goal === 'hold' && playing && (
               <p className="mt-1 text-caption italic text-ink-soft">
-                Coups tenus : {Math.min(session.playerMoves, HOLD_MOVES)} / {HOLD_MOVES}
+                {t.held(Math.min(session.playerMoves, HOLD_MOVES), HOLD_MOVES)}
               </p>
             )}
           </div>
 
           <Box className="px-[22px] pb-4 pt-5">
-            <h2 className={cn(PANEL_HEAD, 'mb-2')}>Le principe</h2>
-            <p className="text-caption">{endgame.principle}</p>
+            <h2 className={cn(PANEL_HEAD, 'mb-2')}>{t.principle}</h2>
+            <p className="text-caption">{words?.principle}</p>
           </Box>
 
           {!playing && (
             <div role="status" className="flex flex-col items-start gap-2">
               <Tag tone={status === 'won' ? 'ink' : 'alert'}>
-                {status === 'won' ? 'Finale maîtrisée' : 'Pas encore'}
+                {status === 'won' ? t.masteredTag : t.notYet}
               </Tag>
-              <p className="text-body italic">{session.message}</p>
+              <p className="text-body italic">
+                {session.verdict && endingText(t, session.verdict)}
+              </p>
             </div>
           )}
 
           <div className="flex flex-wrap gap-2.5">
             <Button size="sm" variant={playing ? 'secondary' : 'primary'} onClick={session.restart}>
-              {playing ? 'Recommencer' : 'Rejouer cette finale'}
+              {playing ? t.restart : t.replay}
             </Button>
             <Button size="sm" variant="quiet" onClick={onBack}>
-              Toutes les finales
+              {t.all}
             </Button>
           </div>
         </div>

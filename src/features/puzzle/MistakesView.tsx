@@ -9,9 +9,12 @@ import { dayKey } from '@/features/puzzle/progress'
 import { useMistakeSession } from '@/features/puzzle/useMistakeSession'
 import { useProgressionStore } from '@/store/useProgressionStore'
 import type { Square } from '@/utils/chess'
+import { PUZZLE_MESSAGES } from '@/features/puzzle/messages'
+import { useLocale, useMessages } from '@/i18n/locale'
+import { formatDate } from '@/utils/format'
 
 const PANEL_HEAD = 'text-kicker font-semibold uppercase'
-const DAY = new Intl.DateTimeFormat('fr-FR', { day: 'numeric', month: 'long' })
+const DAY: Intl.DateTimeFormatOptions = { day: 'numeric', month: 'long' }
 
 /** A move's number in the score, from the position it is played in: "12." or "12…". */
 function numberIn(fen: string): string {
@@ -32,26 +35,17 @@ function sanOf(fen: string, uci: string): string | null {
   }
 }
 
-const VERDICTS = {
-  right: {
-    tone: 'ink',
-    label: 'Bien trouvé',
-    text: 'Ce coup tient la position. À revoir plus tard.',
-  },
-  wrong: { tone: 'alert', label: 'Pas encore', text: 'Ce coup perd encore trop. À revoir demain.' },
-  unchecked: {
-    tone: 'muted',
-    label: 'Non vérifié',
-    text: 'L’IA n’a pas pu juger ce coup. Cette erreur reste à revoir.',
-  },
-} as const
+const VERDICT_TONES = { right: 'ink', wrong: 'alert', unchecked: 'muted' } as const
 
 function MistakeBoard({ puzzle, onNext }: { puzzle: MistakePuzzle; onNext: () => void }) {
   const session = useMistakeSession(puzzle)
+  const t = useMessages(PUZZLE_MESSAGES).mistakes
   const side = puzzle.fen.split(' ')[1] === 'b' ? 'b' : 'w'
   const solving = session.status === 'solving'
   const verdict =
-    session.status === 'solving' || session.status === 'checking' ? null : VERDICTS[session.status]
+    session.status === 'solving' || session.status === 'checking'
+      ? null
+      : { tone: VERDICT_TONES[session.status], ...t.verdicts[session.status] }
   const decided = verdict !== null
   const best = [puzzle.best.slice(0, 2), puzzle.best.slice(2, 4)] as [Square, Square]
   const bestSan = sanOf(puzzle.fen, puzzle.best)
@@ -77,23 +71,24 @@ function MistakeBoard({ puzzle, onNext }: { puzzle: MistakePuzzle; onNext: () =>
             onMove={session.attempt}
             getLegalTargets={session.getLegalTargets}
             isPromotion={session.isPromotion}
-            idleMessage="Réponse jouée."
+            idleMessage={t.answered}
           />
         </BoardControls>
       </div>
 
       <div className="flex flex-col gap-[22px] lg:border-l lg:border-ink/30 lg:pl-11">
         <div>
-          <h2 className={PANEL_HEAD}>Votre erreur</h2>
+          <h2 className={PANEL_HEAD}>{t.heading}</h2>
           <p className="mt-1 text-body">
-            Dans cette position, vous aviez joué {numberIn(puzzle.fen)}
-            <Notation san={puzzle.played} />. Trouvez mieux.
+            {t.playedBefore(numberIn(puzzle.fen))}
+            <Notation san={puzzle.played} />
+            {t.playedAfter}
           </p>
         </div>
 
         <div role="status" className="flex flex-col items-start gap-2">
           {session.status === 'checking' && (
-            <p className="text-caption italic text-ink-soft">L’IA examine votre coup…</p>
+            <p className="text-caption italic text-ink-soft">{t.checking}</p>
           )}
           {verdict && (
             <>
@@ -101,9 +96,9 @@ function MistakeBoard({ puzzle, onNext }: { puzzle: MistakePuzzle; onNext: () =>
               <p className="text-body italic">{verdict.text}</p>
               {session.status === 'wrong' && (
                 <p className="text-caption">
-                  Le coup de l’IA : {numberIn(puzzle.fen)}
-                  {bestSan ? <Notation san={bestSan} /> : `${best[0]}–${best[1]}`}, fléché sur le
-                  plateau.
+                  {t.engineMove(numberIn(puzzle.fen))}
+                  {bestSan ? <Notation san={bestSan} /> : `${best[0]}–${best[1]}`}
+                  {t.arrowed}
                 </p>
               )}
             </>
@@ -113,7 +108,7 @@ function MistakeBoard({ puzzle, onNext }: { puzzle: MistakePuzzle; onNext: () =>
         {decided && (
           <div>
             <Button size="sm" onClick={onNext}>
-              Erreur suivante
+              {t.next}
             </Button>
           </div>
         )}
@@ -128,6 +123,9 @@ function MistakeBoard({ puzzle, onNext }: { puzzle: MistakePuzzle; onNext: () =>
  * off today's list.
  */
 export default function MistakesView() {
+  const locale = useLocale()
+  const text = useMessages(PUZZLE_MESSAGES)
+  const t = text.mistakes
   const mistakes = useProgressionStore((state) => state.puzzleProgress.mistakes)
   const due = duePuzzles(mistakes, dayKey()).filter(isPlayable)
   const [current, setCurrent] = useState<MistakePuzzle | null>(null)
@@ -137,21 +135,18 @@ export default function MistakesView() {
   // its verdict is seen.
   if (shown && current === null) setCurrent(shown)
 
-  const subtitle =
-    mistakes.length === 0
-      ? 'Mes erreurs — aucune pour l’instant.'
-      : `Mes erreurs — ${due.length} à revoir aujourd’hui, ${mistakes.length} en tout.`
+  const subtitle = mistakes.length === 0 ? t.none : t.count(due.length, mistakes.length)
 
   if (!shown) {
     const next = [...mistakes].sort((a, b) => a.due.localeCompare(b.due))[0]
     return (
       <div>
-        <PageHeader title="Puzzles" subtitle={subtitle} />
+        <PageHeader title={text.title} subtitle={subtitle} />
         <Box className="mx-auto max-w-xl">
           <p className="text-body">
             {mistakes.length === 0
-              ? 'Les erreurs et les gaffes que le Coach relève dans vos parties analysées arrivent ici, pour être rejouées jusqu’à ce que le bon coup vienne tout seul.'
-              : `Rien à revoir aujourd’hui. Prochaine erreur à revoir le ${DAY.format(new Date(`${next!.due}T12:00:00`))}.`}
+              ? t.empty
+              : t.nothingToday(formatDate(`${next!.due}T12:00:00`, locale, DAY))}
           </p>
         </Box>
       </div>
@@ -160,7 +155,7 @@ export default function MistakesView() {
 
   return (
     <div>
-      <PageHeader title="Puzzles" subtitle={subtitle} />
+      <PageHeader title={text.title} subtitle={subtitle} />
       <MistakeBoard
         key={shown.id}
         puzzle={shown}

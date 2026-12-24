@@ -310,18 +310,3 @@ export function huntPlacement(
 
 /** Points a captured enemy is worth, before the combo multiplier. */
 export const CAPTURE_VALUE: Record<EnemyType, number> = { p: 10, n: 30, b: 30, r: 50, q: 90 }
-
-export const CHAMPION_LABELS: Record<ChampionType, string> = {
-  q: 'Dame',
-  r: 'Tour',
-  b: 'Fou',
-  n: 'Cavalier',
-}
-
-/** Movement description shown on the champion picker. */
-export const CHAMPION_DESCRIPTIONS: Record<ChampionType, string> = {
-  q: 'Se déplace en ligne droite et en diagonale, sur toute la longueur du plateau.',
-  r: 'Se déplace en ligne droite, horizontalement et verticalement.',
-  b: 'Se déplace en diagonale, et reste donc sur ses cases de départ.',
-  n: 'Saute en L : deux cases puis une, en passant par-dessus les autres pièces.',
-}

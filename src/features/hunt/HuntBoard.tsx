@@ -9,6 +9,8 @@ import { durations } from '@/lib/design-tokens'
 import { useBoardStore } from '@/store/useBoardStore'
 import { huntPlacement, type ChampionType, type EnemyType } from '@/features/hunt/board'
 import { describeHunt, describeTaken, describeThreats } from '@/utils/describeBoard'
+import { BOARD_MESSAGES } from '@/components/Board/messages'
+import { useLocale, useMessages } from '@/i18n/locale'
 
 export interface HuntBoardProps {
   champion: ChampionType
@@ -110,14 +112,17 @@ export default function HuntBoard({
   // The board in words for a screen reader: the round as the description, and
   // what cannot wait in a live region — the danger the moment an enemy can take
   // the champion, and the champion taken when it was.
+  const locale = useLocale()
+  const t = useMessages(BOARD_MESSAGES)
   const describedBy = useId()
   const description = useMemo(
-    () => describeHunt(champion, championSquare, enemies, threats),
-    [champion, championSquare, enemies, threats],
+    () => describeHunt(champion, championSquare, enemies, threats, locale),
+    [champion, championSquare, enemies, threats, locale],
   )
   const urgent = useMemo(
-    () => (championSquare ? describeThreats(enemies, threats) : describeTaken(champion)),
-    [champion, championSquare, enemies, threats],
+    () =>
+      championSquare ? describeThreats(enemies, threats, locale) : describeTaken(champion, locale),
+    [champion, championSquare, enemies, threats, locale],
   )
   const said = useAlert(urgent, championSquare)
 
@@ -126,7 +131,7 @@ export default function HuntBoard({
       <div
         ref={wrapRef}
         role="img"
-        aria-label="Échiquier"
+        aria-label={t.board}
         aria-describedby={describedBy}
         className="cg-wrap"
       />

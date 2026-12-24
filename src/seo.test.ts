@@ -1,14 +1,17 @@
 import { readFileSync } from 'node:fs'
 import { resolve } from 'node:path'
 import { describe, expect, it } from 'vitest'
-import { ROUTES } from '@/routes'
-import { INDEXABLE_ROUTES, PAGE_META, llmsTxt, withRouteHead } from '@/seo'
+import { LOCALES } from '@/i18n/locale'
+import { PATHS, ROUTES, type RouteKey } from '@/routes'
+import { INDEXABLE_ROUTES, PAGE_META, llmsTxt, metaOf, withRouteHead } from '@/seo'
+import { frenchIn } from '@/test/frenchIn'
 
 describe('PAGE_META', () => {
   it('covers every route', () => {
     // A route added without an entry here would serve the home page's title and
     // never reach the sitemap, and nothing else would notice.
-    expect(Object.keys(PAGE_META).sort()).toEqual(Object.values(ROUTES).sort())
+    const everyAddress = LOCALES.flatMap((locale) => Object.values(PATHS[locale]))
+    expect(Object.keys(PAGE_META).sort()).toEqual(everyAddress.sort())
   })
 
   it('gives every page a distinct title', () => {
@@ -68,7 +71,7 @@ describe('withRouteHead', () => {
     // og:url and no canonical, so every deep route read as a copy of '/'.
     for (const route of INDEXABLE_ROUTES) {
       const html = withRouteHead(template, route, `${SITE}/`)
-      const escaped = PAGE_META[route].title.replace(/&/g, '&amp;')
+      const escaped = PAGE_META[route]!.title.replace(/&/g, '&amp;')
       expect(head(html)).toEqual({
         title: escaped,
         ogUrl: `${SITE}${route}`,
@@ -83,7 +86,7 @@ describe('withRouteHead', () => {
       .join('')
     const html = withRouteHead(bare, ROUTES.battle, '')
     expect(head(html)).toEqual({
-      title: PAGE_META[ROUTES.battle].title,
+      title: PAGE_META[ROUTES.battle]!.title,
       // Whatever the template says, unchanged.
       ogUrl: head(bare).ogUrl,
       canonicals: [],
@@ -118,20 +121,78 @@ describe('llmsTxt', () => {
     )
     for (const [, title, url] of links) {
       const path = url!.replace('https://example.org', '') as keyof typeof PAGE_META
-      expect(PAGE_META[path].title).toContain(title!)
+      expect(PAGE_META[path]!.title).toContain(title!)
     }
   })
 
   it('escapes a bracket in a title, which would end the link early, and a backslash', () => {
     // An unescaped backslash before the closing bracket would escape the bracket.
-    const title = PAGE_META[INDEXABLE_ROUTES[1]!].title
-    PAGE_META[INDEXABLE_ROUTES[1]!].title = 'Openings [beta] \\'
+    const title = PAGE_META[INDEXABLE_ROUTES[1]!]!.title
+    PAGE_META[INDEXABLE_ROUTES[1]!]!.title = 'Openings [beta] \\'
     try {
       expect(llmsTxt('https://example.org', 'A summary.')).toContain(
         '- [Openings \\[beta\\] \\\\](',
       )
     } finally {
-      PAGE_META[INDEXABLE_ROUTES[1]!].title = title
+      PAGE_META[INDEXABLE_ROUTES[1]!]!.title = title
     }
+  })
+})
+
+describe('The English pages', () => {
+  const SITE = 'https://chesstrainer.test'
+  const template = readFileSync(resolve(__dirname, '..', 'index.html'), 'utf-8')
+    .split('__SITE_URL__')
+    .join(SITE)
+  const page = (html: string) => new DOMParser().parseFromString(html, 'text/html')
+  const KEYS = Object.keys(ROUTES) as RouteKey[]
+
+  it('are indexed exactly where the French ones are', () => {
+    for (const key of KEYS) {
+      expect(PAGE_META[PATHS.en[key]]!.indexable).toBe(PAGE_META[PATHS.fr[key]]!.indexable)
+    }
+  })
+
+  it('carry an English head before any JS runs, and the French ones a French head', () => {
+    for (const locale of LOCALES) {
+      const doc = page(withRouteHead(template, PATHS[locale].coach, SITE))
+      expect(doc.documentElement.lang).toBe(locale)
+      const said = [
+        doc.title,
+        doc.querySelector('meta[name="description"]')!.getAttribute('content'),
+        doc.querySelector('meta[property="og:description"]')!.getAttribute('content'),
+      ]
+      const holder = doc.createElement('div')
+      holder.textContent = said.join(' ')
+      if (locale === 'en') expect(frenchIn(holder)).toEqual([])
+      else expect(frenchIn(holder)).not.toEqual([])
+      expect(doc.querySelector('meta[property="og:locale"]')!.getAttribute('content')).toBe(
+        locale === 'en' ? 'en_US' : 'fr_FR',
+      )
+    }
+  })
+
+  it('and the French ones point at each other, with French as the default', () => {
+    for (const path of INDEXABLE_ROUTES) {
+      const { route } = PAGE_META[path]!
+      const links = [
+        ...page(withRouteHead(template, path, SITE)).querySelectorAll('link[hreflang]'),
+      ]
+      expect(
+        Object.fromEntries(
+          links.map((link) => [link.getAttribute('hreflang'), link.getAttribute('href')]),
+        ),
+      ).toEqual({
+        fr: `${SITE}${PATHS.fr[route!]}`,
+        en: `${SITE}${PATHS.en[route!]}`,
+        'x-default': `${SITE}${PATHS.fr[route!]}`,
+      })
+    }
+  })
+
+  it('answer an unknown address, or one with a trailing slash, in their language', () => {
+    expect(metaOf(`${PATHS.en.coach}/`)).toBe(PAGE_META[PATHS.en.coach])
+    expect(metaOf('/en/nowhere').locale).toBe('en')
+    expect(metaOf('/nulle-part').locale).toBe('fr')
   })
 })

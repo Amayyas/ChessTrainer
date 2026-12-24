@@ -1,5 +1,5 @@
 import { ENGINE_LEVELS } from '@/engine/levels'
-import { ROUTES, type RoutePath } from '@/routes'
+import type { RouteKey } from '@/routes'
 
 /**
  * The four game modes, in the order they are offered.
@@ -7,8 +7,17 @@ import { ROUTES, type RoutePath } from '@/routes'
  * Shared by the dashboard and the public landing so the two never drift: a mode
  * renamed or a badge changed in one place changes in both.
  */
+export type ModeId = 'coach' | 'battle' | 'puzzle' | 'hunt'
+
+/**
+ * The French title, description and badge are the canonical copy: the social
+ * image script reads the titles from this file. What the player reads, in either
+ * language, comes from HOME_MESSAGES, whose French is derived from here.
+ */
 export interface ModeCard {
-  to: RoutePath
+  id: ModeId
+  /** The page it opens, at its address in the language being read. */
+  route: RouteKey
   glyph: string
   title: string
   description: string
@@ -20,26 +29,30 @@ export interface ModeCard {
  * niveaux, de 800 à 2200 Elo" for two releases after the ladder had grown to six
  * levels with measured figures: copy that restates data drifts from it silently.
  */
-const BATTLE_FLOOR = ENGINE_LEVELS[0]!.elo
-const BATTLE_CEILING = ENGINE_LEVELS[ENGINE_LEVELS.length - 1]!.elo
+export const BATTLE_FLOOR = ENGINE_LEVELS[0]!.elo
+export const BATTLE_CEILING = ENGINE_LEVELS[ENGINE_LEVELS.length - 1]!.elo
 
 export const MODES: ModeCard[] = [
   {
-    to: ROUTES.coach,
+    id: 'coach',
+    route: 'coach',
     glyph: '♞',
     title: 'Coach IA',
-    description: 'Analysez chaque coup avec Stockfish et progressez à votre rythme.',
+    description:
+      'Jouez contre un adversaire à votre niveau : le coach commente chacun de vos coups et vous arrête sur vos erreurs.',
     badge: 'Apprentissage',
   },
   {
-    to: ROUTES.battle,
+    id: 'battle',
+    route: 'battle',
     glyph: '♜',
     title: 'Affrontement',
     description: `Défiez l'IA sur ${ENGINE_LEVELS.length} niveaux, de ${BATTLE_FLOOR} à ${BATTLE_CEILING} Elo.`,
     badge: `${ENGINE_LEVELS.length} niveaux`,
   },
   {
-    to: ROUTES.puzzle,
+    id: 'puzzle',
+    route: 'puzzle',
     glyph: '♝',
     title: 'Puzzles',
     description:
@@ -47,7 +60,8 @@ export const MODES: ModeCard[] = [
     badge: 'Tactique',
   },
   {
-    to: ROUTES.hunt,
+    id: 'hunt',
+    route: 'hunt',
     glyph: '♟',
     title: 'Chasse aux Pièces',
     description: 'Capturez un maximum de pièces en 60 secondes.',

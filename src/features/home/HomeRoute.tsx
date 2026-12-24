@@ -2,7 +2,7 @@ import { useEffect, useRef } from 'react'
 import { useNavigate } from 'react-router-dom'
 import LandingPage from '@/features/home/LandingPage'
 import { authLinkType } from '@/lib/supabase'
-import { ROUTES } from '@/routes'
+import { usePaths } from '@/i18n/paths'
 import { useAuthStore } from '@/store/useAuthStore'
 
 /**
@@ -25,6 +25,7 @@ import { useAuthStore } from '@/store/useAuthStore'
  * and the password screen the link was for. AuthLinkLanding owns that case.
  */
 export default function HomeRoute() {
+  const paths = usePaths()
   const isReady = useAuthStore((state) => state.isReady)
   const session = useAuthStore((state) => state.session)
   const navigate = useNavigate()
@@ -35,8 +36,8 @@ export default function HomeRoute() {
   useEffect(() => {
     if (!goToDashboard || redirected.current) return
     redirected.current = true
-    navigate(ROUTES.dashboard, { replace: true })
-  }, [goToDashboard, navigate])
+    navigate(paths.dashboard, { replace: true })
+  }, [goToDashboard, navigate, paths])
 
   // Render the landing while signed out, and also for the frame between the
   // session resolving and the redirect firing — it is the page most visitors

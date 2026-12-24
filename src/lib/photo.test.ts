@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest'
+import { LOCALES } from '@/i18n/locale'
 import { centredSquare, PHOTO_MESSAGES } from '@/lib/photo'
 import { PHOTO_ERROR_CODES } from '../../supabase/functions/profile-photo/rules'
 
@@ -17,9 +18,11 @@ describe('centredSquare', () => {
 })
 
 describe('PHOTO_MESSAGES', () => {
-  it('has words for every failure the function can answer with', () => {
-    for (const code of PHOTO_ERROR_CODES) {
-      expect(PHOTO_MESSAGES[code], code).toMatch(/\S/)
+  it('has words for every failure the function can answer with, in each language', () => {
+    for (const locale of LOCALES) {
+      for (const code of PHOTO_ERROR_CODES) {
+        expect(PHOTO_MESSAGES[locale][code], `${locale} ${code}`).toMatch(/\S/)
+      }
     }
   })
 })

@@ -3,7 +3,9 @@ import { PageHeader, Spinner, Tag } from '@/components/UI'
 import Alert from '@/components/UI/Alert'
 import PlayerAvatar from '@/components/UI/PlayerAvatar'
 import { ToggleGroup, ToggleGroupItem } from '@/components/UI/ToggleGroup'
-import { CHAMPION_LABELS, type ChampionType } from '@/features/hunt/board'
+import type { ChampionType } from '@/features/hunt/board'
+import { HUNT_MESSAGES } from '@/features/hunt/messages'
+import { LEADERBOARD_MESSAGES } from '@/features/leaderboard/messages'
 import ReportPhoto from '@/features/leaderboard/ReportPhoto'
 import {
   useLeaderboard,
@@ -12,20 +14,11 @@ import {
 } from '@/features/leaderboard/useLeaderboard'
 import { useAuthStore } from '@/store/useAuthStore'
 import { cn } from '@/utils/cn'
+import { useLocale, useMessages } from '@/i18n/locale'
+import { formatDate } from '@/utils/format'
 
-const PIECES: { value: LeaderboardPiece; label: string }[] = [
-  { value: 'all', label: 'Toutes' },
-  ...(['q', 'r', 'b', 'n'] as ChampionType[]).map((piece) => ({
-    value: piece as LeaderboardPiece,
-    label: CHAMPION_LABELS[piece],
-  })),
-]
-
-const PERIODS: { value: LeaderboardPeriod; label: string }[] = [
-  { value: 'today', label: "Aujourd'hui" },
-  { value: 'week', label: 'Cette semaine' },
-  { value: 'all', label: 'Tous les temps' },
-]
+const CHAMPIONS: ChampionType[] = ['q', 'r', 'b', 'n']
+const PERIODS: LeaderboardPeriod[] = ['today', 'week', 'all']
 
 function Segmented<T extends string>({
   options,
@@ -69,40 +62,37 @@ function Segmented<T extends string>({
  * alone would not set it apart.
  */
 export default function LeaderboardPage() {
+  const locale = useLocale()
+  const t = useMessages(LEADERBOARD_MESSAGES)
+  const champions = useMessages(HUNT_MESSAGES).champions
   const [piece, setPiece] = useState<LeaderboardPiece>('all')
   const [period, setPeriod] = useState<LeaderboardPeriod>('all')
-  const { rows, isLoading, error } = useLeaderboard(piece, period)
+  const { rows, isLoading, failed } = useLeaderboard(piece, period)
   const session = useAuthStore((state) => state.session)
+  const pieces: { value: LeaderboardPiece; label: string }[] = [
+    { value: 'all', label: t.allPieces },
+    ...CHAMPIONS.map((champion) => ({ value: champion, label: champions[champion].name })),
+  ]
+  const periods = PERIODS.map((value) => ({ value, label: t.periods[value] }))
 
   return (
     <div>
-      <PageHeader
-        title="Classement mondial"
-        subtitle="Les meilleurs scores de la Chasse aux Pièces, mis à jour en direct."
-        actions={<Tag>Temps réel</Tag>}
-      />
+      <PageHeader title={t.title} subtitle={t.subtitle} actions={<Tag>{t.live}</Tag>} />
 
       <div className="flex flex-col gap-6">
         <div className="flex flex-wrap items-end gap-x-10 gap-y-4">
-          <Segmented options={PIECES} value={piece} onChange={setPiece} label="Filtrer par pièce" />
-          <Segmented
-            options={PERIODS}
-            value={period}
-            onChange={setPeriod}
-            label="Filtrer par période"
-          />
+          <Segmented options={pieces} value={piece} onChange={setPiece} label={t.byPiece} />
+          <Segmented options={periods} value={period} onChange={setPeriod} label={t.byPeriod} />
         </div>
 
-        {error && <Alert>{error}</Alert>}
+        {failed && <Alert>{t.loadFailed}</Alert>}
 
         {isLoading ? (
           <div className="flex justify-center py-10">
-            <Spinner size="lg" label="Chargement du classement" />
+            <Spinner size="lg" label={t.loading} />
           </div>
         ) : rows.length === 0 ? (
-          <p className="py-8 text-center italic text-ink-soft">
-            Aucun score sur cette période. Lancez une manche de Chasse pour ouvrir le classement.
-          </p>
+          <p className="py-8 text-center italic text-ink-soft">{t.empty}</p>
         ) : (
           <ol className="border-y border-ink">
             {rows.map((row, index) => {
@@ -129,11 +119,11 @@ export default function LeaderboardPage() {
                   <span className="min-w-0 flex-1">
                     <span className="flex items-baseline gap-2.5">
                       <span className="truncate font-semibold">{row.username}</span>
-                      {isMe && <Tag tone="ink">vous</Tag>}
+                      {isMe && <Tag tone="ink">{t.you}</Tag>}
                     </span>
                     <span className="block text-caption italic text-ink-soft">
-                      {CHAMPION_LABELS[row.piece as ChampionType] ?? row.piece} · {row.captures}{' '}
-                      captures · {new Date(row.playedAt).toLocaleDateString('fr-FR')}
+                      {champions[row.piece as ChampionType]?.name ?? row.piece} ·{' '}
+                      {t.captures(row.captures)} · {formatDate(row.playedAt, locale)}
                     </span>
                     {/* Only a signed-in player may report, and not their own. */}
                     {session && !isMe && row.photoPath && (

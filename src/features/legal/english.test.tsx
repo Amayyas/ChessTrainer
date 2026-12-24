@@ -1,0 +1,63 @@
+import { render, screen } from '@testing-library/react'
+import type { ComponentType } from 'react'
+import { MemoryRouter } from 'react-router-dom'
+import { describe, expect, it, vi } from 'vitest'
+import LegalPage from '@/features/legal/LegalPage'
+import PrivacyPage from '@/features/legal/PrivacyPage'
+import LocaleProvider from '@/i18n/LocaleProvider'
+import { LOCALES, type Locale } from '@/i18n/locale'
+import { frenchIn } from '@/test/frenchIn'
+
+// Reporting on, so the section that only shows when Sentry is configured is read too.
+vi.mock('@/lib/monitoring', () => ({ isMonitoringEnabled: true }))
+
+const PAGES: [string, ComponentType][] = [
+  ['legal notice', LegalPage],
+  ['privacy policy', PrivacyPage],
+]
+
+const renderIn = (Page: ComponentType, locale: Locale) =>
+  render(
+    <LocaleProvider locale={locale}>
+      <MemoryRouter>
+        <Page />
+      </MemoryRouter>
+    </LocaleProvider>,
+  )
+
+const BINDING = /Only the French version is legally binding/
+
+describe.each(PAGES)('The %s', (_, Page) => {
+  it.each(LOCALES)('is written whole in %s', (locale) => {
+    const { container } = renderIn(Page, locale)
+    expect(container.textContent).not.toBe('')
+    if (locale === 'en') expect(frenchIn(container)).toEqual([])
+    else expect(frenchIn(container)).not.toEqual([])
+  })
+
+  it('says, in English only, that the French text is the one that binds', () => {
+    renderIn(Page, 'en')
+    expect(screen.getByText(BINDING)).toBeInTheDocument()
+    renderIn(Page, 'fr')
+    expect(screen.getAllByText(BINDING)).toHaveLength(1)
+  })
+
+  it('has as many sections in English as in French', () => {
+    const sections = (locale: Locale) => {
+      const { unmount } = renderIn(Page, locale)
+      const count = screen.getAllByRole('heading', { level: 2 }).length
+      unmount()
+      return count
+    }
+    expect(sections('en')).toBe(sections('fr'))
+  })
+})
+
+// A processor added to one language and forgotten in the other would leave half
+// the players uninformed.
+it.each(LOCALES)('names in %s every company that receives player data', (locale) => {
+  const { container } = renderIn(PrivacyPage, locale)
+  for (const processor of ['Supabase', 'OVHcloud', 'OpenAI', 'Sentry']) {
+    expect(container).toHaveTextContent(processor)
+  }
+})

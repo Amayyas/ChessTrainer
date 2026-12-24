@@ -2,6 +2,7 @@ import { useEffect, useId, useMemo, useRef, useState } from 'react'
 import type { Config } from '@lichess-org/chessground/config'
 import type { DrawBrushes } from '@lichess-org/chessground/draw'
 import type { Key } from '@lichess-org/chessground/types'
+import { BOARD_MESSAGES } from '@/components/Board/messages'
 import { useSpokenMoves } from '@/components/Board/useSpokenMoves'
 import BoardFrame from '@/components/Board/BoardFrame'
 import PromotionPicker from '@/components/Board/PromotionPicker'
@@ -12,6 +13,7 @@ import { board, durations } from '@/lib/design-tokens'
 import { useBoardStore } from '@/store/useBoardStore'
 import type { PieceSymbol, Square } from '@/utils/chess'
 import { describePosition, type SpokenMove } from '@/utils/describeBoard'
+import { useLocale, useMessages } from '@/i18n/locale'
 import { piecesOf } from '@/utils/fen'
 
 export interface ChessBoardProps {
@@ -64,7 +66,7 @@ export default function ChessBoard({
   interactive = true,
   arrows,
   diagram = false,
-  label = 'Échiquier',
+  label,
   moves,
 }: ChessBoardProps) {
   const reduceMotion = usePrefersReducedMotion()
@@ -82,7 +84,9 @@ export default function ChessBoard({
   // page reports, the engine's and a puzzle's reply included, in a live region
   // as they are played. Not on the first render, which has played nothing.
   const describedBy = useId()
-  const description = useMemo(() => describePosition(fen), [fen])
+  const locale = useLocale()
+  const t = useMessages(BOARD_MESSAGES)
+  const description = useMemo(() => describePosition(fen, locale), [fen, locale])
   const spoken = useSpokenMoves(moves)
 
   const color = turn === 'w' ? 'white' : 'black'
@@ -221,7 +225,7 @@ export default function ChessBoard({
       <div
         ref={wrapRef}
         role="img"
-        aria-label={label}
+        aria-label={label ?? t.board}
         aria-describedby={describedBy}
         className="cg-wrap"
       />

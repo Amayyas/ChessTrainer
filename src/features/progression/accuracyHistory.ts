@@ -71,6 +71,9 @@ export function mergeHistories(
   return sortNewestFirst(merged)
 }
 
+/** Games on each side of the trend. */
+export const TREND_WINDOW = 5
+
 /**
  * The mean of the last `size` games against the mean of the `size` before them.
  * Null until there are two full windows: a trend drawn from one game and its
@@ -78,7 +81,7 @@ export function mergeHistories(
  */
 export function recentTrend(
   history: readonly AccuracyEntry[],
-  size = 5,
+  size = TREND_WINDOW,
 ): { recent: number; previous: number; delta: number } | null {
   if (history.length < size * 2) return null
   const mean = (slice: readonly AccuracyEntry[]) =>

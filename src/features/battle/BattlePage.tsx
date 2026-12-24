@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
 import { useLocation, useNavigate } from 'react-router-dom'
 import { BlindBoard, BoardControls, ChessBoard, MoveHistory, MoveInput } from '@/components/Board'
 import { Box, Button, PageHeader, Tag } from '@/components/UI'
@@ -7,19 +7,29 @@ import BattleSetup from '@/features/battle/BattleSetup'
 import ClockDisplay from '@/features/battle/ClockDisplay'
 import { readResume } from '@/features/battle/resume'
 import { useBattleGame, type BattleConfig } from '@/features/battle/useBattleGame'
-import { ROUTES } from '@/routes'
+import { usePaths } from '@/i18n/paths'
+import { ownGame, useSavedBattle } from '@/store/savedGames'
 import { useProgressionStore } from '@/store/useProgressionStore'
 import { describeStatus } from '@/utils/chess'
+import { readSavedBattle } from '@/utils/readSavedGame'
+import { LEVEL_TEXT } from '@/engine/levelText'
+import { BATTLE_MESSAGES } from '@/features/battle/messages'
+import { useLocale, useMessages } from '@/i18n/locale'
 
 /**
  * Battle mode: play Stockfish at one of five calibrated
  * levels, with your chosen colour and an optional clock.
  */
 export default function BattlePage() {
+  const paths = usePaths()
   const battle = useBattleGame()
   const navigate = useNavigate()
   const location = useLocation()
   const { game, clock, level, playerColor, phase, result } = battle
+  const locale = useLocale()
+  const t = useMessages(BATTLE_MESSAGES)
+  const levels = useMessages(LEVEL_TEXT)
+  const levelName = t.levelName(level.id, levels[level.id].label)
 
   // A position taken up from the coach. It stays offered after the game, so
   // "Nouvelle partie" means another try at the same moment, until the player
@@ -28,7 +38,7 @@ export default function BattlePage() {
   const dropResume = () => {
     setResume(null)
     // Out of the history entry too, or a reload would bring it back.
-    navigate(ROUTES.battle, { replace: true, state: null })
+    navigate(paths.battle, { replace: true, state: null })
   }
   // Whether the game on the board started from a resume: such a game is
   // practice, and starting from a won position must not earn a win.
@@ -37,12 +47,17 @@ export default function BattlePage() {
   // is training, not an exam — and is put away again with the same button.
   const [isBlindfold, setIsBlindfold] = useState(false)
   const [peeking, setPeeking] = useState(false)
-  const start = (config: BattleConfig) => {
+  const sitDown = (config: BattleConfig) => {
     setIsResumed(config.startFen !== undefined)
     setIsBlindfold(config.blindfold === true)
     setPeeking(false)
+  }
+  const start = (config: BattleConfig) => {
+    sitDown(config)
     battle.start(config)
   }
+  const kept = useSavedBattle(ownGame)
+  const saved = useMemo(() => (phase === 'setup' ? readSavedBattle(kept) : null), [phase, kept])
   const boardHidden = isBlindfold && phase === 'playing' && !peeking
 
   // Stamped the moment the game ends, so reviewing it later does not move it.
@@ -66,31 +81,30 @@ export default function BattlePage() {
     recordBattle({
       outcome: result.outcome,
       byCheckmate: game.status.reason === 'checkmate',
-      levelLabel: level.label,
+      levelId: level.id,
     })
-  }, [phase, result, game.status.reason, level.label, recordBattle, isResumed])
+  }, [phase, result, game.status.reason, level.id, recordBattle, isResumed])
 
   const stalled = !battle.isThinking && battle.isEngineStalled && phase === 'playing'
-  const playerLabel = playerColor === 'w' ? 'Vous (blancs)' : 'Vous (noirs)'
-  const engineLabel = playerColor === 'w' ? `IA (noirs)` : `IA (blancs)`
+  const playerLabel = t.you[playerColor]
+  const engineLabel = t.engine[playerColor === 'w' ? 'b' : 'w']
   const playerMs = playerColor === 'w' ? clock.whiteMs : clock.blackMs
   const engineMs = playerColor === 'w' ? clock.blackMs : clock.whiteMs
 
   if (phase === 'setup') {
     return (
       <div>
-        <PageHeader
-          title="Affrontement"
-          subtitle={
-            resume
-              ? "Choisissez un niveau et une cadence, puis reprenez la partie face à l'IA."
-              : "Choisissez un niveau, votre couleur et une cadence, puis défiez l'IA."
-          }
-        />
+        <PageHeader title={t.title} subtitle={resume ? t.resumeSubtitle : t.setupSubtitle} />
         <BattleSetup
           // Remounted when the resume changes, so its level is the one it brings.
           key={resume ? resume.fen : 'opening'}
           onStart={start}
+          saved={saved?.config}
+          onContinue={() => {
+            if (!saved) return
+            sitDown(saved.config)
+            battle.continueGame(saved)
+          }}
           disabled={!battle.isEngineReady}
           resume={resume}
           onDropResume={dropResume}
@@ -104,17 +118,17 @@ export default function BattlePage() {
   return (
     <div>
       <PageHeader
-        title="Affrontement"
-        subtitle={`Niveau ${level.id} — ${level.label} (~${level.elo} Elo)${isResumed ? ' · partie reprise' : ''}${isBlindfold ? ' · à l’aveugle' : ''}`}
+        title={t.title}
+        subtitle={t.gameSubtitle(`${levelName} (~${level.elo} Elo)`, isResumed, isBlindfold)}
         actions={
           // One status line whatever it says, so a screen reader hears each
           // change, the stall included.
           <StatusLine busy={battle.isThinking} alert={stalled}>
             {battle.isThinking
-              ? "L'IA réfléchit…"
+              ? t.thinking
               : stalled
-                ? "L'IA ne répond plus"
-                : describeStatus(game.status, game.turn)}
+                ? t.stalled
+                : describeStatus(game.status, game.turn, locale)}
           </StatusLine>
         }
       />
@@ -145,9 +159,7 @@ export default function BattlePage() {
               onMove={battle.playerMove}
               getLegalTargets={game.getLegalTargets}
               isPromotion={game.isPromotion}
-              idleMessage={
-                phase === 'playing' ? 'Ce n’est pas à vous de jouer.' : 'La partie est terminée.'
-              }
+              idleMessage={phase === 'playing' ? t.notYourTurn : t.gameOver}
             />
           </BoardControls>
           {isBlindfold && phase === 'playing' && (
@@ -158,7 +170,7 @@ export default function BattlePage() {
               aria-pressed={peeking}
               onClick={() => setPeeking((shown) => !shown)}
             >
-              {peeking ? 'Masquer le plateau' : 'Jeter un œil au plateau'}
+              {peeking ? t.hideBoard : t.peekBoard}
             </Button>
           )}
         </div>
@@ -167,16 +179,10 @@ export default function BattlePage() {
           {result && (
             <Box className="flex flex-col gap-3">
               <div>
-                <h2 className="text-kicker font-semibold uppercase">Partie terminée</h2>
-                <p className="mt-1 text-body italic">{result.label}</p>
+                <h2 className="text-kicker font-semibold uppercase">{t.finished}</h2>
+                <p className="mt-1 text-body italic">{t.endings[result.ending]}</p>
               </div>
-              <Tag tone="ink">
-                {result.outcome === 'win'
-                  ? 'Victoire'
-                  : result.outcome === 'loss'
-                    ? 'Défaite'
-                    : 'Nulle'}
-              </Tag>
+              <Tag tone="ink">{t.outcomes[result.outcome]}</Tag>
               <div className="flex flex-wrap gap-2.5">
                 <Button
                   size="sm"
@@ -184,7 +190,7 @@ export default function BattlePage() {
                   onClick={() =>
                     // The colour travels with the game: the coach grades only
                     // the side the player actually chose, never the engine's.
-                    navigate(ROUTES.coach, {
+                    navigate(paths.coach, {
                       state: {
                         pgn: game.pgn,
                         playerColor,
@@ -199,10 +205,10 @@ export default function BattlePage() {
                     })
                   }
                 >
-                  Analyser dans le Coach
+                  {t.analyse}
                 </Button>
                 <Button variant="secondary" size="sm" onClick={battle.backToSetup}>
-                  Nouvelle partie
+                  {t.newGame}
                 </Button>
               </div>
             </Box>
@@ -226,7 +232,7 @@ export default function BattlePage() {
 
             <section aria-labelledby="t-moves">
               <h2 id="t-moves" className="mb-1 text-kicker font-semibold uppercase">
-                Coups joués
+                {t.movesPlayed}
               </h2>
               <MoveHistory moves={game.sanHistory} startFen={game.history[0]?.before} />
             </section>
@@ -236,12 +242,9 @@ export default function BattlePage() {
                 many. */}
             {battle.isEngineStalled && phase === 'playing' && (
               <div className="flex flex-col gap-2">
-                <p className="text-caption italic text-ink-soft">
-                  L&apos;IA n&apos;a pas répondu malgré plusieurs tentatives. La partie ne peut pas
-                  se poursuivre.
-                </p>
+                <p className="text-caption italic text-ink-soft">{t.stalledBody}</p>
                 <Button variant="secondary" size="sm" onClick={battle.backToSetup}>
-                  Nouvelle partie
+                  {t.newGame}
                 </Button>
               </div>
             )}
@@ -249,7 +252,7 @@ export default function BattlePage() {
             {phase === 'playing' && (
               <div>
                 <Button variant="secondary" size="sm" onClick={battle.resign}>
-                  Abandonner
+                  {t.resign}
                 </Button>
               </div>
             )}

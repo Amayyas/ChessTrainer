@@ -1,5 +1,11 @@
 import { useCallback, useRef, useState } from 'react'
-import { normalizeUsername, USERNAME_FORMAT, USERNAME_TAKEN, usernameProblem } from '@/lib/username'
+import { useMessages } from '@/i18n/locale'
+import {
+  normalizeUsername,
+  usernameProblem,
+  USERNAME_TEXT,
+  type UsernameProblem,
+} from '@/lib/username'
 import { useAuthStore } from '@/store/useAuthStore'
 
 /**
@@ -14,7 +20,8 @@ import { useAuthStore } from '@/store/useAuthStore'
  */
 export function useUsernameCheck() {
   const checkUsername = useAuthStore((state) => state.checkUsername)
-  const [problem, setProblem] = useState<string | null>(null)
+  const text = useMessages(USERNAME_TEXT)
+  const [problem, setProblem] = useState<UsernameProblem | null>(null)
   const latest = useRef(0)
 
   const validate = useCallback(
@@ -28,8 +35,8 @@ export function useUsernameCheck() {
       }
       const status = await checkUsername(name)
       if (asked !== latest.current) return null
-      const found =
-        status === 'taken' ? USERNAME_TAKEN : status === 'invalid' ? USERNAME_FORMAT : null
+      const found: UsernameProblem | null =
+        status === 'taken' ? 'taken' : status === 'invalid' ? 'format' : null
       setProblem(found)
       return found ? null : name
     },
@@ -41,5 +48,6 @@ export function useUsernameCheck() {
     setProblem(null)
   }, [])
 
-  return { problem, validate, clear }
+  // Said in the reader's language when shown, so the problem is kept as a code.
+  return { problem: problem && text[problem], validate, clear }
 }

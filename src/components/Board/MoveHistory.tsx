@@ -1,8 +1,11 @@
 import { useEffect, useRef } from 'react'
 import GradeSign from '@/components/UI/GradeSign'
 import Notation from '@/components/UI/Notation'
-import { MOVE_QUALITY, type MoveQuality } from '@/utils/evaluation'
+import type { MoveQuality } from '@/utils/evaluation'
+import { GRADE_TEXT } from '@/utils/gradeText'
 import { cn } from '@/utils/cn'
+import { BOARD_MESSAGES } from '@/components/Board/messages'
+import { useMessages } from '@/i18n/locale'
 
 export interface MoveHistoryProps {
   /** Moves in algebraic notation, e.g. ['e4', 'e5', 'Nf3']. */
@@ -69,7 +72,8 @@ function MoveCell({
   quality: MoveQuality | null | undefined
   isCurrent: boolean
 }) {
-  const meta = quality ? MOVE_QUALITY[quality] : null
+  const names = useMessages(GRADE_TEXT).names
+  const name = quality ? names[quality] : null
   return (
     <span
       aria-current={isCurrent ? 'step' : undefined}
@@ -79,10 +83,10 @@ function MoveCell({
       )}
     >
       <Notation san={san} />
-      {quality && meta && (
+      {quality && name && (
         <>
           <GradeSign quality={quality} className="ml-[0.28em]" />
-          <span className="sr-only">, {meta.label.toLowerCase()}</span>
+          <span className="sr-only">, {name.label.toLowerCase()}</span>
         </>
       )}
     </span>
@@ -97,6 +101,7 @@ export default function MoveHistory({
   startFen,
   className,
 }: MoveHistoryProps) {
+  const t = useMessages(BOARD_MESSAGES)
   const scrollRef = useRef<HTMLOListElement>(null)
   const pairs = toPairs(moves.length, startFen)
   const highlightIndex = activeIndex ?? moves.length - 1
@@ -109,9 +114,7 @@ export default function MoveHistory({
 
   if (moves.length === 0) {
     return (
-      <p className={cn('py-6 text-center text-caption text-ink-soft', className)}>
-        Aucun coup joué pour l'instant.
-      </p>
+      <p className={cn('py-6 text-center text-caption text-ink-soft', className)}>{t.noMoves}</p>
     )
   }
 

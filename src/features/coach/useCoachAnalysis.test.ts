@@ -33,12 +33,15 @@ let fixture = new Map<string, Entry>()
 let stalled = new Set<string>()
 /** FENs the engine declines outright, returning null rather than an analysis. */
 let refused = new Set<string>()
+/** FENs whose analysis waits for the test to open the gate. */
+let gated = new Map<string, Promise<void>>()
 /** How many times each FEN was submitted. */
 let calls = new Map<string, number>()
 
 const analyze = vi.fn(async (fen: string): Promise<Analysis | null> => {
   calls.set(fen, (calls.get(fen) ?? 0) + 1)
   if (stalled.has(fen)) return new Promise<never>(() => {})
+  await gated.get(fen)
   if (refused.has(fen)) return null
   const entry = fixture.get(fen) ?? { bestMoveUci: '(none)', whiteCp: 0 }
   // The engine reports from the side to move; the hook converts back. A mate
@@ -131,6 +134,7 @@ beforeEach(() => {
   fixture = new Map()
   stalled = new Set()
   refused = new Set()
+  gated = new Map()
   calls = new Map()
   analyze.mockClear()
 })
@@ -158,6 +162,20 @@ describe('useCoachAnalysis summary', () => {
 
     expect(result.current.summary.accuracyWhite).toBe(100)
     expect(result.current.summary.accuracyBlack).toBeLessThan(50)
+  })
+
+  it('grades the latest move of a game first', async () => {
+    // The opponent waits for that grade. In move order, a long game found again
+    // was searched from its first move, twice over, before it came.
+    const { game, baselines } = buildGame(LOPSIDED)
+    const { result } = renderAnalysis(game)
+    await waitFor(() => expect(result.current.summary.isComplete).toBe(true))
+    const last = game.history.at(-1)!
+    expect(analyze.mock.calls.slice(0, 3).map(([fen]) => fen)).toEqual([
+      last.after,
+      last.before,
+      baselines.at(-1),
+    ])
   })
 
   it('measures a loss for Black rather than crediting it as a gain', async () => {
@@ -189,11 +207,12 @@ describe('useCoachAnalysis while the engine is still working', () => {
     // is built from the few moves analysed so far — which is how a 78% game was
     // saved as 100%. A number being present is not the signal; isComplete is.
     const { game, baselines } = buildGame(LOPSIDED)
-    // The last move's baseline never arrives, so the three before it are graded
-    // and it is not. Stalling an earlier one would prove less: the hook analyses
-    // one position at a time and each cache write drives the next, so a hung
-    // request halts the queue behind it rather than leaving a single hole.
-    stalled = new Set([baselines.at(-1)!])
+    // The second move's baseline never arrives, so the other three are graded
+    // and it is not. It is the last one searched, after the two latest moves and
+    // the first. Stalling an earlier one would prove less: the hook analyses one
+    // position at a time and each cache write drives the next, so a hung request
+    // halts the queue behind it rather than leaving a single hole.
+    stalled = new Set([baselines[1]!])
 
     const { result } = renderAnalysis(game)
     await waitFor(() => expect(result.current.summary.accuracyWhite).not.toBeNull())
@@ -225,6 +244,31 @@ describe('useCoachAnalysis and checkmate', () => {
   })
 })
 
+describe('useCoachAnalysis when a move is played mid-analysis', () => {
+  it('keeps the result already being searched instead of searching it again', async () => {
+    // The cache is keyed by FEN, so an answer for the position before the move
+    // is as good after it. It used to be dropped because the board had moved
+    // on, and the position was searched a second time once the queue came back
+    // round to it — a wasted depth-14 search for every move played too soon.
+    const { game } = buildGame([{ san: 'e4', best: 'd4', baselineCp: 30, afterCp: 30 }])
+    const start = game.history[0]!.before
+    let open!: () => void
+    gated = new Map([[start, new Promise<void>((resolve) => (open = resolve))]])
+
+    const { result, rerender } = renderHook(
+      (current: UseChessGame) => useCoachAnalysis(current, { enabled: true }),
+      { initialProps: { fen: start, history: [] } as unknown as UseChessGame },
+    )
+    await waitFor(() => expect(calls.get(start)).toBe(1))
+
+    rerender(game)
+    await act(async () => open())
+    await waitFor(() => expect(result.current.summary.isComplete).toBe(true))
+
+    expect(calls.get(start)).toBe(1)
+  })
+})
+
 describe('useCoachAnalysis when the engine refuses a position', () => {
   it('moves on to the rest of the game instead of stopping there', async () => {
     // The bug this covers: a refusal caches nothing, and clearing the pending
@@ -235,14 +279,29 @@ describe('useCoachAnalysis when the engine refuses a position', () => {
     refused = new Set([game.history[0]!.after])
 
     const { result } = renderAnalysis(game)
-    // The last baseline sits far behind the refusal in the queue, so it is only
-    // reached if the refusal stopped blocking it.
-    await waitFor(() => expect(calls.get(baselines.at(-1)!)).toBeGreaterThan(0))
+    // The first move's baseline sits behind the refusal in the queue, so it is
+    // only reached if the refusal stopped blocking it.
+    await waitFor(() => expect(calls.get(baselines[0]!)).toBeGreaterThan(0))
 
     // Retried, since a refusal is usually transient — but not without end.
     expect(calls.get(game.history[0]!.after)).toBe(3)
     // The refused move cannot be graded, so the game must not be recorded.
     expect(result.current.summary.isComplete).toBe(false)
+  })
+})
+
+describe('useCoachAnalysis and a move it will never grade', () => {
+  it('says so only once the engine has refused for good', async () => {
+    // The coach holds its opponent until the player's move is graded. Left
+    // waiting on a grade that never comes, the board would simply stop.
+    const { game } = buildGame(LOPSIDED)
+    refused = new Set([game.history[0]!.after])
+    const { result } = renderAnalysis(game)
+    expect(result.current.hasGivenUpOn(game.history[0]!)).toBe(false)
+
+    await waitFor(() => expect(result.current.hasGivenUpOn(game.history[0]!)).toBe(true))
+    expect(result.current.qualities[0]).toBeNull()
+    expect(result.current.hasGivenUpOn(game.history[3]!)).toBe(false)
   })
 })
 

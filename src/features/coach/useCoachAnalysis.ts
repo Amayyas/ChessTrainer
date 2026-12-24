@@ -23,6 +23,10 @@ interface PositionAnalysis {
 export interface PositionInsight {
   eval: WhiteEval | null
   bestMove: { from: Square; to: Square } | null
+  /** The engine's move in UCI, promotion included; null when there is none. */
+  bestMoveUci: string | null
+  /** The line the engine expects from here, in UCI moves. */
+  pv: readonly string[]
 }
 
 export interface GameSummary {
@@ -52,7 +56,14 @@ export interface CoachAnalysis {
   qualities: (MoveQuality | null)[]
   summary: GameSummary
   analysisAt: (fen: string) => PositionInsight
+  /**
+   * Whether `move` will stay ungraded: the engine declined, for good, one of
+   * the positions its grade needs. Someone waiting on the grade can stop.
+   */
+  hasGivenUpOn: (move: UseChessGame['history'][number]) => boolean
 }
+
+const NO_LINE: readonly string[] = []
 
 /**
  * How many times a position is re-submitted after the engine declines it.
@@ -66,7 +77,7 @@ function turnOf(fen: string): Color {
 }
 
 /** FEN after playing a UCI move on `fen`, or null if it is not legal. */
-function applyUci(fen: string, uci: string): string | null {
+export function applyUci(fen: string, uci: string): string | null {
   const parsed = parseUciMove(uci)
   if (!parsed) return null
   try {
@@ -158,6 +169,14 @@ export function useCoachAnalysis(
   const desiredFens = useMemo(() => {
     const set = new Set<string>()
     set.add(fen)
+    // The latest moves first: the opponent waits for the grade of the player's,
+    // and a game found again has every position still to go through.
+    for (const move of game.history.slice(-2).reverse()) {
+      set.add(move.before)
+      const replyFen = bestReplyFens.get(move.before)
+      if (replyFen) set.add(replyFen)
+      set.add(move.after)
+    }
     for (const move of game.history) {
       set.add(move.before)
       set.add(move.after)
@@ -184,11 +203,11 @@ export function useCoachAnalysis(
 
     const fenToAnalyze = target
     pending.current.add(fenToAnalyze)
-    let active = true
 
+    // No staleness guard: both writes are keyed by FEN, so an answer that lands
+    // after the board moved on is still true, and dropping it meant searching again.
     analyze(fenToAnalyze).then((result) => {
       pending.current.delete(fenToAnalyze)
-      if (!active) return
       if (!result) {
         // Counting the refusal is what lets the queue move on: nothing was
         // cached, so this is the only state change that will re-run the effect.
@@ -210,10 +229,6 @@ export function useCoachAnalysis(
         return next
       })
     })
-
-    return () => {
-      active = false
-    }
   }, [desiredFens, cache, refusals, enabled, isReady, analyze])
 
   // The positions given up on were refused by an engine that was down. Once it
@@ -349,9 +364,23 @@ export function useCoachAnalysis(
   const analysisAt = useCallback(
     (targetFen: string): PositionInsight => {
       const entry = cache.get(targetFen)
-      return { eval: entry?.eval ?? null, bestMove: uciToSquares(entry?.bestMoveUci ?? null) }
+      const bestMove = uciToSquares(entry?.bestMoveUci ?? null)
+      return {
+        eval: entry?.eval ?? null,
+        bestMove,
+        bestMoveUci: bestMove ? entry!.bestMoveUci : null,
+        pv: entry?.pv ?? NO_LINE,
+      }
     },
     [cache],
+  )
+
+  const hasGivenUpOn = useCallback(
+    (move: UseChessGame['history'][number]) =>
+      [move.before, bestReplyFens.get(move.before), move.after].some(
+        (needed) => needed !== undefined && (refusals.get(needed) ?? 0) >= MAX_REFUSALS,
+      ),
+    [bestReplyFens, refusals],
   )
 
   return {
@@ -365,5 +394,6 @@ export function useCoachAnalysis(
     qualities,
     summary,
     analysisAt,
+    hasGivenUpOn,
   }
 }

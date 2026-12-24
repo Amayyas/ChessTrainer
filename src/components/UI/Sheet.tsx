@@ -6,6 +6,8 @@ import {
   type HTMLAttributes,
 } from 'react'
 import CloseGlyph from '@/components/UI/CloseGlyph'
+import { LAYOUT_MESSAGES } from '@/components/Layout/messages'
+import { useMessages } from '@/i18n/locale'
 import { cn } from '@/utils/cn'
 
 /**
@@ -51,6 +53,7 @@ export interface SheetContentProps extends ComponentPropsWithoutRef<typeof Sheet
 
 const SheetContent = forwardRef<ElementRef<typeof SheetPrimitive.Content>, SheetContentProps>(
   function SheetContent({ side = 'right', className, children, ...props }, ref) {
+    const t = useMessages(LAYOUT_MESSAGES)
     return (
       <SheetPortal>
         <SheetOverlay />
@@ -64,9 +67,8 @@ const SheetContent = forwardRef<ElementRef<typeof SheetPrimitive.Content>, Sheet
           {...props}
         >
           {children}
-          {/* The label is copy the player reads, so it is French. */}
           <SheetPrimitive.Close
-            aria-label="Fermer"
+            aria-label={t.close}
             className="absolute right-2 top-2 inline-flex h-11 w-11 items-center justify-center opacity-70 transition-opacity hover:opacity-100"
           >
             <CloseGlyph />

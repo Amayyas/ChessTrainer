@@ -1,6 +1,8 @@
 import Notation from '@/components/UI/Notation'
 import { useSpokenMoves } from '@/components/Board/useSpokenMoves'
 import type { SpokenMove } from '@/utils/describeBoard'
+import { BOARD_MESSAGES } from '@/components/Board/messages'
+import { useMessages } from '@/i18n/locale'
 import { moveNumberIn } from '@/utils/notation'
 
 /** What a blind board needs of a move: what is said, and the position it was played in. */
@@ -22,6 +24,7 @@ export interface BlindBoardProps {
  * typing moves into the field below.
  */
 export default function BlindBoard({ moves, turn }: BlindBoardProps) {
+  const t = useMessages(BOARD_MESSAGES).blind
   const spoken = useSpokenMoves(moves)
   const last = moves.at(-1)
 
@@ -31,24 +34,20 @@ export default function BlindBoard({ moves, turn }: BlindBoardProps) {
       className="flex aspect-square w-full flex-col items-center justify-center gap-3 border border-ink/30 bg-paper-bright px-6 text-center"
     >
       <h2 id="t-blind" className="text-kicker font-semibold uppercase">
-        Partie à l’aveugle
+        {t.heading}
       </h2>
       {last ? (
         <>
-          <p className="text-caption italic text-ink-soft">Dernier coup</p>
+          <p className="text-caption italic text-ink-soft">{t.lastMove}</p>
           <p className="text-title leading-none sm:text-headline">
             {moveNumberIn(last.before)}
             <Notation san={last.san} />
           </p>
         </>
       ) : (
-        <p className="text-body italic">
-          Aucun coup joué. Trait aux {turn === 'w' ? 'blancs' : 'noirs'}.
-        </p>
+        <p className="text-body italic">{t.noMove(turn)}</p>
       )}
-      <p className="text-caption italic text-ink-soft">
-        Suivez la position de tête, et jouez en tapant votre coup ci-dessous.
-      </p>
+      <p className="text-caption italic text-ink-soft">{t.howTo}</p>
       <p aria-live="polite" className="sr-only">
         {spoken}
       </p>

@@ -42,11 +42,11 @@ describe('PhotoPicker', () => {
   })
 
   it('says why the server turned it down', async () => {
-    setPhoto.mockResolvedValue(PHOTO_MESSAGES.refused)
+    setPhoto.mockResolvedValue('refused')
     render(<PhotoPicker photoPath={null} />)
     choose()
 
-    expect(await screen.findByRole('alert')).toHaveTextContent(PHOTO_MESSAGES.refused)
+    expect(await screen.findByRole('alert')).toHaveTextContent(PHOTO_MESSAGES.fr.refused)
   })
 
   it('sends nothing the browser could not read', async () => {
@@ -54,7 +54,7 @@ describe('PhotoPicker', () => {
     render(<PhotoPicker photoPath={null} />)
     choose()
 
-    expect(await screen.findByRole('alert')).toHaveTextContent(PHOTO_MESSAGES.unreadable)
+    expect(await screen.findByRole('alert')).toHaveTextContent(PHOTO_MESSAGES.fr.unreadable)
     expect(setPhoto).not.toHaveBeenCalled()
   })
 

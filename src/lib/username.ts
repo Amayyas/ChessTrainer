@@ -1,3 +1,5 @@
+import { defineMessages } from '@/i18n/locale'
+
 /**
  * What a username may be, as the client sees it. The database is the
  * authority — `is_valid_username()` and the unique index on `username_key()`
@@ -21,14 +23,30 @@ export function normalizeUsername(raw: string): string {
   return raw.normalize('NFC').trim()
 }
 
-export const USERNAME_TAKEN = 'Ce pseudo est déjà pris.'
-export const USERNAME_FORMAT = 'Lettres, chiffres, _ et - uniquement, sans espace.'
+/** Why a name cannot be used. */
+export type UsernameProblem = 'tooShort' | 'tooLong' | 'format' | 'taken'
 
-/** Why a name cannot be used, in the player's words, or null when it can. */
-export function usernameProblem(name: string): string | null {
-  if (name.length < USERNAME_MIN_LENGTH) return `Au moins ${USERNAME_MIN_LENGTH} caractères.`
-  if (name.length > USERNAME_MAX_LENGTH) return `${USERNAME_MAX_LENGTH} caractères au maximum.`
-  if (!ALLOWED.test(name)) return USERNAME_FORMAT
+/** Each problem in the player's words, in each language; `format` doubles as the field's hint. */
+export const USERNAME_TEXT = defineMessages({
+  fr: {
+    tooShort: `Au moins ${USERNAME_MIN_LENGTH} caractères.`,
+    tooLong: `${USERNAME_MAX_LENGTH} caractères au maximum.`,
+    format: 'Lettres, chiffres, _ et - uniquement, sans espace.',
+    taken: 'Ce pseudo est déjà pris.',
+  } as Record<UsernameProblem, string>,
+  en: {
+    tooShort: `At least ${USERNAME_MIN_LENGTH} characters.`,
+    tooLong: `${USERNAME_MAX_LENGTH} characters at most.`,
+    format: 'Letters, digits, _ and - only, no spaces.',
+    taken: 'That username is already taken.',
+  },
+})
+
+/** What is wrong with a name as typed, or null when it can be asked about. */
+export function usernameProblem(name: string): UsernameProblem | null {
+  if (name.length < USERNAME_MIN_LENGTH) return 'tooShort'
+  if (name.length > USERNAME_MAX_LENGTH) return 'tooLong'
+  if (!ALLOWED.test(name)) return 'format'
   return null
 }
 

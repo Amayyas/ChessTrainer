@@ -1,5 +1,7 @@
 import { describe, expect, it } from 'vitest'
+import { LAYOUT_MESSAGES } from '@/components/Layout/messages'
 import { BOTTOM_BAR_ITEMS, NAV_ITEMS } from '@/components/Layout/navigation'
+import { LOCALES } from '@/i18n/locale'
 import { ROUTES } from '@/routes'
 
 describe('navigation', () => {
@@ -18,11 +20,11 @@ describe('navigation', () => {
       ROUTES.privacy,
     ]
     const navigable = Object.values(ROUTES).filter((route) => !offMenu.includes(route))
-    expect(NAV_ITEMS.map((item) => item.path).sort()).toEqual(navigable.sort())
+    expect(NAV_ITEMS.map((item) => ROUTES[item.route]).sort()).toEqual(navigable.sort())
   })
 
   it('contains no duplicate route', () => {
-    const paths = NAV_ITEMS.map((item) => item.path)
+    const paths = NAV_ITEMS.map((item) => ROUTES[item.route])
     expect(new Set(paths).size).toBe(paths.length)
   })
 
@@ -31,7 +33,7 @@ describe('navigation', () => {
     // it is not a route, so it is not in this list. The dashboard has to be
     // here — on mobile the bottom bar is the only chrome, and nothing else
     // links to it.
-    expect(BOTTOM_BAR_ITEMS.map((item) => item.path)).toEqual([
+    expect(BOTTOM_BAR_ITEMS.map((item) => ROUTES[item.route])).toEqual([
       ROUTES.dashboard,
       ROUTES.coach,
       ROUTES.battle,
@@ -46,23 +48,31 @@ describe('navigation', () => {
     // before the sheet existed the leaderboard could be reached from no mobile
     // screen at all. This asserts the gap rather than the fix: every navigable
     // route must be in NAV_ITEMS, which is exactly what the sheet renders.
-    const inBar = new Set(BOTTOM_BAR_ITEMS.map((item) => item.path))
-    const onlyInSheet = NAV_ITEMS.filter((item) => !inBar.has(item.path)).map((item) => item.path)
+    const inBar = new Set(BOTTOM_BAR_ITEMS.map((item) => ROUTES[item.route]))
+    const onlyInSheet = NAV_ITEMS.filter((item) => !inBar.has(ROUTES[item.route])).map(
+      (item) => ROUTES[item.route],
+    )
     expect(onlyInSheet).toEqual([ROUTES.leaderboard, ROUTES.profile])
   })
 
-  it('gives every bottom-bar entry a short label for the 375px layout', () => {
-    // A full label like "Tableau de bord" or "Affrontement" overflows its
-    // ~62px column once there are six items.
-    for (const item of BOTTOM_BAR_ITEMS) {
-      expect((item.shortLabel ?? item.label).length).toBeLessThanOrEqual(8)
-    }
-  })
+  it.each(LOCALES)(
+    'gives every bottom-bar entry a short label for the 375px layout (%s)',
+    (locale) => {
+      // A full label like "Tableau de bord" or "Affrontement" overflows its
+      // ~62px column once there are six items.
+      const sections = LAYOUT_MESSAGES[locale].sections
+      for (const item of BOTTOM_BAR_ITEMS) {
+        const { label, shortLabel } = sections[item.section]
+        expect((shortLabel ?? label).length, item.section).toBeLessThanOrEqual(8)
+      }
+    },
+  )
 
-  it('gives every entry a label and a description (accessibility)', () => {
+  it.each(LOCALES)('gives every entry a label and a description (%s, accessibility)', (locale) => {
+    const sections = LAYOUT_MESSAGES[locale].sections
     for (const item of NAV_ITEMS) {
-      expect(item.label.trim()).not.toBe('')
-      expect(item.description.trim()).not.toBe('')
+      expect(sections[item.section].label.trim()).not.toBe('')
+      expect(sections[item.section].description.trim()).not.toBe('')
       expect(item.glyph.trim()).not.toBe('')
     }
   })

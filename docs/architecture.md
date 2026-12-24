@@ -174,6 +174,30 @@ classDiagram
         +resign() void
     }
 
+    class useOpponent {
+        <<hook>>
+        +boolean isReady
+        +boolean isThinking
+        +boolean isStalled
+        +retry() void
+        +reset() void
+    }
+
+    class CoachPageState {
+        <<hook>>
+        +Color playerColor
+        +Comment comment
+        +boolean isHolding
+        +play(from, to, promo) boolean
+        +takeBack() void
+        +playOn() void
+    }
+
+    class commentary {
+        <<pure module>>
+        +commentOn(move, quality, analysisAt) Comment
+    }
+
     class CoachAnalysis {
         <<hook>>
         +WhiteEval currentEval
@@ -233,7 +257,12 @@ classDiagram
     UseChessGame ..> chessjs : delegates the rules
     UseBattleGame *-- UseChessGame : composes
     UseBattleGame *-- UseChessClock : composes
-    UseBattleGame ..> useStockfish : makes the engine play
+    UseBattleGame *-- useOpponent : composes
+    useOpponent ..> useStockfish : makes the engine play
+    CoachPageState *-- UseChessGame : composes
+    CoachPageState *-- useOpponent : composes
+    CoachPageState *-- CoachAnalysis : composes
+    CoachPageState ..> commentary : explains the last move
     CoachAnalysis ..> UseChessGame : reads the game
     CoachAnalysis ..> useStockfish : analyses every move
     PuzzleSession ..> UseChessGame : validates the solution
@@ -243,20 +272,32 @@ classDiagram
 The only mode that depends on neither chess.js nor the engine is the Piece Hunt:
 it is an arcade game, not a game of chess.
 
+The coach runs two workers: its own analysis at full strength, and the opponent
+at the level chosen. They are kept apart so that a level's settings never touch
+a grade. The second is loaded once the first is ready, from the cache.
+
 ---
 
 ## 3. Global state
 
 Two Zustand stores hold the only genuinely global state that crosses modes. A
 third, `useBoardStore`, keeps one device setting — hatched or plain dark
-squares — and is left out of the diagram. `useProgressionSync`
-bridges the local progression and the account: it pulls the server snapshot on
+squares — and is left out of the diagram, as are the two stores of
+`savedGames.ts`, one unfinished game each for the battle and the coach.
+`useProgressionSync` bridges the local progression and the account: it pulls the server snapshot on
 sign-in, then writes changes back.
 
 `ownerId` records whose progression the device currently holds — an account id,
 or `null` for a guest. Without it the store cannot tell its own data from the
 leftovers of whoever used the browser before, which is how one player's XP and
 badges once showed up under another's name.
+
+An unfinished game stays on the device and follows the same ownership: a
+sign-out or another account drops it, a guest signing in keeps it. A battle is
+offered on the setup screen, its clocks stopped while the page is closed; the
+coach opens on its game. `utils/readSavedGame.ts` checks what comes back from
+storage, apart from the stores because it needs chess.js and they load with
+every page.
 
 ```mermaid
 classDiagram

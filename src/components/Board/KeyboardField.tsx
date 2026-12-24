@@ -1,6 +1,8 @@
 import { useEffect, useId, useRef, useState, type FormEvent } from 'react'
 import Button from '@/components/UI/Button'
 import Input from '@/components/UI/Input'
+import { BOARD_MESSAGES } from '@/components/Board/messages'
+import { useMessages } from '@/i18n/locale'
 import { cn } from '@/utils/cn'
 
 /**
@@ -42,6 +44,7 @@ export default function KeyboardField({
 }: KeyboardFieldProps) {
   const id = useId()
   const inputRef = useRef<HTMLInputElement>(null)
+  const t = useMessages(BOARD_MESSAGES)
   const [text, setText] = useState('')
   // What went wrong, and whether it was the text: an unreadable or illegal
   // move marks the field invalid, a board that takes no move does not.
@@ -101,7 +104,7 @@ export default function KeyboardField({
           aria-disabled={!enabled || undefined}
           className="aria-disabled:cursor-not-allowed aria-disabled:opacity-50"
         >
-          Jouer
+          {t.play}
         </Button>
       </div>
       {/* One line under the field: the example, or what went wrong in its

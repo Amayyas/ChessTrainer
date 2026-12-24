@@ -1,9 +1,11 @@
-import { fireEvent, render, screen, within } from '@testing-library/react'
+import { act, fireEvent, render, screen, within } from '@testing-library/react'
 import { Chess } from 'chess.js'
 import { MemoryRouter } from 'react-router-dom'
 import { describe, expect, it, vi } from 'vitest'
 import CoachPage from '@/features/coach/CoachPage'
 import { readOpening } from '@/features/coach/openings'
+import { handOverSavedGames, useSavedCoachGame } from '@/store/savedGames'
+import { useProgressionStore } from '@/store/useProgressionStore'
 
 // The image itself needs a canvas; what is checked here is what the coach asks
 // it to draw.
@@ -29,9 +31,9 @@ function renderCoach() {
 // buttons carrying aria-pressed; a choice between two modes is a radio group,
 // and the toggle group it moved to says so.
 describe('CoachPage free analysis', () => {
-  it('starts in game mode with White to move', () => {
+  it('starts in a game against an opponent, the player to move', () => {
     renderCoach()
-    expect(screen.getByText('Trait aux blancs')).toBeInTheDocument()
+    expect(screen.getByText('À vous de jouer.')).toBeInTheDocument()
     expect(screen.queryByLabelText(/Position de départ/)).not.toBeInTheDocument()
   })
 
@@ -55,7 +57,7 @@ describe('CoachPage free analysis', () => {
     renderCoach()
     const state = within(screen.getByRole('region', { name: 'État de la partie' }))
     const line = state.getByRole('status')
-    expect(line).toHaveTextContent('Trait aux blancs')
+    expect(line).toHaveTextContent('À vous de jouer.')
 
     fireEvent.click(screen.getByRole('radio', { name: 'Analyse libre' }))
     // After 1.e4 e5 2.Bc4 d6 3.Bxf7+: Black is in check, and not mated.
@@ -97,6 +99,32 @@ describe('CoachPage free analysis', () => {
   })
 })
 
+describe('CoachPage with a game left before its end', () => {
+  it('takes the last player’s game off the board when their session is found over', () => {
+    useProgressionStore.setState({ ownerId: 'player-1' })
+    useSavedCoachGame.keep({ levelId: 2, color: 'w', pgn: '1. e4 e5 *' })
+    renderCoach()
+    expect(screen.getByTestId('move-history')).toHaveTextContent('e4')
+
+    act(() => {
+      handOverSavedGames('player-1', null)
+      useProgressionStore.getState().adoptOwner(null)
+    })
+    expect(screen.queryByTestId('move-history')).not.toBeInTheDocument()
+    expect(useSavedCoachGame.getState().game).toBeNull()
+  })
+
+  it('keeps a guest’s free analysis on the board when they sign in', () => {
+    useProgressionStore.setState({ ownerId: null })
+    renderCoach()
+    fireEvent.click(screen.getByRole('radio', { name: 'Analyse libre' }))
+    act(() => useProgressionStore.getState().adoptOwner('player-1'))
+    expect(screen.getByRole('radio', { name: 'Analyse libre' })).toBeChecked()
+    act(() => useProgressionStore.getState().adoptOwner(null))
+    expect(screen.getByRole('radio', { name: 'Analyse libre' })).toBeChecked()
+  })
+})
+
 describe('CoachPage diagram sharing', () => {
   it('shares the position on the board, in review the one being looked at', () => {
     render(
@@ -125,8 +153,8 @@ describe('CoachPage opening', () => {
     const replay = new Chess()
     replay.loadPgn(pgn)
     const history = replay.history({ verbose: true })
-    const atEnd = readOpening(history)!.opening.name
-    const afterFirst = readOpening(history.slice(0, 1))!.opening.name
+    const atEnd = readOpening(history)!.opening.name.fr
+    const afterFirst = readOpening(history.slice(0, 1))!.opening.name.fr
     // Two different names, or stepping back would prove nothing.
     expect(afterFirst).not.toBe(atEnd)
 

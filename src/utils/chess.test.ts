@@ -47,12 +47,16 @@ describe('findKingSquare', () => {
 
 describe('describeStatus', () => {
   it('describes whose turn it is', () => {
-    expect(describeStatus(getGameStatus(new Chess()), 'w')).toBe('Trait aux blancs')
+    expect(describeStatus(getGameStatus(new Chess()), 'w', 'fr')).toBe('Trait aux blancs')
+    expect(describeStatus(getGameStatus(new Chess()), 'w', 'en')).toBe('White to move')
   })
 
   it('announces checkmate for the winner', () => {
     const chess = new Chess('rnb1kbnr/pppp1ppp/8/4p3/6Pq/5P2/PPPPP2P/RNBQKBNR w KQkq - 1 3')
-    expect(describeStatus(getGameStatus(chess), chess.turn())).toContain('Échec et mat')
+    expect(describeStatus(getGameStatus(chess), chess.turn(), 'fr')).toBe(
+      'Échec et mat — les noirs gagnent',
+    )
+    expect(describeStatus(getGameStatus(chess), chess.turn(), 'en')).toBe('Checkmate — Black wins')
   })
 })
 

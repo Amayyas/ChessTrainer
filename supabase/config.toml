@@ -161,15 +161,17 @@ site_url = "http://127.0.0.1:5173"
 # The public URL that Auth serves on. Defaults to the API external URL with `/auth/v1` appended.
 # external_url = ""
 # A list of *exact* URLs that auth providers are permitted to redirect to post authentication.
-# signInWithOAuth() sends the player to `${window.location.origin}/profile`, and
-# this list is matched *exactly* — without the /profile entries Google sign-in
-# fails locally with "requested path is invalid". Both hostnames are listed
-# because the dev server answers on either.
+# signInWithOAuth() sends the player to the profile page in the language they
+# are reading (/profile or /en/profile), and this list is matched *exactly* —
+# without those entries Google sign-in fails locally with "requested path is
+# invalid". Both hostnames are listed because the dev server answers on either.
 additional_redirect_urls = [
   "http://127.0.0.1:5173",
   "http://127.0.0.1:5173/profile",
+  "http://127.0.0.1:5173/en/profile",
   "http://localhost:5173",
   "http://localhost:5173/profile",
+  "http://localhost:5173/en/profile",
 ]
 # How long tokens are valid for, in seconds. Defaults to 3600 (1 hour), maximum 604,800 (1 week).
 jwt_expiry = 3600
@@ -253,10 +255,16 @@ otp_expiry = 3600
 # admin_email = "admin@email.com"
 # sender_name = "Admin"
 
-# Uncomment to customize email template
-# [auth.email.template.invite]
-# subject = "You have been invited"
-# content_path = "./supabase/templates/invite.html"
+# The two emails the app sends, in French and English in the same message. The
+# hosted project does not read this file: each subject and body is pasted by hand
+# into its dashboard (Authentication > Emails). These files are the source.
+[auth.email.template.confirmation]
+subject = "Confirmez votre adresse · Confirm your address"
+content_path = "./supabase/templates/confirmation.html"
+
+[auth.email.template.recovery]
+subject = "Nouveau mot de passe · New password"
+content_path = "./supabase/templates/recovery.html"
 
 # Uncomment to customize notification email template
 # [auth.email.notification.password_changed]

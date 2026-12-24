@@ -1,4 +1,4 @@
-import { ROUTES } from '@/routes'
+import { ENGLISH_PREFIX, PATHS } from '@/routes'
 import { expect, test } from './csp'
 
 /**
@@ -8,11 +8,16 @@ import { expect, test } from './csp'
  * fetches that page's HTML: a script inlined into mentions-legales.html, or
  * into the app.html shell that every unlisted address falls back to, would go
  * unseen. Here each address is its own document load, so the fixture in
- * ./csp.ts reads every HTML file the build writes. The route list is the app's
- * own table, so a new route is covered without anyone adding it here.
+ * ./csp.ts reads every HTML file the build writes, en.html and en/*.html
+ * included. The addresses are the app's own table in both languages, so a new
+ * route, French or English, is covered without anyone adding it here.
  */
 
-const ADDRESSES = [...Object.values(ROUTES), '/no-such-page']
+const ADDRESSES = [
+  ...Object.values(PATHS).flatMap((paths) => Object.values(paths)),
+  '/no-such-page',
+  `${ENGLISH_PREFIX}/no-such-page`,
+]
 
 for (const address of ADDRESSES) {
   test(`${address} loads under the CSP without a violation`, async ({ page }) => {

@@ -1,8 +1,10 @@
 import { useEffect, useRef, type ReactNode } from 'react'
 import { useLocation, useNavigate } from 'react-router-dom'
 import { Box, Spinner } from '@/components/UI'
+import { GUARD_MESSAGES } from '@/features/auth/guardMessages'
+import { useMessages } from '@/i18n/locale'
 import { isSupabaseConfigured } from '@/lib/supabase'
-import { ROUTES } from '@/routes'
+import { usePaths } from '@/i18n/paths'
 import { useAuthStore } from '@/store/useAuthStore'
 
 /**
@@ -10,6 +12,8 @@ import { useAuthStore } from '@/store/useAuthStore'
  * leaderboard is behind it: every game mode stays open to guests.
  */
 export default function RequireAuth({ children }: { children: ReactNode }) {
+  const paths = usePaths()
+  const t = useMessages(GUARD_MESSAGES)
   const isReady = useAuthStore((state) => state.isReady)
   const session = useAuthStore((state) => state.session)
   const location = useLocation()
@@ -38,17 +42,14 @@ export default function RequireAuth({ children }: { children: ReactNode }) {
   // since it runs once, when access is refused, whatever keeps the subtree up.
   useEffect(() => {
     if (!blocked) return
-    navigate(ROUTES.login, { replace: true, state: { from: requestedPath.current } })
-  }, [blocked, navigate])
+    navigate(paths.login, { replace: true, state: { from: requestedPath.current } })
+  }, [blocked, navigate, paths])
 
   if (!isSupabaseConfigured) {
     return (
       <Box className="mx-auto max-w-md text-center">
-        <h1 className="text-title font-semibold">Classement indisponible</h1>
-        <p className="mt-2 text-caption italic text-ink-soft">
-          Le classement mondial a besoin d'un serveur, qui n'est pas configuré ici. Vos scores
-          restent enregistrés localement dans le mode Chasse.
-        </p>
+        <h1 className="text-title font-semibold">{t.title}</h1>
+        <p className="mt-2 text-caption italic text-ink-soft">{t.body}</p>
       </Box>
     )
   }
@@ -57,7 +58,7 @@ export default function RequireAuth({ children }: { children: ReactNode }) {
   if (!isReady || !session) {
     return (
       <div className="flex justify-center py-16">
-        <Spinner size="lg" label="Vérification de la session" />
+        <Spinner size="lg" label={t.checking} />
       </div>
     )
   }

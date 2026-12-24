@@ -6,22 +6,25 @@ import PlayerAvatar from '@/components/UI/PlayerAvatar'
 import Input from '@/components/UI/Input'
 import { ToggleGroup, ToggleGroupItem } from '@/components/UI/ToggleGroup'
 import AccuracyHistoryPanel from '@/features/progression/AccuracyHistoryPanel'
+import { PROFILE_MESSAGES } from '@/features/profile/messages'
 import PhotoPicker from '@/features/profile/PhotoPicker'
 import UsernameForm from '@/features/profile/UsernameForm'
 import LevelBar from '@/features/progression/LevelBar'
 import { BADGES } from '@/features/progression/badges'
 import { levelFromXp } from '@/features/progression/levels'
+import { PROGRESSION_MESSAGES } from '@/features/progression/messages'
 import {
   AVATAR_GLYPHS,
   AVATAR_PIECES,
   isSupabaseConfigured,
   type AvatarPiece,
 } from '@/lib/supabase'
-import { ROUTES } from '@/routes'
+import { usePaths } from '@/i18n/paths'
 import { useAuthStore } from '@/store/useAuthStore'
 import { useProgressionStore } from '@/store/useProgressionStore'
 import { cn } from '@/utils/cn'
-import { formatPercent } from '@/utils/format'
+import { formatDate, formatPercent } from '@/utils/format'
+import { useLocale, useMessages } from '@/i18n/locale'
 
 /**
  * Profile: level, global statistics and the badge collection, and for a
@@ -30,6 +33,11 @@ import { formatPercent } from '@/utils/format'
 const COLUMN_HEAD = 'text-kicker font-semibold uppercase'
 
 export default function ProfilePage() {
+  const paths = usePaths()
+  const locale = useLocale()
+  // The badges are progression's; the rest of this page is translated with the accounts.
+  const t = useMessages(PROFILE_MESSAGES)
+  const badgeText = useMessages(PROGRESSION_MESSAGES).badges
   const xp = useProgressionStore((state) => state.xp)
   const stats = useProgressionStore((state) => state.stats)
   const unlocked = useProgressionStore((state) => state.unlockedBadges)
@@ -54,44 +62,41 @@ export default function ProfilePage() {
     stats.gamesPlayed > 0 ? Math.round((stats.gamesWon / stats.gamesPlayed) * 100) : null
 
   const figures = [
-    { label: 'Parties jouées', value: String(stats.gamesPlayed) },
+    { label: t.figures.gamesPlayed, value: String(stats.gamesPlayed) },
     {
-      label: 'Victoires',
-      value: winRate === null ? '—' : `${stats.gamesWon} (${formatPercent(winRate)})`,
+      label: t.figures.wins,
+      value: winRate === null ? '—' : `${stats.gamesWon} (${formatPercent(winRate, locale)})`,
     },
     {
-      label: 'Précision moyenne',
-      value: stats.battleAccuracy === null ? '—' : formatPercent(stats.battleAccuracy),
+      label: t.figures.accuracy,
+      value: stats.battleAccuracy === null ? '—' : formatPercent(stats.battleAccuracy, locale),
     },
-    { label: 'Puzzles résolus', value: String(stats.puzzlesSolved) },
-    { label: 'Meilleure série', value: `${stats.bestPuzzleStreak} j` },
-    { label: 'Record Chasse', value: String(stats.bestHuntScore) },
+    { label: t.figures.puzzlesSolved, value: String(stats.puzzlesSolved) },
+    { label: t.figures.bestStreak, value: t.days(stats.bestPuzzleStreak) },
+    { label: t.figures.huntBest, value: String(stats.bestHuntScore) },
   ]
 
   return (
     <div>
       <PageHeader
-        title="Profil"
-        subtitle="Votre progression, vos statistiques et vos badges."
-        actions={<Tag tone="ink">Niveau {progress.level}</Tag>}
+        title={t.title}
+        subtitle={t.subtitle}
+        actions={<Tag tone="ink">{t.level(progress.level)}</Tag>}
       />
 
       <div className="grid gap-y-12 lg:grid-cols-[minmax(0,7fr)_minmax(0,5fr)]">
         <div className="flex flex-col gap-12 lg:pr-14">
           <section aria-labelledby="t-account" className="flex flex-col gap-4">
             <h2 id="t-account" className={COLUMN_HEAD}>
-              Compte
+              {t.account}
             </h2>
             {!isSupabaseConfigured ? (
-              <p className="text-caption italic text-ink-soft">
-                Aucun serveur n'est configuré : vous jouez en invité et votre progression reste sur
-                cet appareil.
-              </p>
+              <p className="text-caption italic text-ink-soft">{t.noServer}</p>
             ) : !isReady || (session && !authProfile) ? (
               // The stored session, then the profile, are both fetched on
               // start-up. Falling through to the guest block meanwhile would
               // invite a signed-in player to create a second account.
-              <p className="text-caption italic text-ink-soft">Chargement de votre compte…</p>
+              <p className="text-caption italic text-ink-soft">{t.loading}</p>
             ) : session && authProfile ? (
               <>
                 <div className="flex items-center gap-4">
@@ -104,7 +109,7 @@ export default function ProfilePage() {
                   <span>
                     <span className="block text-heading font-semibold">{authProfile.username}</span>
                     <span className="block text-caption italic text-ink-soft">
-                      Inscrit le {new Date(authProfile.created_at).toLocaleDateString('fr-FR')}
+                      {t.joined(formatDate(authProfile.created_at, locale))}
                     </span>
                   </span>
                 </div>
@@ -115,7 +120,7 @@ export default function ProfilePage() {
 
                 <div>
                   <p className="mb-1.5 text-caption font-semibold">
-                    {authProfile.photo_path ? 'Pièce, affichée si la photo est retirée' : 'Avatar'}
+                    {authProfile.photo_path ? t.pieceFallback : t.avatar}
                   </p>
                   <ToggleGroup
                     type="single"
@@ -126,7 +131,7 @@ export default function ProfilePage() {
                     onValueChange={(next) => {
                       if (next) void updateProfile({ avatar_piece: next as AvatarPiece })
                     }}
-                    aria-label="Choisir un avatar"
+                    aria-label={t.chooseAvatar}
                   >
                     {AVATAR_PIECES.map((piece: AvatarPiece) => (
                       <ToggleGroupItem key={piece} value={piece}>
@@ -138,7 +143,7 @@ export default function ProfilePage() {
 
                 <div>
                   <Button variant="secondary" size="sm" onClick={() => void signOut()}>
-                    Se déconnecter
+                    {t.signOut}
                   </Button>
                 </div>
 
@@ -153,19 +158,21 @@ export default function ProfilePage() {
                       }}
                       className="text-rubric hover:text-ink"
                     >
-                      Supprimer mon compte
+                      {t.deleteAccount}
                     </Button>
                   ) : (
                     // The one destructive act on the site, so it is set apart
                     // in the rubric, which marks what needs acting on.
                     <div className="flex flex-col gap-3 border border-rubric bg-paper-bright p-4">
                       <p className="text-caption">
-                        Cette action est <strong>définitive</strong>. Votre compte, vos scores du
-                        classement, votre progression et vos badges seront effacés. Il n'y a pas de
-                        retour en arrière.
+                        {t.deleteWarning.before}
+                        <strong>{t.deleteWarning.stressed}</strong>
+                        {t.deleteWarning.after}
                       </p>
                       <label className="text-caption">
-                        Saisissez <strong>{authProfile.username}</strong> pour confirmer :
+                        {t.typeToConfirm.before}
+                        <strong>{authProfile.username}</strong>
+                        {t.typeToConfirm.after}
                         <Input
                           type="text"
                           value={typedUsername}
@@ -176,7 +183,7 @@ export default function ProfilePage() {
                       </label>
                       {deleteError && (
                         <p role="alert" className="text-caption font-semibold text-rubric">
-                          {deleteError}
+                          {t.deleteErrors[deleteError]}
                         </p>
                       )}
                       <div className="flex flex-wrap gap-2.5">
@@ -189,7 +196,7 @@ export default function ProfilePage() {
                             clearDeleteError()
                           }}
                         >
-                          Annuler
+                          {t.cancel}
                         </Button>
                         <Button
                           size="sm"
@@ -201,7 +208,7 @@ export default function ProfilePage() {
                           }}
                           className="bg-rubric text-paper-bright hover:bg-ink"
                         >
-                          {isDeleting ? 'Suppression…' : 'Supprimer définitivement'}
+                          {isDeleting ? t.deleting : t.deleteForGood}
                         </Button>
                       </div>
                     </div>
@@ -210,16 +217,13 @@ export default function ProfilePage() {
               </>
             ) : (
               <>
-                <p className="text-caption italic text-ink-soft">
-                  Vous jouez en invité. Un compte vous ouvre le classement mondial et retrouve vos
-                  progrès sur tous vos appareils.
-                </p>
+                <p className="text-caption italic text-ink-soft">{t.guest}</p>
                 <div className="flex flex-wrap gap-2.5">
                   <Button asChild>
-                    <Link to={ROUTES.register}>Créer un compte</Link>
+                    <Link to={paths.register}>{t.register}</Link>
                   </Button>
                   <Button asChild variant="secondary">
-                    <Link to={ROUTES.login}>Se connecter</Link>
+                    <Link to={paths.login}>{t.login}</Link>
                   </Button>
                 </div>
               </>
@@ -228,10 +232,10 @@ export default function ProfilePage() {
 
           <section aria-labelledby="t-progression">
             <h2 id="t-progression" className={cn(COLUMN_HEAD, 'mb-3')}>
-              Progression
+              {t.progression}
             </h2>
             <LevelBar progress={progress} />
-            <p className="mt-2 text-caption italic text-ink-soft">{xp} XP au total</p>
+            <p className="mt-2 text-caption italic text-ink-soft">{t.totalXp(xp)}</p>
 
             <BoxScore figures={figures} columns={3} rule="ink" className="mt-8" />
           </section>
@@ -241,10 +245,10 @@ export default function ProfilePage() {
 
         <section aria-labelledby="t-badges" className="lg:border-l lg:border-ink/30 lg:pl-11">
           <h2 id="t-badges" className={COLUMN_HEAD}>
-            Badges
+            {t.badges}
           </h2>
           <p className="mb-3 mt-1 text-caption italic text-ink-soft">
-            {unlocked.length} sur {BADGES.length} débloqués
+            {t.unlockedCount(unlocked.length, BADGES.length)}
           </p>
           <ul className="border-t border-ink/30">
             {BADGES.map((badge) => {
@@ -264,10 +268,10 @@ export default function ProfilePage() {
                     {badge.glyph}
                   </span>
                   <span className="min-w-0">
-                    <span className="block font-semibold">{badge.label}</span>
-                    <span className="block text-caption">{badge.description}</span>
+                    <span className="block font-semibold">{badgeText[badge.id].label}</span>
+                    <span className="block text-caption">{badgeText[badge.id].description}</span>
                   </span>
-                  <span className="sr-only">{isUnlocked ? 'Débloqué' : 'Verrouillé'}</span>
+                  <span className="sr-only">{isUnlocked ? t.unlocked : t.locked}</span>
                 </li>
               )
             })}

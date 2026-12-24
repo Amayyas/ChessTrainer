@@ -15,7 +15,7 @@ was worth, and turns practice into something you actually come back to.
 Every mode is playable without an account. The interface is in French — the app
 targets French-speaking learners — while the codebase is English throughout.
 
-[![The AI Coach: a game played move by move, each move graded, the evaluation and the best move redrawn after every one](docs/screenshots/coach.gif)](https://chesstrainer.fr/coach)
+[![The AI Coach: an opponent answers each move, the coach says what it is worth, and a blunder stops the game until it is taken back](docs/screenshots/coach.gif)](https://chesstrainer.fr/coach)
 
 ## What it does
 
@@ -23,11 +23,16 @@ Every page comes in a day and an evening edition — paper and ink, or the same
 column on a warm black page — following the system's setting or the
 player's choice in the footer.
 
-**AI Coach** — play both sides and get a running evaluation, a grade for every
-move on seven tiers, from the engine's own move down to a blunder, measured by
-the centipawns it lost against the best line, and the best continuation drawn as
-an arrow. [How a move is graded](docs/move-grading.md). Hints are
+**AI Coach** — play an opponent at a level you choose, with a coach who says in
+a sentence what each of your moves is worth: the piece it loses, the mate it
+misses, the castling it throws away. On a mistake or a blunder the game stops,
+and you take the move back, see the better one, or play on. The sentences are
+built from Stockfish's analysis and hand-written rules, with no generative AI.
+Every move carries a grade on seven tiers, from the engine's own move down to a
+blunder, measured by the centipawns it lost against the best line.
+[How a move is graded and explained](docs/move-grading.md). Hints are
 revealed one step at a time, so you can ask for a nudge instead of the answer.
+Free analysis, beside it, moves both sides from any position.
 The opening is named as it is played, in French, with the move that left
 theory. Finished games can be replayed move by move, and from any move graded a
 mistake or a blunder, the position before it can be taken up against the
@@ -58,6 +63,9 @@ behind it; adjacent levels are now checked by the gap between them.
 A game can be played **blindfold**: the board is hidden, the last move is shown
 and announced, and moves are typed in French notation. The board comes back at
 the end of the game, or for a glance on demand.
+
+A game left before its end, here or against the coach's opponent, is kept in the
+browser and can be gone on with, its clocks where they stood.
 
 **Puzzles** — tactical positions to solve, tracked so you resume where you left
 off. Puzzle Rush strings them together against the clock, each puzzle harder

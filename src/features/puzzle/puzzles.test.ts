@@ -2,7 +2,9 @@ import { Chess } from 'chess.js'
 import { describe, expect, it } from 'vitest'
 import { SEEN_CAP } from '@/features/puzzle/progress'
 import { PUZZLES } from '@/features/puzzle/puzzles'
+import { PUZZLE_MESSAGES } from '@/features/puzzle/messages'
 import { DIFFICULTIES, difficultyOf, themeLabel } from '@/features/puzzle/types'
+import { LOCALES } from '@/i18n/locale'
 
 /**
  * The dataset is imported and re-screened by scripts/import-lichess-puzzles.mjs,
@@ -61,11 +63,12 @@ describe('PUZZLES dataset', () => {
     },
   )
 
-  it('gives every theme a French label of its own', () => {
-    const generic = themeLabel('gain-materiel')
+  it.each(LOCALES)('gives every theme a label of its own in %s', (locale) => {
+    const text = PUZZLE_MESSAGES[locale]
+    const generic = themeLabel('gain-materiel', text)
     for (const theme of new Set(PUZZLES.map((puzzle) => puzzle.theme))) {
       if (theme === 'gain-materiel') continue
-      expect(themeLabel(theme)).not.toBe(generic)
+      expect(themeLabel(theme, text)).not.toBe(generic)
     }
   })
 

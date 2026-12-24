@@ -7,14 +7,23 @@ import BoxScore from '@/components/UI/BoxScore'
 import { INLINE_LINK } from '@/components/UI/link'
 import HuntBoard from '@/features/hunt/HuntBoard'
 import SquareInput from '@/features/hunt/SquareInput'
-import { CHAMPION_DESCRIPTIONS, CHAMPION_LABELS, type ChampionType } from '@/features/hunt/board'
-import { STARTING_LIVES, addScore, encouragement, personalBest } from '@/features/hunt/scoring'
+import type { ChampionType } from '@/features/hunt/board'
+import { HUNT_MESSAGES } from '@/features/hunt/messages'
+import {
+  ROUND_MS,
+  STARTING_LIVES,
+  addScore,
+  encouragement,
+  personalBest,
+} from '@/features/hunt/scoring'
 import { useHuntGame } from '@/features/hunt/useHuntGame'
 import { supabase } from '@/lib/supabase'
-import { ROUTES } from '@/routes'
+import { usePaths } from '@/i18n/paths'
 import { useAuthStore } from '@/store/useAuthStore'
 import { useProgressionStore } from '@/store/useProgressionStore'
 import { cn } from '@/utils/cn'
+import { useLocale, useMessages } from '@/i18n/locale'
+import { formatDate } from '@/utils/format'
 
 const CHAMPIONS: ChampionType[] = ['q', 'r', 'b', 'n']
 const GLYPHS: Record<ChampionType, string> = { q: '♛', r: '♜', b: '♝', n: '♞' }
@@ -26,6 +35,9 @@ const PANEL_HEAD = 'text-kicker font-semibold uppercase'
  * seconds with a single champion, without being taken.
  */
 export default function HuntPage() {
+  const paths = usePaths()
+  const locale = useLocale()
+  const t = useMessages(HUNT_MESSAGES)
   const game = useHuntGame()
   // Held in the progression store rather than a localStorage key of its own, so
   // the board follows the account instead of the browser.
@@ -77,11 +89,7 @@ export default function HuntPage() {
     if (recorded.current || !game.champion) return
     recorded.current = true
     bestBeforeRound.current = personalBest(scoreboard, game.champion)
-    recordHunt({
-      score: game.score,
-      captures: game.captures,
-      championLabel: CHAMPION_LABELS[game.champion],
-    })
+    recordHunt({ score: game.score, captures: game.captures, champion: game.champion })
     setScoreboard((board) =>
       addScore(board, {
         champion: game.champion!,
@@ -139,12 +147,9 @@ export default function HuntPage() {
   if (game.phase === 'setup') {
     return (
       <div>
-        <PageHeader
-          title="Chasse aux Pièces"
-          subtitle="Capturez un maximum de pièces en 60 secondes, avec une seule pièce et 3 vies."
-        />
+        <PageHeader title={t.title} subtitle={t.setupSubtitle(ROUND_MS / 1000, STARTING_LIVES)} />
         <Box className="mx-auto flex max-w-2xl flex-col gap-4">
-          <h2 className={PANEL_HEAD}>Choisissez votre championne</h2>
+          <h2 className={PANEL_HEAD}>{t.chooseChampion}</h2>
           <div className="grid gap-2.5 sm:grid-cols-2">
             {CHAMPIONS.map((champion) => (
               <button
@@ -161,11 +166,11 @@ export default function HuntPage() {
                 </span>
                 <span>
                   <span className="block text-heading font-semibold">
-                    {CHAMPION_LABELS[champion]}
+                    {t.champions[champion].name}
                   </span>
-                  <span className="block text-caption">{CHAMPION_DESCRIPTIONS[champion]}</span>
+                  <span className="block text-caption">{t.champions[champion].moves}</span>
                   <span className="mt-1 block text-caption italic text-ink-soft">
-                    Record : {personalBest(scoreboard, champion)} pts
+                    {t.record(personalBest(scoreboard, champion))}
                   </span>
                 </span>
               </button>
@@ -184,57 +189,47 @@ export default function HuntPage() {
     const displayedBest = Math.max(previousBest, game.score)
     return (
       <div>
-        <PageHeader title="Chasse aux Pièces" subtitle="Manche terminée." />
+        <PageHeader title={t.title} subtitle={t.overSubtitle} />
         <Box className="mx-auto flex max-w-xl flex-col gap-4">
           <BoxScore
             figures={[
-              { label: 'Score', value: String(game.score) },
-              { label: 'Captures', value: String(game.captures) },
-              { label: 'Record', value: String(displayedBest) },
+              { label: t.score, value: String(game.score) },
+              { label: t.captures, value: String(game.captures) },
+              { label: t.best, value: String(displayedBest) },
             ]}
           />
 
           <p className="text-body italic">
-            {encouragement(game.score, previousBest, game.captures)}
+            {t.encouragements[encouragement(game.score, previousBest, game.captures)]}
           </p>
 
           {filing === 'failed' && (
             <>
-              <Alert>
-                Ce score n’a pas pu être envoyé au classement mondial. Il reste enregistré sur cet
-                appareil ; réessayez l’envoi avant de lancer une autre manche.
-              </Alert>
+              <Alert>{t.sendFailed}</Alert>
               <div>
                 <Button variant="secondary" size="sm" onClick={submitScore}>
-                  Réessayer l’envoi
+                  {t.retrySend}
                 </Button>
               </div>
             </>
           )}
 
-          {unfiled && (
-            <Alert>
-              Cette manche n’a pas pu être ouverte auprès du serveur : son score reste enregistré
-              sur cet appareil, mais ne figurera pas au classement mondial.
-            </Alert>
-          )}
+          {unfiled && <Alert>{t.unfiled}</Alert>}
 
           {!session && game.score > 0 && (
             <p className="text-caption">
-              Ce score pourrait figurer au classement mondial —{' '}
-              <Link to={ROUTES.register} className={INLINE_LINK}>
-                créez un compte
-              </Link>{' '}
-              pour l'y inscrire.
+              {t.guestBefore}
+              <Link to={paths.register} className={INLINE_LINK}>
+                {t.guestLink}
+              </Link>
+              {t.guestAfter}
             </p>
           )}
 
           <div>
-            <h2 className={cn(PANEL_HEAD, 'mb-2')}>
-              Meilleurs scores — {CHAMPION_LABELS[champion]}
-            </h2>
+            <h2 className={cn(PANEL_HEAD, 'mb-2')}>{t.bestScores(t.champions[champion].name)}</h2>
             {rows.length === 0 ? (
-              <p className="text-caption italic text-ink-soft">Aucun score enregistré.</p>
+              <p className="text-caption italic text-ink-soft">{t.noScore}</p>
             ) : (
               <ol>
                 {rows.map((row, index) => (
@@ -243,10 +238,10 @@ export default function HuntPage() {
                     className="flex justify-between gap-3 border-t border-ink/30 py-1.5 text-caption first:border-t-0"
                   >
                     <span className="text-ink-soft">
-                      {index + 1}. {new Date(row.playedAt).toLocaleDateString('fr-FR')}
+                      {index + 1}. {formatDate(row.playedAt, locale)}
                     </span>
                     <span className="tabular-nums lining-nums">
-                      {row.score} pts · {row.captures} captures
+                      {t.scoreRow(row.score, row.captures)}
                     </span>
                   </li>
                 ))}
@@ -255,9 +250,9 @@ export default function HuntPage() {
           </div>
 
           <div className="flex flex-wrap gap-2.5">
-            <Button onClick={() => startRound(champion)}>Rejouer</Button>
+            <Button onClick={() => startRound(champion)}>{t.playAgain}</Button>
             <Button variant="secondary" onClick={game.reset}>
-              Changer de pièce
+              {t.changePiece}
             </Button>
           </div>
         </Box>
@@ -271,13 +266,13 @@ export default function HuntPage() {
   return (
     <div>
       <PageHeader
-        title="Chasse aux Pièces"
-        subtitle={`${CHAMPION_LABELS[champion]} — capturez sans vous faire prendre.`}
+        title={t.title}
+        subtitle={t.playSubtitle(t.champions[champion].name)}
         actions={
           inDanger ? (
-            <Tag tone="alert">En danger — bougez !</Tag>
+            <Tag tone="alert">{t.inDanger}</Tag>
           ) : (
-            <Tag tone="muted">{CHAMPION_DESCRIPTIONS[champion].split(',')[0]}</Tag>
+            <Tag tone="muted">{t.champions[champion].tagline}</Tag>
           )
         }
       />
@@ -304,16 +299,16 @@ export default function HuntPage() {
         <div className="flex flex-col gap-[22px] lg:border-l lg:border-ink/30 lg:pl-11">
           <BoxScore
             figures={[
-              { label: 'Temps', value: `${seconds} s`, urgent: seconds <= 10 },
-              { label: 'Score', value: String(game.score) },
-              { label: 'Captures', value: String(game.captures) },
-              { label: 'Combo', value: game.combo > 1 ? `×${game.combo}` : '—' },
+              { label: t.time, value: t.seconds(seconds), urgent: seconds <= 10 },
+              { label: t.score, value: String(game.score) },
+              { label: t.captures, value: String(game.captures) },
+              { label: t.combo, value: game.combo > 1 ? `×${game.combo}` : '—' },
             ]}
           />
 
           <div className="flex items-baseline justify-between">
-            <span className={PANEL_HEAD}>Vies</span>
-            <span aria-label={`${game.lives} vies restantes`} className="text-heading">
+            <span className={PANEL_HEAD}>{t.lives}</span>
+            <span aria-label={t.livesLeft(game.lives)} className="text-heading">
               {'♥'.repeat(Math.max(0, game.lives))}
               <span className="text-ink/20">
                 {'♥'.repeat(Math.max(0, STARTING_LIVES - game.lives))}
@@ -321,14 +316,11 @@ export default function HuntPage() {
             </span>
           </div>
 
-          <p className="text-caption italic text-ink-soft">
-            Cliquez une case atteignable pour vous y rendre, ou tapez-la sous le plateau. Une pièce
-            sur une case rougie peut vous capturer.
-          </p>
+          <p className="text-caption italic text-ink-soft">{t.howTo}</p>
 
           <div>
             <Button variant="quiet" size="sm" onClick={game.reset}>
-              Abandonner la manche
+              {t.abandon}
             </Button>
           </div>
         </div>

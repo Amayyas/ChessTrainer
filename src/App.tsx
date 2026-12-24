@@ -1,12 +1,14 @@
-import { Suspense, useEffect } from 'react'
-import { Route, Routes } from 'react-router-dom'
+import { Suspense, useEffect, type ComponentType, type ReactNode } from 'react'
+import { Route, Routes, useLocation } from 'react-router-dom'
 import { lazyWithRetry } from '@/components/lazyWithRetry'
 import AppLayout from '@/components/Layout/AppLayout'
 import RouteFallback from '@/components/Layout/RouteFallback'
 import RequireAuth from '@/features/auth/RequireAuth'
 import HomeRoute from '@/features/home/HomeRoute'
 import { useProgressionSync } from '@/features/progression/useProgressionSync'
-import { ROUTES } from '@/routes'
+import LocaleProvider from '@/i18n/LocaleProvider'
+import { LOCALES } from '@/i18n/locale'
+import { PATHS, localeOf, type RouteKey } from '@/routes'
 import AuthLinkLanding from '@/features/auth/AuthLinkLanding'
 import DocumentHead from '@/features/seo/DocumentHead'
 import { useEdition } from '@/features/theme/useEdition'
@@ -32,7 +34,37 @@ const NotFoundPage = lazyWithRetry(() => import('@/features/NotFoundPage'))
 const LegalPage = lazyWithRetry(() => import('@/features/legal/LegalPage'))
 const PrivacyPage = lazyWithRetry(() => import('@/features/legal/PrivacyPage'))
 
+/** A page split out of the first bundle, with the fallback shown while its chunk loads. */
+function withFallback(Page: ComponentType) {
+  return (
+    <Suspense fallback={<RouteFallback />}>
+      <Page />
+    </Suspense>
+  )
+}
+
+const notFound = withFallback(NotFoundPage)
+
+/** Every page, by route; each is mounted at its address in every language. */
+const PAGES: [RouteKey, ReactNode][] = [
+  ['home', <HomeRoute key="home" />],
+  ['dashboard', withFallback(DashboardPage)],
+  ['coach', withFallback(CoachPage)],
+  ['battle', withFallback(BattlePage)],
+  ['puzzle', withFallback(PuzzlePage)],
+  ['hunt', withFallback(HuntPage)],
+  ['leaderboard', <RequireAuth key="leaderboard">{withFallback(LeaderboardPage)}</RequireAuth>],
+  ['login', withFallback(LoginPage)],
+  ['register', withFallback(RegisterPage)],
+  ['forgotPassword', withFallback(ForgotPasswordPage)],
+  ['resetPassword', withFallback(ResetPasswordPage)],
+  ['profile', withFallback(ProfilePage)],
+  ['legal', withFallback(LegalPage)],
+  ['privacy', withFallback(PrivacyPage)],
+]
+
 export default function App() {
+  const { pathname } = useLocation()
   const initialise = useAuthStore((state) => state.initialise)
 
   // Restores the stored session and follows sign-in/sign-out for the whole app.
@@ -45,7 +77,7 @@ export default function App() {
   useEdition()
 
   return (
-    <>
+    <LocaleProvider locale={localeOf(pathname)}>
       {/* Redirects an emailed link to the screen it was for, wherever Supabase
           happened to land it. Renders nothing. */}
       <AuthLinkLanding />
@@ -53,123 +85,15 @@ export default function App() {
       <DocumentHead />
       <Routes>
         <Route element={<AppLayout />}>
-          <Route path={ROUTES.home} element={<HomeRoute />} />
-          <Route
-            path={ROUTES.dashboard}
-            element={
-              <Suspense fallback={<RouteFallback />}>
-                <DashboardPage />
-              </Suspense>
-            }
-          />
-          <Route
-            path={ROUTES.coach}
-            element={
-              <Suspense fallback={<RouteFallback />}>
-                <CoachPage />
-              </Suspense>
-            }
-          />
-          <Route
-            path={ROUTES.battle}
-            element={
-              <Suspense fallback={<RouteFallback />}>
-                <BattlePage />
-              </Suspense>
-            }
-          />
-          <Route
-            path={ROUTES.puzzle}
-            element={
-              <Suspense fallback={<RouteFallback />}>
-                <PuzzlePage />
-              </Suspense>
-            }
-          />
-          <Route
-            path={ROUTES.hunt}
-            element={
-              <Suspense fallback={<RouteFallback />}>
-                <HuntPage />
-              </Suspense>
-            }
-          />
-          <Route
-            path={ROUTES.leaderboard}
-            element={
-              <RequireAuth>
-                <Suspense fallback={<RouteFallback />}>
-                  <LeaderboardPage />
-                </Suspense>
-              </RequireAuth>
-            }
-          />
-          <Route
-            path={ROUTES.login}
-            element={
-              <Suspense fallback={<RouteFallback />}>
-                <LoginPage />
-              </Suspense>
-            }
-          />
-          <Route
-            path={ROUTES.register}
-            element={
-              <Suspense fallback={<RouteFallback />}>
-                <RegisterPage />
-              </Suspense>
-            }
-          />
-          <Route
-            path={ROUTES.forgotPassword}
-            element={
-              <Suspense fallback={<RouteFallback />}>
-                <ForgotPasswordPage />
-              </Suspense>
-            }
-          />
-          <Route
-            path={ROUTES.resetPassword}
-            element={
-              <Suspense fallback={<RouteFallback />}>
-                <ResetPasswordPage />
-              </Suspense>
-            }
-          />
-          <Route
-            path={ROUTES.profile}
-            element={
-              <Suspense fallback={<RouteFallback />}>
-                <ProfilePage />
-              </Suspense>
-            }
-          />
-          <Route
-            path={ROUTES.legal}
-            element={
-              <Suspense fallback={<RouteFallback />}>
-                <LegalPage />
-              </Suspense>
-            }
-          />
-          <Route
-            path={ROUTES.privacy}
-            element={
-              <Suspense fallback={<RouteFallback />}>
-                <PrivacyPage />
-              </Suspense>
-            }
-          />
-          <Route
-            path="*"
-            element={
-              <Suspense fallback={<RouteFallback />}>
-                <NotFoundPage />
-              </Suspense>
-            }
-          />
+          {LOCALES.flatMap((lang) =>
+            PAGES.map(([key, page]) => (
+              <Route key={`${lang}:${key}`} path={PATHS[lang][key]} element={page} />
+            )),
+          )}
+          {/* In the language of its address, like every page. */}
+          <Route path="*" element={notFound} />
         </Route>
       </Routes>
-    </>
+    </LocaleProvider>
   )
 }

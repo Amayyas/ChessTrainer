@@ -1,12 +1,12 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import type { Color } from '@/utils/chess'
+import type { Locale } from '@/i18n/locale'
 import { formatDecimal } from '@/utils/format'
 
 export type TimeControlId = 'bullet' | 'blitz' | 'rapid' | 'unlimited'
 
 export interface TimeControl {
   id: TimeControlId
-  label: string
   /** Starting time per side, in ms. Zero means no clock. */
   initialMs: number
   /** Added to a player's clock after each of their moves, in ms. */
@@ -15,10 +15,10 @@ export interface TimeControl {
 
 /** The optional time controls. */
 export const TIME_CONTROLS: readonly TimeControl[] = [
-  { id: 'bullet', label: 'Bullet (1+0)', initialMs: 60_000, incrementMs: 0 },
-  { id: 'blitz', label: 'Blitz (5+0)', initialMs: 300_000, incrementMs: 0 },
-  { id: 'rapid', label: 'Rapide (10+5)', initialMs: 600_000, incrementMs: 5_000 },
-  { id: 'unlimited', label: 'Sans limite', initialMs: 0, incrementMs: 0 },
+  { id: 'bullet', initialMs: 60_000, incrementMs: 0 },
+  { id: 'blitz', initialMs: 300_000, incrementMs: 0 },
+  { id: 'rapid', initialMs: 600_000, incrementMs: 5_000 },
+  { id: 'unlimited', initialMs: 0, incrementMs: 0 },
 ]
 
 export function getTimeControl(id: TimeControlId): TimeControl {
@@ -26,14 +26,19 @@ export function getTimeControl(id: TimeControlId): TimeControl {
 }
 
 /** mm:ss, switching to tenths of a second under ten seconds. */
-export function formatClock(ms: number): string {
+export function formatClock(ms: number, locale: Locale): string {
   const safe = Math.max(0, ms)
   // Truncate rather than round, so 9 999 ms reads 9,9 and never 10,0.
-  if (safe < 10_000) return formatDecimal(Math.floor(safe / 100) / 10)
+  if (safe < 10_000) return formatDecimal(Math.floor(safe / 100) / 10, locale)
   const totalSeconds = Math.ceil(safe / 1000)
   const minutes = Math.floor(totalSeconds / 60)
   const seconds = totalSeconds % 60
   return `${minutes}:${String(seconds).padStart(2, '0')}`
+}
+
+export interface ClockTimes {
+  whiteMs: number
+  blackMs: number
 }
 
 export interface UseChessClock {
@@ -44,13 +49,16 @@ export interface UseChessClock {
   active: Color | null
   /** Side that ran out of time, or null. */
   flagged: Color | null
-  start: (color: Color) => void
+  /** Runs `color`'s clock, from the times given when a game is taken up again. */
+  start: (color: Color, times?: ClockTimes) => void
   stop: () => void
   reset: () => void
   /** Called after `mover` played: adds their increment and hands the clock over. */
   press: (mover: Color) => void
   /** Whether `mover`'s time is already gone, counting what has run since the last tick. */
   expired: (mover: Color) => boolean
+  /** Both times as of now, counting what has run since the last tick. */
+  times: () => ClockTimes
 }
 
 const TICK_MS = 100
@@ -119,8 +127,13 @@ export function useChessClock(control: TimeControl): UseChessClock {
   }, [whiteMs, blackMs, enabled, flagged, active])
 
   const start = useCallback(
-    (color: Color) => {
-      if (enabled) setActive(color)
+    (color: Color, times?: ClockTimes) => {
+      if (!enabled) return
+      if (times) {
+        setWhiteMs(times.whiteMs)
+        setBlackMs(times.blackMs)
+      }
+      setActive(color)
     },
     [enabled],
   )
@@ -147,6 +160,11 @@ export function useChessClock(control: TimeControl): UseChessClock {
     [enabled, remaining],
   )
 
+  const times = useCallback(() => {
+    const now = Date.now()
+    return { whiteMs: remaining('w', now), blackMs: remaining('b', now) }
+  }, [remaining])
+
   const press = useCallback(
     (mover: Color) => {
       if (!enabled) return
@@ -172,5 +190,5 @@ export function useChessClock(control: TimeControl): UseChessClock {
     [enabled, control.incrementMs, remaining],
   )
 
-  return { enabled, whiteMs, blackMs, active, flagged, start, stop, reset, press, expired }
+  return { enabled, whiteMs, blackMs, active, flagged, start, stop, reset, press, expired, times }
 }

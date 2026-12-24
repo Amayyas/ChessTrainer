@@ -1,13 +1,15 @@
 import { useEffect, useRef, type KeyboardEvent, type PointerEvent } from 'react'
 import type { PieceSymbol, Square } from '@/utils/chess'
+import { BOARD_MESSAGES } from '@/components/Board/messages'
+import { useMessages } from '@/i18n/locale'
 import { cn } from '@/utils/cn'
 
-const CHOICES: ReadonlyArray<{ symbol: PieceSymbol; role: string; name: string }> = [
-  { symbol: 'q', role: 'queen', name: 'Dame' },
-  { symbol: 'r', role: 'rook', name: 'Tour' },
-  { symbol: 'b', role: 'bishop', name: 'Fou' },
-  { symbol: 'n', role: 'knight', name: 'Cavalier' },
-]
+const CHOICES = [
+  { symbol: 'q', role: 'queen' },
+  { symbol: 'r', role: 'rook' },
+  { symbol: 'b', role: 'bishop' },
+  { symbol: 'n', role: 'knight' },
+] as const
 
 interface PromotionPickerProps {
   /** The square the pawn promotes on. */
@@ -33,6 +35,7 @@ export default function PromotionPicker({
   onCancel,
 }: PromotionPickerProps) {
   const first = useRef<HTMLButtonElement>(null)
+  const t = useMessages(BOARD_MESSAGES)
   useEffect(() => {
     first.current?.focus()
   }, [])
@@ -57,7 +60,7 @@ export default function PromotionPicker({
     <div className="absolute inset-0 z-20" onPointerDown={cancelOutside} onKeyDown={cancelOnEscape}>
       <div
         role="group"
-        aria-label="Promotion : choisissez une pièce"
+        aria-label={t.promotion}
         style={{ left: `${column * 12.5}%`, [fromTop ? 'top' : 'bottom']: 0 }}
         className={cn(
           // The diagram's paper, not the page's: the pieces are drawn for a
@@ -78,7 +81,7 @@ export default function PromotionPicker({
               color,
             )}
           >
-            <span className="sr-only">{choice.name}</span>
+            <span className="sr-only">{t.promotionPieces[choice.symbol]}</span>
           </button>
         ))}
       </div>

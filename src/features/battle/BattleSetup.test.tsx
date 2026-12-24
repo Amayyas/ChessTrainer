@@ -3,6 +3,7 @@ import userEvent from '@testing-library/user-event'
 import { describe, expect, it, vi } from 'vitest'
 import { ENGINE_LEVELS } from '@/engine/levels'
 import BattleSetup from '@/features/battle/BattleSetup'
+import { BATTLE_MESSAGES } from '@/features/battle/messages'
 import { TIME_CONTROLS } from '@/hooks/useChessClock'
 
 /**
@@ -108,6 +109,29 @@ describe('BattleSetup', () => {
     await userEvent.click(screen.getByRole('button', { name: 'Réessayer' }))
     expect(onRetry).toHaveBeenCalledTimes(1)
     expect(onStart).not.toHaveBeenCalled()
+  })
+
+  describe('with a game left before its end', () => {
+    const saved = { levelId: 5, colorChoice: 'black', timeControlId: 'rapid' } as const
+
+    it('says which game it is, and goes on with it', async () => {
+      const onContinue = vi.fn()
+      render(<BattleSetup onStart={vi.fn()} saved={saved} onContinue={onContinue} />)
+      const section = screen.getByRole('region', { name: 'Partie en cours' })
+      expect(section).toHaveTextContent(ENGINE_LEVELS[4]!.label)
+      expect(section).toHaveTextContent(
+        `avec les noirs, ${BATTLE_MESSAGES.fr.timeControls[saved.timeControlId]}.`,
+      )
+      await userEvent.click(screen.getByRole('button', { name: 'Continuer cette partie' }))
+      expect(onContinue).toHaveBeenCalledOnce()
+    })
+
+    it('waits for the engine, or the clock would run with nobody to answer', () => {
+      const { rerender } = render(<BattleSetup onStart={vi.fn()} saved={saved} disabled />)
+      expect(screen.getByRole('button', { name: 'Continuer cette partie' })).toBeDisabled()
+      rerender(<BattleSetup onStart={vi.fn()} saved={saved} engineFailed />)
+      expect(screen.getByRole('button', { name: 'Continuer cette partie' })).toBeDisabled()
+    })
   })
 
   describe('with a position taken up from the coach', () => {

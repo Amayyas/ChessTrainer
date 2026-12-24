@@ -8,6 +8,7 @@ import {
 } from '@/features/progression/sync'
 import { type ProgressionRow, supabase } from '@/lib/supabase'
 import { useAuthStore } from '@/store/useAuthStore'
+import { handOverSavedGames } from '@/store/savedGames'
 import { type ProgressionSnapshot, useProgressionStore } from '@/store/useProgressionStore'
 
 /** Debounce so a burst of gains in one session becomes a single write. */
@@ -105,7 +106,9 @@ export function useProgressionSync(): void {
     if (settled.current && userId === null && !left) return
 
     settled.current = true
-    useProgressionStore.getState().adoptOwner(userId)
+    const { ownerId, adoptOwner } = useProgressionStore.getState()
+    handOverSavedGames(ownerId, userId)
+    adoptOwner(userId)
   }, [isReady, userId, departures])
 
   useEffect(() => {

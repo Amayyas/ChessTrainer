@@ -26,7 +26,7 @@ private.
 ## Configuration for this agent
 
 `.claude/` is part of the repository and follows its rules: English, formatted,
-reviewed. It holds four things.
+reviewed. It holds five things.
 
 `settings.json` registers one `PostToolUse` hook, `hooks/format-edited-file.sh`,
 which runs Prettier over every file this agent edits and ESLint `--fix` over the
@@ -36,6 +36,14 @@ reaches the network — the binaries come from `node_modules` — and exits quie
 when it does not recognise what it was handed. Hooks declared in a project
 settings file only run once the workspace is trusted, which Claude Code asks
 about the first time it starts here.
+
+It also makes Claude Code ask before it merges a pull request, pushes a
+migration to the database or deploys an Edge Function, whatever the permission
+mode. The rules match the usual spellings of those commands, not every way to
+reach the same result: they back up the owner's go, they do not replace it.
+
+Its `attribution` block is empty because Claude Code otherwise signs commits and
+pull requests by default, which `AGENTS.md` forbids.
 
 `rules/*.md` are instructions scoped to file paths through their `paths`
 frontmatter. They load when a matching file is opened rather than at startup,
@@ -50,5 +58,10 @@ the scheduled workflows that go red on their own schedule. `/verify-test` runs
 the "prove the test can fail" procedure — anchor, mutation, red run, restore —
 and reports the quoted failure. `/deploy-budget` measures the Netlify credit
 position rather than trusting the figures written down.
+
+`claude-security-guidance.md` holds the project's own security rules. The
+security-guidance plugin, for whoever has it installed, adds them to the review
+it runs at the end of a turn; its review of commits does not read them. A rule
+that changes in `AGENTS.md` or in `rules/migrations.md` changes there too.
 
 `settings.local.json`, if it exists, is personal and gitignored.

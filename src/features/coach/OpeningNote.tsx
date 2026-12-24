@@ -1,5 +1,7 @@
 import Notation from '@/components/UI/Notation'
 import type { OpeningReading } from '@/features/coach/openings'
+import { COACH_MESSAGES } from '@/features/coach/messages'
+import { useLocale, useMessages } from '@/i18n/locale'
 
 interface OpeningNoteProps {
   reading: OpeningReading
@@ -18,24 +20,26 @@ function moveNumber(ply: number): string {
  * head as the paper prints a game's heading: the ECO code, then the name.
  */
 export default function OpeningNote({ reading, sanMoves, className }: OpeningNoteProps) {
+  const locale = useLocale()
+  const t = useMessages(COACH_MESSAGES).opening
   const { opening, exitPly } = reading
   const exitSan = exitPly === null ? undefined : sanMoves[exitPly]
 
   return (
     <section aria-labelledby="t-opening" className={className}>
       <h2 id="t-opening" className="text-kicker font-semibold uppercase">
-        Ouverture
+        {t.heading}
       </h2>
       <p className="mt-1 text-body">
         <span className="mr-2 text-caption text-ink-soft">{opening.eco}</span>
-        {opening.name}
+        {opening.name[locale]}
       </p>
       <p className="text-caption italic text-ink-soft">
         {exitPly === null || exitSan === undefined ? (
-          'Toujours dans la théorie.'
+          t.inTheory
         ) : (
           <>
-            Sortie de la théorie au coup {moveNumber(exitPly)}
+            {t.leftTheory(moveNumber(exitPly))}
             <Notation san={exitSan} />.
           </>
         )}

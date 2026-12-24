@@ -25,16 +25,16 @@ and `llms.txt` need absolute links, so a build without `VITE_SITE_URL` — every
 local build and every fork — leaves them out instead of publishing files no
 crawler can read.
 
-## One page prerendered, the others as shells
+## The home pages prerendered, the others as shells
 
-| File in `dist/` | What it holds                                                     | Served for           |
-| --------------- | ----------------------------------------------------------------- | -------------------- |
-| `index.html`    | The landing page, server-rendered into `#root`                    | `/`                  |
-| `coach.html`, … | The empty shell, under that page's own title, `og:url`, canonical | each indexable route |
-| `app.html`      | The empty shell, as the client build made it                      | every other address  |
+| File in `dist/`                  | What it holds                                                                        | Served for           |
+| -------------------------------- | ------------------------------------------------------------------------------------ | -------------------- |
+| `index.html`, `en.html`          | The landing page, server-rendered into `#root`, in its language                      | `/`, `/en`           |
+| `coach.html`, `en/coach.html`, … | The empty shell, under that page's own title, language, canonical and hreflang links | each indexable route |
+| `app.html`                       | The empty shell, as the client build made it                                         | every other address  |
 
-Only `/` is prerendered. It is the page a visitor and a crawler land on, and
-baking its markup in means the first paint does not wait for the JavaScript to
+Only the home pages, `/` and `/en`, are prerendered. They are the pages a visitor and a crawler land on, and
+baking their markup in means the first paint does not wait for the JavaScript to
 download, parse and run. [`main.tsx`](../src/main.tsx) hydrates when `#root`
 already has children and renders from scratch when it is empty.
 
@@ -47,7 +47,11 @@ describes the home page, and before this a crawler fetching `/coach` read the
 home page's title and no canonical, so every deep route looked like a copy of
 `/`. `withRouteHead` in `src/seo.ts` writes the page's title, `og:url` and
 canonical into a copy of the shell, and Netlify serves `coach.html` for the
-extensionless `/coach`.
+extensionless `/coach`. On an English page it also sets the document's `lang`,
+the English description and `og:locale`, since the shell's head is French.
+Every indexable page names its counterpart in the other language with
+`hreflang` links, French being the `x-default`; `DocumentHead` keeps the same
+links in step once the JavaScript runs.
 
 What [`entry-server.tsx`](../src/entry-server.tsx) renders must be exactly what
 `main.tsx` mounts for the same URL, or hydration throws the markup away. A page
@@ -85,14 +89,15 @@ no entry. From it come:
 - **`noindex`** on the routes that are not indexable, set once the JavaScript
   runs. Those pages need an account or arrive by email; they have nothing to
   offer a search result.
-- **`sitemap.xml`**, listing the indexable routes.
+- **`sitemap.xml`**, listing the indexable routes in both languages.
 - **`robots.txt`**, which allows everything and names the sitemap.
 - **`llms.txt`**, a Markdown index for language-model agents: the site's name,
   the summary from `index.html`'s meta description, and a link to each
   indexable page under its title.
 
-Add a route by adding it to `src/routes.ts`, to `PAGE_META` and to the
-`<Routes>` in `App.tsx`; the sitemap, `llms.txt` and the per-route files follow.
+Add a route by adding it to `ROUTES` and `PATHS.en` in `src/routes.ts`, to
+`INDEXABLE` and `TITLES` in `src/seo.ts` and to `PAGES` in `App.tsx`; the
+sitemap, `llms.txt` and the per-route files follow, in both languages.
 
 ## Headers
 

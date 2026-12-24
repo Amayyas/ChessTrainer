@@ -27,8 +27,9 @@ These are not preferences. Breaking one means the work gets redone.
 - **Split work into several logical commits.** One commit per idea, not one
   commit per session.
 - **No French anywhere in the repository** — code, comments, tests, README,
-  commits, CI. The single exception is copy the player reads: UI strings, error
-  messages and the legal pages stay in French, because the audience is French.
+  commits, CI. The single exception is copy the player reads: the French side
+  of every UI string, error message, legal page and email, written beside its
+  English side.
 - **Never commit what you did not create.** Stage files by name; a stray
   `.idea/` or a personal note in the working tree is not part of the change.
 
@@ -77,6 +78,7 @@ they will be.
 | Path                                            | Contents                                                                                                   |
 | ----------------------------------------------- | ---------------------------------------------------------------------------------------------------------- |
 | `src/features/<domain>/`                        | One folder per mode or page, with its hooks: `coach`, `battle`, `puzzle`, `hunt`, `progression`, `auth`, … |
+| `src/i18n/`, `src/routes.ts`                    | The two languages: `defineMessages`, `useLocale`, and every page's address in each.                        |
 | `src/engine/`                                   | The Stockfish wrapper — the project's only domain class — and `levels.ts`, the difficulty ladder.          |
 | `src/store/`                                    | Zustand stores, persisted and versioned: progression, auth, board preferences.                             |
 | `src/utils/evaluation.ts`                       | Move grading and accuracy. See [docs/move-grading.md](docs/move-grading.md).                               |
@@ -141,9 +143,25 @@ The short version of each:
   columns, so a column a player must not write needs a column grant. That grant
   only holds once the table-level privileges Supabase granted by default have
   been revoked.
-- **Moves are shown in figurine notation** and typed in French notation (R, D,
-  T, F, C). Chess logic goes through chess.js, except in the Piece Hunt, which
-  has rules of its own in `src/features/hunt/board.ts`.
+- **Moves are shown in figurine notation** and typed in the reader's notation:
+  R, D, T, F, C in French, K, Q, R, B, N in English. Chess logic goes through
+  chess.js, except in the Piece Hunt, which has rules of its own in
+  `src/features/hunt/board.ts`.
+- **Every page is written in French and in American English.** French lives at
+  the root, English under `/en/` with slugs of its own; the address alone
+  decides the language. Nothing the player reads is written inline: it goes in
+  the feature's `messages.ts`, a `defineMessages({ fr, en })` set read with
+  `useMessages`, which fails to compile when one language lacks a phrase. A
+  store keeps codes, never sentences, and the page says them. No address is
+  written either: links go through `usePaths()`, and a new page is added to
+  `ROUTES` and `PATHS.en` in `src/routes.ts`, to `INDEXABLE` and `TITLES` in
+  `src/seo.ts` and to `PAGES` in `App.tsx`. Each feature has an
+  `english.test.tsx` that renders it in both languages and asserts, with
+  `frenchIn`, that the English carries no French — and, as its control, that
+  the French does. The legal pages keep one whole text per language, and the
+  French one binds; a change to one is a change to both. The auth emails are
+  bilingual in `supabase/templates/` and pasted into the Supabase dashboard by
+  hand.
 - **Tests read nothing from the developer's `.env`.** `vite.config.ts` pins
   `VITE_SUPABASE_URL`, `VITE_SUPABASE_ANON_KEY` and `VITE_SITE_URL` empty under
   Vitest; anything a test asserts about must come
@@ -244,17 +262,40 @@ the champion to. No square can be visited one by one; the keyboard field is how
 a move is made. Also `llms.txt`, a 404 for `/.well-known/`, and a fix for the
 Piece Hunt refilling the board onto the champion's square.
 
+**Built for v3, live with it:** the whole site in American English under
+`/en/`, with translated slugs, a language switch in the footer, a one-time
+suggestion for a reader whose browser asks for the other language, hreflang
+between the two versions, and the English home page prerendered. The two settings
+it needs outside the repository were made in Supabase in December 2026: the
+bilingual auth email templates, and the English pages among the Redirect URLs
+(see [docs/releasing.md](docs/releasing.md)).
+
+**The coach plays, built in December 2026 and not yet released:** testers took
+the Coach for a game against an AI and never understood they were to move both
+sides. An opponent now answers, at a level of the ladder, and the coach says
+what each move is worth in a sentence, built from the engine's lines without
+generative AI. A mistake holds the game until it is taken back or played on.
+Moving both sides is free analysis. See
+[docs/move-grading.md](docs/move-grading.md).
+
+**An unfinished game is kept, not yet released either:** on the device, one for
+the battle and one for the coach, dropped when the person at the browser
+changes. See [docs/architecture.md](docs/architecture.md).
+
 **Search Console:** the domain property is verified by DNS, the sitemap is
 submitted, and indexing has been requested for the home page. Nothing more to do
 but wait — a new domain takes days to appear, and the brand query longer.
 
-**Email:** Supabase sends auth mail from its own shared domain, not from
-chesstrainer.fr, so DMARC on this domain does not govern it. The domain's own
-mail is one OVH Zimbra Starter mailbox, `contact@chesstrainer.fr`, which also
-receives the DMARC aggregate reports. (The OVH panel also lists an empty
-"redirect" email offer for the domain; it is not where the mail lives.) DMARC
-has been at `p=reject` since 5 September 2026, after a week of aggregate
-reports came back clean with no legitimate sender failing.
+**Email:** the domain's mail is one OVH Zimbra Starter mailbox,
+`contact@chesstrainer.fr`, which also receives the DMARC aggregate reports. (The
+OVH panel also lists an empty "redirect" email offer for the domain; it is not
+where the mail lives.) Since 24 December 2026 Supabase sends the auth mail
+through that mailbox too, over OVH's SMTP, instead of its built-in service. So
+DMARC on this domain governs the auth mail, and a changed mailbox password stops
+it until Supabase has the new one. A real password reset arrived that day; its
+SPF, DKIM and DMARC results have not been read. DMARC has been at `p=reject`
+since 5 September 2026, after a week of aggregate reports came back clean with
+no legitimate sender failing.
 
 DKIM is active: Zimbra signs outgoing mail with `d=chesstrainer.fr`, under the
 selectors `ovhmo-selector-1` and `ovhmo-selector-2`, both CNAMEs to keys OVH

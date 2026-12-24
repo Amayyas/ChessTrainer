@@ -5,6 +5,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { snapshotToRow } from '@/features/progression/sync'
 import { useProgressionSync } from '@/features/progression/useProgressionSync'
 import { useAuthStore } from '@/store/useAuthStore'
+import { useSavedBattle, useSavedCoachGame } from '@/store/savedGames'
 import { type ProgressionSnapshot, useProgressionStore } from '@/store/useProgressionStore'
 
 type QueryResult = { data: unknown; error: { message: string } | null }
@@ -63,7 +64,7 @@ describe('useProgressionSync — ownership', () => {
   it('keeps the day of a signed-in player across a re-render', () => {
     render(<Harness />)
     act(() => {
-      useProgressionStore.getState().recordHunt({ score: 890, captures: 12, championLabel: 'Dame' })
+      useProgressionStore.getState().recordHunt({ score: 890, captures: 12, champion: 'q' })
     })
     expect(localOnly()).toEqual({ huntScore: 890, activities: 1 })
 
@@ -78,7 +79,7 @@ describe('useProgressionSync — ownership', () => {
     // hiding the loss everywhere except the day's challenges and the feed.
     render(<Harness />)
     act(() => {
-      useProgressionStore.getState().recordHunt({ score: 890, captures: 12, championLabel: 'Dame' })
+      useProgressionStore.getState().recordHunt({ score: 890, captures: 12, champion: 'q' })
     })
 
     act(() => useAuthStore.setState({ session: null }))
@@ -92,7 +93,7 @@ describe('useProgressionSync — ownership', () => {
     // the next person on this browser must not inherit the last one's progress.
     render(<Harness />)
     act(() => {
-      useProgressionStore.getState().recordHunt({ score: 890, captures: 12, championLabel: 'Dame' })
+      useProgressionStore.getState().recordHunt({ score: 890, captures: 12, champion: 'q' })
     })
 
     act(() => useAuthStore.setState({ session: null, departures: 1 }))
@@ -103,12 +104,59 @@ describe('useProgressionSync — ownership', () => {
   it('still clears everything when a different account signs in', () => {
     render(<Harness />)
     act(() => {
-      useProgressionStore.getState().recordHunt({ score: 890, captures: 12, championLabel: 'Dame' })
+      useProgressionStore.getState().recordHunt({ score: 890, captures: 12, champion: 'q' })
     })
 
     act(() => useAuthStore.setState({ session: other }))
 
     expect(localOnly()).toEqual({ huntScore: 0, activities: 0 })
+  })
+})
+
+describe('useProgressionSync — unfinished games', () => {
+  const coachGame = { levelId: 2, color: 'w', pgn: '1. e4 *' } as const
+  const battle = {
+    config: { levelId: 2, colorChoice: 'white', timeControlId: 'unlimited' },
+    pgn: '1. e4 *',
+    whiteMs: 0,
+    blackMs: 0,
+  } as const
+  const kept = () => [useSavedBattle.getState().game, useSavedCoachGame.getState().game]
+
+  beforeEach(() => {
+    net.client = null
+    useProgressionStore.getState().reset()
+    useSavedBattle.keep(null)
+    useSavedCoachGame.keep(null)
+  })
+
+  /** Leaves both games as `before`, then settles on `after`. */
+  function change(before: Session | null, after: Session | null, departures: number) {
+    useAuthStore.setState({ isReady: true, session: before, departures: 0 })
+    render(<Harness />)
+    act(() => {
+      useSavedBattle.keep(battle)
+      useSavedCoachGame.keep(coachGame)
+    })
+    act(() => useAuthStore.setState({ session: after, departures }))
+  }
+
+  it('drops them when the player signs out', () => {
+    change(player, null, 1)
+    expect(kept()).toEqual([null, null])
+  })
+
+  it('drops them when another account signs in', () => {
+    change(player, other, 0)
+    expect(kept()).toEqual([null, null])
+  })
+
+  it('keeps a guest’s when they sign in, and through a session that blinks', () => {
+    change(null, player, 0)
+    expect(kept()).toEqual([battle, coachGame])
+    act(() => useAuthStore.setState({ session: null }))
+    act(() => useAuthStore.setState({ session: player }))
+    expect(kept()).toEqual([battle, coachGame])
   })
 })
 

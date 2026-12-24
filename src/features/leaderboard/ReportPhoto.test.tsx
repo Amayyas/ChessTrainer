@@ -14,7 +14,7 @@ vi.mock('@/features/leaderboard/useLeaderboard', async () => ({
   ...(await vi.importActual<typeof import('@/features/leaderboard/useLeaderboard')>(
     '@/features/leaderboard/useLeaderboard',
   )),
-  useLeaderboard: () => ({ rows: board.rows, isLoading: false, error: null }),
+  useLeaderboard: () => ({ rows: board.rows, isLoading: false, failed: false }),
 }))
 
 const reportPhoto = vi.fn()

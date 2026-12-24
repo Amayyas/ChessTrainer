@@ -2,8 +2,11 @@ import { Box, Tag } from '@/components/UI'
 import BoxScore from '@/components/UI/BoxScore'
 import Notation from '@/components/UI/Notation'
 import type { GameSummary as GameSummaryData } from '@/features/coach/useCoachAnalysis'
-import { MOVE_QUALITY, type MoveQuality } from '@/utils/evaluation'
+import { COACH_MESSAGES } from '@/features/coach/messages'
+import type { MoveQuality } from '@/utils/evaluation'
+import { GRADE_TEXT } from '@/utils/gradeText'
 import { formatPercent } from '@/utils/format'
+import { useLocale, useMessages, type Locale } from '@/i18n/locale'
 
 interface GameSummaryProps {
   summary: GameSummaryData
@@ -12,22 +15,17 @@ interface GameSummaryProps {
 }
 
 /** One side's accuracy, or a dash while there is none. */
-function accuracy(value: number | null): string {
-  return value === null ? '—' : formatPercent(value)
-}
-
-/**
- * The tier's name as a counted noun: singular up to one, as French wants, and
- * lowered because the badge reads as a fragment while the table capitalises for
- * the legend. Both forms come from MOVE_QUALITY, so renaming a tier renames it
- * here and a test fails if anyone writes the word back in by hand.
- */
-function countedNoun(meta: { label: string; plural: string }, count: number): string {
-  return (count > 1 ? meta.plural : meta.label).toLowerCase()
+function accuracy(value: number | null, locale: Locale): string {
+  return value === null ? '—' : formatPercent(value, locale)
 }
 
 /** End-of-game report: accuracy, mistake counts, best move. */
 export default function GameSummary({ summary, statusLabel }: GameSummaryProps) {
+  const locale = useLocale()
+  const t = useMessages(COACH_MESSAGES).summary
+  // The tier's name counted, in the language's own rule for the singular. Both
+  // forms come from GRADE_TEXT, so renaming a tier renames it here too.
+  const grades = useMessages(GRADE_TEXT)
   // The three tiers the summary counts, worst last. Not derived from
   // MOVE_QUALITY_ORDER: the approving tiers are not worth counting, and which
   // ones are is an editorial choice rather than a property of the table.
@@ -40,35 +38,31 @@ export default function GameSummary({ summary, statusLabel }: GameSummaryProps) 
   return (
     <Box className="flex flex-col gap-4">
       <div>
-        <h2 className="text-kicker font-semibold uppercase">Résumé de la partie</h2>
+        <h2 className="text-kicker font-semibold uppercase">{t.heading}</h2>
         <p className="mt-1 text-body italic">{statusLabel}</p>
       </div>
 
       <BoxScore
         size="title"
         figures={[
-          { label: 'Précision blancs', value: accuracy(summary.accuracyWhite) },
-          { label: 'Précision noirs', value: accuracy(summary.accuracyBlack) },
+          { label: t.accuracy.w, value: accuracy(summary.accuracyWhite, locale) },
+          { label: t.accuracy.b, value: accuracy(summary.accuracyBlack, locale) },
         ]}
       />
 
       <div className="flex flex-wrap gap-x-4 gap-y-2">
-        {counted.map(({ quality, count }) => {
-          const meta = MOVE_QUALITY[quality]
-          return (
-            <Tag key={quality} tone={quality !== 'inaccuracy' && count > 0 ? 'accent' : 'muted'}>
-              {count} {countedNoun(meta, count)}
-            </Tag>
-          )
-        })}
+        {counted.map(({ quality, count }) => (
+          <Tag key={quality} tone={quality !== 'inaccuracy' && count > 0 ? 'accent' : 'muted'}>
+            {grades.counted(count, grades.names[quality])}
+          </Tag>
+        ))}
       </div>
 
       {summary.bestMove && (
         <p className="text-caption text-ink-soft">
-          Meilleur coup de la partie :{' '}
+          {t.bestMove}
           <span className="font-semibold text-ink">
-            <Notation san={summary.bestMove.san} /> (
-            {summary.bestMove.color === 'w' ? 'blancs' : 'noirs'})
+            <Notation san={summary.bestMove.san} /> ({t.side[summary.bestMove.color]})
           </span>
         </p>
       )}

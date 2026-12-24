@@ -24,9 +24,23 @@ const THINK_MS = 350
 
 export type EndgameStatus = 'playing' | 'won' | 'failed'
 
+/** How an endgame ended, which the page says in the reader's language. */
+export type EndgameEnding =
+  | 'defence-broke'
+  | 'promoted'
+  | 'promotion-lost'
+  | 'no-longer-winning'
+  | 'mated'
+  | 'got-mated'
+  | 'draw-held'
+  | 'draw-thrown'
+  | 'moves-held'
+
 export interface Verdict {
   won: boolean
-  message: string
+  ending: EndgameEnding
+  /** For a draw: which rule drew it. */
+  draw?: Exclude<GameOverReason, 'checkmate'>
 }
 
 /**
@@ -55,24 +69,14 @@ export function judge(
 ): Verdict | null {
   const edge = playerEdge(analysis)
   if (goal === 'hold') {
-    return edge <= -HOLD_LOST_CP
-      ? { won: false, message: 'La défense a cédé : la position est perdue.' }
-      : null
+    return edge <= -HOLD_LOST_CP ? { won: false, ending: 'defence-broke' } : null
   }
   if (goal === 'promote' && promoted) {
     return edge >= PROMOTION_MARGIN_CP
-      ? { won: true, message: 'Pion promu, et la partie reste gagnée.' }
-      : { won: false, message: 'La promotion ne gagne pas : la nouvelle pièce est perdue.' }
+      ? { won: true, ending: 'promoted' }
+      : { won: false, ending: 'promotion-lost' }
   }
-  return edge < WIN_MARGIN_CP ? { won: false, message: 'La position n’est plus gagnante.' } : null
-}
-
-const DRAWS: Record<Exclude<GameOverReason, 'checkmate'>, string> = {
-  stalemate: 'pat',
-  threefold: 'triple répétition',
-  'fifty-move': 'règle des cinquante coups',
-  insufficient: 'matériel insuffisant',
-  draw: 'nulle',
+  return edge < WIN_MARGIN_CP ? { won: false, ending: 'no-longer-winning' } : null
 }
 
 export interface UseEndgameSession {
@@ -80,7 +84,7 @@ export interface UseEndgameSession {
   player: Color
   status: EndgameStatus
   /** Why the endgame was won or lost, once it is. */
-  message: string | null
+  verdict: Verdict | null
   /** The player's moves so far: a defence counts them to HOLD_MOVES. */
   playerMoves: number
   isThinking: boolean
@@ -101,7 +105,7 @@ export function useEndgameSession(endgame: Endgame | null): UseEndgameSession {
 
   const player: Color = endgame ? new Chess(endgame.fen).turn() : 'w'
   const [status, setStatus] = useState<EndgameStatus>('playing')
-  const [message, setMessage] = useState<string | null>(null)
+  const [verdict, setVerdict] = useState<Verdict | null>(null)
   const [playerMoves, setPlayerMoves] = useState(0)
   const [isThinking, setIsThinking] = useState(false)
   const promoted = useRef(false)
@@ -109,9 +113,10 @@ export function useEndgameSession(endgame: Endgame | null): UseEndgameSession {
   const thinkingFor = useRef<string | null>(null)
 
   const finish = useCallback(
-    ({ won, message: text }: Verdict) => {
+    (ended: Verdict) => {
+      const { won } = ended
       setStatus(won ? 'won' : 'failed')
-      setMessage(text)
+      setVerdict(ended)
       if (won && endgame) {
         setProgress((progress) => ({
           ...progress,
@@ -126,7 +131,7 @@ export function useEndgameSession(endgame: Endgame | null): UseEndgameSession {
     if (!endgame) return
     game.reset(endgame.fen)
     setStatus('playing')
-    setMessage(null)
+    setVerdict(null)
     setPlayerMoves(0)
     setIsThinking(false)
     promoted.current = false
@@ -161,16 +166,14 @@ export function useEndgameSession(endgame: Endgame | null): UseEndgameSession {
     const { reason, winner } = game.status
     if (reason === 'checkmate') {
       finish(
-        winner === player
-          ? { won: true, message: 'Échec et mat !' }
-          : { won: false, message: 'Échec et mat : la finale est perdue.' },
+        winner === player ? { won: true, ending: 'mated' } : { won: false, ending: 'got-mated' },
       )
     } else {
-      const why = DRAWS[reason ?? 'draw']
+      const draw = reason ?? 'draw'
       finish(
         endgame.goal === 'hold'
-          ? { won: true, message: `Partie nulle (${why}) : la défense a tenu.` }
-          : { won: false, message: `Partie nulle (${why}) : la victoire s’est envolée.` },
+          ? { won: true, ending: 'draw-held', draw }
+          : { won: false, ending: 'draw-thrown', draw },
       )
     }
   }, [endgame, status, game.status, player, finish])
@@ -180,7 +183,7 @@ export function useEndgameSession(endgame: Endgame | null): UseEndgameSession {
   useEffect(() => {
     if (!endgame || endgame.goal !== 'hold' || status !== 'playing') return
     if (playerMoves >= HOLD_MOVES && game.turn === player && !game.status.isOver) {
-      finish({ won: true, message: `${HOLD_MOVES} coups tenus : la défense est solide.` })
+      finish({ won: true, ending: 'moves-held' })
     }
   }, [endgame, status, playerMoves, game.turn, game.status.isOver, player, finish])
 
@@ -229,7 +232,7 @@ export function useEndgameSession(endgame: Endgame | null): UseEndgameSession {
     game,
     player,
     status,
-    message,
+    verdict,
     playerMoves,
     isThinking,
     isEngineReady: isReady,

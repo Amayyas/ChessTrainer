@@ -1,5 +1,6 @@
 import { Fragment } from 'react'
-import { FIGURINES, FRENCH_LETTERS, notationParts } from '@/utils/notation'
+import { useLocale } from '@/i18n/locale'
+import { FIGURINES, PIECE_LETTERS, notationParts } from '@/utils/notation'
 import { cn } from '@/utils/cn'
 
 export interface NotationProps {
@@ -9,7 +10,8 @@ export interface NotationProps {
 }
 
 /**
- * A move in figurine notation: ♞f3 on the page, "C f3" to a screen reader.
+ * A move in figurine notation: ♞f3 on the page, "C f3" (or "N f3") to a
+ * screen reader.
  *
  * The figurine is a box exactly one of its ems wide, which is the width every
  * piece has in the self-hosted face. Until that face arrives the system's
@@ -17,6 +19,7 @@ export interface NotationProps {
  * move from shifting when the swap happens.
  */
 export default function Notation({ san, className }: NotationProps) {
+  const letters = PIECE_LETTERS[useLocale()]
   return (
     <span className={cn('whitespace-nowrap', className)}>
       {notationParts(san).map((part, index) =>
@@ -28,7 +31,7 @@ export default function Notation({ san, className }: NotationProps) {
             >
               {FIGURINES[part.piece]}
             </span>
-            <span className="sr-only">{FRENCH_LETTERS[part.piece]}</span>
+            <span className="sr-only">{letters[part.piece]}</span>
           </Fragment>
         ) : (
           <Fragment key={index}>{part.text}</Fragment>

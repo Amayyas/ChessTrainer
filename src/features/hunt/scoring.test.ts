@@ -89,14 +89,19 @@ describe('personalBest', () => {
 
 describe('encouragement', () => {
   it('nudges a player who captured nothing', () => {
-    expect(encouragement(0, 0, 0)).toMatch(/repérer/)
+    expect(encouragement(0, 0, 0)).toBe('first-steps')
   })
 
   it('celebrates a personal best', () => {
-    expect(encouragement(150, 100, 5)).toMatch(/record/)
+    expect(encouragement(150, 100, 5)).toBe('new-best')
+  })
+
+  it('says a round within 70% of the best is close', () => {
+    expect(encouragement(70, 100, 3)).toBe('close')
+    expect(encouragement(69, 100, 3)).toBe('keep-going')
   })
 
   it('stays positive after a modest round', () => {
-    expect(encouragement(10, 500, 1)).toMatch(/combo/)
+    expect(encouragement(10, 500, 1)).toBe('keep-going')
   })
 })

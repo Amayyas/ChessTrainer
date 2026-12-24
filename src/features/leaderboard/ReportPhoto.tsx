@@ -1,5 +1,7 @@
 import { useState } from 'react'
 import { INLINE_LINK_PLAIN } from '@/components/UI/link'
+import { LEADERBOARD_MESSAGES } from '@/features/leaderboard/messages'
+import { useMessages } from '@/i18n/locale'
 import { useAuthStore } from '@/store/useAuthStore'
 import { cn } from '@/utils/cn'
 
@@ -12,6 +14,7 @@ type Stage = 'idle' | 'confirming' | 'sending' | 'done' | 'failed'
  * nothing here needs to know the number.
  */
 export default function ReportPhoto({ target, username }: { target: string; username: string }) {
+  const t = useMessages(LEADERBOARD_MESSAGES).report
   const reportPhoto = useAuthStore((state) => state.reportPhoto)
   const [stage, setStage] = useState<Stage>('idle')
   const action = cn(INLINE_LINK_PLAIN, 'text-caption')
@@ -19,7 +22,7 @@ export default function ReportPhoto({ target, username }: { target: string; user
   if (stage === 'done') {
     return (
       <span role="status" className="text-caption italic text-ink-soft">
-        Photo signalée. Merci.
+        {t.done}
       </span>
     )
   }
@@ -30,14 +33,14 @@ export default function ReportPhoto({ target, username }: { target: string; user
         <button
           type="button"
           className={action}
-          aria-label={`Signaler la photo de ${username}`}
+          aria-label={t.reportOf(username)}
           onClick={() => setStage('confirming')}
         >
-          Signaler la photo
+          {t.action}
         </button>
         {stage === 'failed' && (
           <span role="alert" className="ml-2 font-semibold text-rubric">
-            Le signalement n'est pas parti. Réessayez.
+            {t.failed}
           </span>
         )}
       </span>
@@ -46,7 +49,7 @@ export default function ReportPhoto({ target, username }: { target: string; user
 
   return (
     <span className="flex flex-wrap items-baseline gap-x-3 text-caption">
-      <span>Signaler cette photo comme inappropriée&nbsp;?</span>
+      <span>{t.confirm}</span>
       <button
         type="button"
         className={cn(action, 'font-semibold')}
@@ -56,10 +59,10 @@ export default function ReportPhoto({ target, username }: { target: string; user
           setStage((await reportPhoto(target)) ? 'done' : 'failed')
         }}
       >
-        Signaler
+        {t.send}
       </button>
       <button type="button" className={action} onClick={() => setStage('idle')}>
-        Annuler
+        {t.cancel}
       </button>
     </span>
   )

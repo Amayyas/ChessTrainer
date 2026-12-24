@@ -3,14 +3,16 @@ import { Chess } from 'chess.js'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { ENGINE_LEVELS, getLevel, type LevelId } from '@/engine/levels'
 import type { Analysis } from '@/engine/stockfishEngine'
+import { MAX_ENGINE_FAILURES, SEARCH_TIMEOUT_MS } from '@/engine/useOpponent'
 import {
-  MAX_ENGINE_FAILURES,
-  SEARCH_TIMEOUT_MS,
   useBattleGame,
   type BattleConfig,
   type UseBattleGame,
 } from '@/features/battle/useBattleGame'
 import { getTimeControl } from '@/hooks/useChessClock'
+import { useSavedBattle } from '@/store/savedGames'
+import { useProgressionStore } from '@/store/useProgressionStore'
+import { readSavedBattle } from '@/utils/readSavedGame'
 
 /**
  * The battle mode had no tests at all, and this hook is the whole mode: the
@@ -465,7 +467,7 @@ describe('useBattleGame verdicts', () => {
     expect(result.current.phase).toBe('over')
     expect(result.current.result).toEqual({
       outcome: 'win',
-      label: 'Échec et mat — vous gagnez !',
+      ending: 'checkmate-win',
     })
   })
 
@@ -482,7 +484,7 @@ describe('useBattleGame verdicts', () => {
     expect(result.current.phase).toBe('over')
     expect(result.current.result).toEqual({
       outcome: 'loss',
-      label: "Échec et mat — l'IA gagne.",
+      ending: 'checkmate-loss',
     })
   })
 
@@ -498,7 +500,7 @@ describe('useBattleGame verdicts', () => {
 
     expect(result.current.game.status.reason).toBe('threefold')
     expect(result.current.phase).toBe('over')
-    expect(result.current.result).toEqual({ outcome: 'draw', label: 'Partie nulle.' })
+    expect(result.current.result).toEqual({ outcome: 'draw', ending: 'draw' })
   })
 
   it('calls the player’s flag a loss on time', async () => {
@@ -514,7 +516,7 @@ describe('useBattleGame verdicts', () => {
     expect(result.current.phase).toBe('over')
     expect(result.current.result).toEqual({
       outcome: 'loss',
-      label: 'Temps écoulé — vous perdez.',
+      ending: 'time-loss',
     })
   })
 
@@ -531,7 +533,7 @@ describe('useBattleGame verdicts', () => {
 
     expect(result.current.result).toEqual({
       outcome: 'draw',
-      label: 'Temps écoulé — nulle, faute de matériel pour mater.',
+      ending: 'time-draw',
     })
   })
 
@@ -554,7 +556,7 @@ describe('useBattleGame verdicts', () => {
     expect(result.current.game.fen).toBe(startFen)
     expect(result.current.result).toEqual({
       outcome: 'loss',
-      label: 'Temps écoulé — vous perdez.',
+      ending: 'time-loss',
     })
   })
 
@@ -577,7 +579,7 @@ describe('useBattleGame verdicts', () => {
     act(() => result.current.resign())
 
     expect(result.current.phase).toBe('over')
-    expect(result.current.result).toEqual({ outcome: 'loss', label: 'Vous avez abandonné.' })
+    expect(result.current.result).toEqual({ outcome: 'loss', ending: 'resigned' })
   })
 })
 
@@ -751,7 +753,7 @@ describe('useBattleGame corners the earlier tests left out', () => {
     }
 
     expect(result.current.game.status.reason).toBe('stalemate')
-    expect(result.current.result).toEqual({ outcome: 'draw', label: 'Pat — partie nulle.' })
+    expect(result.current.result).toEqual({ outcome: 'draw', ending: 'stalemate' })
   })
 
   /*
@@ -928,5 +930,170 @@ describe('useBattleGame going back for another game', () => {
     act(() => result.current.backToSetup())
     expect(result.current.clock.whiteMs).toBe(blitz.initialMs)
     expect(result.current.clock.active).toBeNull()
+  })
+})
+
+describe('useBattleGame keeping a game left before its end', () => {
+  beforeEach(() => {
+    vi.useFakeTimers()
+    engineMoves.clear()
+    engineCandidates.clear()
+    refusals = 0
+    illegalAnswers = 0
+    hangs = false
+    answerDelayMs = 0
+    analyzeGeneration += 1
+    analyze.mockClear()
+    configureLevel.mockClear()
+    useSavedBattle.keep(null)
+  })
+  afterEach(() => vi.useRealTimers())
+
+  const kept = () => readSavedBattle(useSavedBattle.getState().game)
+
+  /** A blitz game two moves in, the player having thought for four seconds since. */
+  async function leaveMidGame() {
+    scriptLine(['e4', 'e5', 'Nf3', 'Nc6'])
+    const hook = renderHook(() => useBattleGame())
+    startGame(hook.result, { timeControlId: 'blitz' })
+    playerPlays(hook.result, 'e4')
+    await letEngineThink()
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(4_000)
+    })
+    return hook
+  }
+
+  it('keeps nothing of a game without a move', () => {
+    const { result, unmount } = renderHook(() => useBattleGame())
+    startGame(result)
+    unmount()
+    expect(kept()).toBeNull()
+  })
+
+  it('goes on from the same moves, side, level and clocks', async () => {
+    const first = await leaveMidGame()
+    const { whiteMs, blackMs } = first.result.current.clock
+    expect(whiteMs).toBeLessThanOrEqual(getTimeControl('blitz').initialMs - 4_000)
+    first.unmount()
+
+    // Time spent away is not taken off the clock.
+    await vi.advanceTimersByTimeAsync(60_000)
+    const { result } = renderHook(() => useBattleGame())
+    act(() => result.current.continueGame(kept()!))
+
+    expect(result.current.phase).toBe('playing')
+    expect(result.current.game.sanHistory).toEqual(['e4', 'e5'])
+    expect(result.current.playerColor).toBe('w')
+    expect(result.current.level.id).toBe(LEVEL)
+    expect(result.current.clock).toMatchObject({ whiteMs, blackMs, active: 'w' })
+
+    playerPlays(result, 'Nf3')
+    await letEngineThink()
+    expect(result.current.game.sanHistory).toEqual(['e4', 'e5', 'Nf3', 'Nc6'])
+  })
+
+  it.each([
+    ['closed', () => window.dispatchEvent(new Event('pagehide'))],
+    ['hidden', () => document.dispatchEvent(new Event('visibilitychange'))],
+  ])('counts the time spent on the move when the page is %s', async (_name, leave) => {
+    const { result } = await leaveMidGame()
+    expect(kept()!.whiteMs).toBeGreaterThan(result.current.clock.whiteMs)
+    act(leave)
+    expect(kept()!.whiteMs).toBe(result.current.clock.whiteMs)
+  })
+
+  it('has the engine answer in a game left at its turn, on its own clock', async () => {
+    scriptLine(['e4', 'e5'])
+    const first = renderHook(() => useBattleGame())
+    startGame(first.result, { timeControlId: 'blitz' })
+    playerPlays(first.result, 'e4')
+    first.unmount()
+
+    const { result } = renderHook(() => useBattleGame())
+    act(() => result.current.continueGame(kept()!))
+    expect(result.current.clock.active).toBe('b')
+    await letEngineThink()
+    expect(result.current.game.sanHistory).toEqual(['e4', 'e5'])
+    expect(result.current.clock.active).toBe('w')
+  })
+
+  it('keeps the colour that was drawn, not the draw', async () => {
+    vi.spyOn(Math, 'random').mockReturnValue(0.9)
+    scriptLine(['e4'])
+    const { result } = renderHook(() => useBattleGame())
+    startGame(result, { colorChoice: 'random' })
+    vi.mocked(Math.random).mockRestore()
+    await letEngineThink()
+    expect(result.current.playerColor).toBe('b')
+    expect(kept()!.config.colorChoice).toBe('black')
+  })
+
+  it('forgets the game once it has ended', async () => {
+    const { result, unmount } = await leaveMidGame()
+    expect(kept()).not.toBeNull()
+    act(() => result.current.resign())
+    expect(kept()).toBeNull()
+    unmount()
+    expect(kept()).toBeNull()
+  })
+
+  it('leaves alone, once over, the game another tab has begun since', async () => {
+    const { result, unmount } = await leaveMidGame()
+    const other = kept()!
+    act(() => result.current.resign())
+    useSavedBattle.keep(other)
+    act(() => void document.dispatchEvent(new Event('visibilitychange')))
+    unmount()
+    expect(kept()).toEqual(other)
+  })
+
+  it('does not refund the time since the last tick', async () => {
+    const { result, unmount } = await leaveMidGame()
+    const shown = result.current.clock.whiteMs
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(50)
+    })
+    expect(result.current.clock.whiteMs).toBe(shown)
+    unmount()
+    expect(kept()!.whiteMs).toBe(shown - 50)
+  })
+
+  it('still counts that time when a sign-in in another tab has read the game back', async () => {
+    const { result, unmount } = await leaveMidGame()
+    await act(async () => {
+      await useSavedBattle.persist.rehydrate()
+    })
+    const { whiteMs } = result.current.clock
+    unmount()
+    expect(kept()!.whiteMs).toBe(whiteMs)
+  })
+
+  it('does not bring back a game finished in another tab', async () => {
+    const { unmount } = await leaveMidGame()
+    useSavedBattle.keep(null)
+    window.dispatchEvent(new Event('pagehide'))
+    unmount()
+    expect(kept()).toBeNull()
+  })
+
+  it('leaves the board to the next person, and not to a guest who signs in', async () => {
+    useProgressionStore.setState({ ownerId: null })
+    const { result } = await leaveMidGame()
+    act(() => useProgressionStore.setState({ ownerId: 'player-1' }))
+    expect(result.current.phase).toBe('playing')
+    act(() => useProgressionStore.setState({ ownerId: 'player-2' }))
+    expect(result.current.phase).toBe('setup')
+    expect(result.current.game.sanHistory).toEqual([])
+    useProgressionStore.setState({ ownerId: null })
+  })
+
+  it('does not lose the game kept to one given up before a move', async () => {
+    const first = await leaveMidGame()
+    first.unmount()
+    const { result } = renderHook(() => useBattleGame())
+    startGame(result)
+    act(() => result.current.resign())
+    expect(kept()!.pgn).toContain('1. e4 e5')
   })
 })

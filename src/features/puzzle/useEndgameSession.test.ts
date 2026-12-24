@@ -113,7 +113,11 @@ describe('useEndgameSession', () => {
     ).result
     play(session, 'g1g6')
     expect(session.current.status).toBe('failed')
-    expect(session.current.message).toContain('pat')
+    expect(session.current.verdict).toEqual({
+      won: false,
+      ending: 'draw-thrown',
+      draw: 'stalemate',
+    })
     expect(mastered()).toEqual([])
   })
 
@@ -125,7 +129,7 @@ describe('useEndgameSession', () => {
     play(session, 'd1d4')
     await engineReplies()
     expect(session.current.status).toBe('failed')
-    expect(session.current.message).toContain('plus gagnante')
+    expect(session.current.verdict?.ending).toBe('no-longer-winning')
   })
 
   it('plays on while the win stands', async () => {
@@ -168,7 +172,7 @@ describe('useEndgameSession', () => {
       await engineReplies()
     }
     expect(held.current.status).toBe('won')
-    expect(held.current.message).toContain('tenus')
+    expect(held.current.verdict?.ending).toBe('moves-held')
 
     const broken = renderHook(() => useEndgameSession(endgame('ceder', 'hold', fen))).result
     engineScore = { scoreCp: HOLD_LOST_CP + 200, scoreMate: null }

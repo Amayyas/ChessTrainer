@@ -169,7 +169,7 @@ describe('HuntBoard', () => {
   it('describes the round to assistive technology', () => {
     renderBoard({ threats: ['f5'] })
     expect(screen.getByRole('img', { name: 'Échiquier' })).toHaveAccessibleDescription(
-      describeHunt('n', 'd4', ENEMIES, ['f5']),
+      describeHunt('n', 'd4', ENEMIES, ['f5'], 'fr'),
     )
   })
 
@@ -217,7 +217,9 @@ describe('HuntBoard', () => {
         onMove={() => {}}
       />,
     )
-    expect(container.querySelector('[aria-live="assertive"]')).toHaveTextContent(describeTaken('n'))
+    expect(container.querySelector('[aria-live="assertive"]')).toHaveTextContent(
+      describeTaken('n', 'fr'),
+    )
   })
 
   it('leaves the stand-ins the test setup lays down in place', () => {

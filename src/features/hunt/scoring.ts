@@ -61,10 +61,13 @@ export function personalBest(board: Scoreboard, champion: ChampionType): number 
   return board[champion]?.[0]?.score ?? 0
 }
 
+/** Which closing line fits the round; the page says it in the reader's language. */
+export type Encouragement = 'first-steps' | 'new-best' | 'close' | 'keep-going'
+
 /** A closing line matched to how the round went. */
-export function encouragement(score: number, best: number, captures: number): string {
-  if (captures === 0) return 'Prenez le temps de repérer les cases atteignables, puis foncez !'
-  if (score >= best && score > 0) return 'Nouveau record personnel — impressionnant !'
-  if (score >= best * 0.7) return 'Tout près de votre record, la prochaine est la bonne.'
-  return 'Belle chasse ! Enchaînez les captures rapides pour faire grimper le combo.'
+export function encouragement(score: number, best: number, captures: number): Encouragement {
+  if (captures === 0) return 'first-steps'
+  if (score >= best && score > 0) return 'new-best'
+  if (score >= best * 0.7) return 'close'
+  return 'keep-going'
 }

@@ -1,0 +1,117 @@
+<!doctype html>
+<html lang="fr">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Nouveau mot de passe · New password</title>
+  </head>
+  <body style="margin: 0; padding: 0; background: #f4f0e6">
+    <table
+      role="presentation"
+      width="100%"
+      cellpadding="0"
+      cellspacing="0"
+      style="background: #f4f0e6"
+    >
+      <tr>
+        <td align="center" style="padding: 32px 16px">
+          <table
+            role="presentation"
+            width="100%"
+            cellpadding="0"
+            cellspacing="0"
+            style="max-width: 560px; font-family: Georgia, 'Times New Roman', serif; color: #1c1a16"
+          >
+            <tr>
+              <td style="padding-bottom: 12px; border-bottom: 2px solid #1c1a16; font-size: 22px">
+                ChessTrainer AI
+              </td>
+            </tr>
+
+            <tr>
+              <td lang="fr" style="padding: 24px 0; font-size: 16px; line-height: 1.6">
+                <h1 style="margin: 0 0 12px; font-size: 20px; font-weight: 600">
+                  Choisissez un nouveau mot de passe
+                </h1>
+                <p style="margin: 0 0 20px">
+                  Vous avez demandé à réinitialiser le mot de passe de votre compte ChessTrainer AI.
+                  Choisissez-en un nouveau&nbsp;:
+                </p>
+                <p style="margin: 0 0 20px">
+                  <a
+                    href="{{ .ConfirmationURL }}"
+                    style="
+                      display: inline-block;
+                      padding: 10px 18px;
+                      background: #1c1a16;
+                      color: #fbf9f3;
+                      text-decoration: none;
+                    "
+                    >Choisir un mot de passe</a
+                  >
+                </p>
+                <p style="margin: 0; color: #5c564b">
+                  Si vous n’êtes pas à l’origine de cette demande, ignorez ce message&nbsp;: votre
+                  mot de passe reste inchangé.
+                </p>
+              </td>
+            </tr>
+
+            <tr>
+              <td
+                lang="en"
+                style="
+                  padding: 24px 0;
+                  border-top: 1px solid #1c1a16;
+                  font-size: 16px;
+                  line-height: 1.6;
+                "
+              >
+                <h1 style="margin: 0 0 12px; font-size: 20px; font-weight: 600">
+                  Choose a new password
+                </h1>
+                <p style="margin: 0 0 20px">
+                  You asked to reset the password of your ChessTrainer AI account. Choose a new one:
+                </p>
+                <p style="margin: 0 0 20px">
+                  <a
+                    href="{{ .ConfirmationURL }}"
+                    style="
+                      display: inline-block;
+                      padding: 10px 18px;
+                      background: #1c1a16;
+                      color: #fbf9f3;
+                      text-decoration: none;
+                    "
+                    >Choose a password</a
+                  >
+                </p>
+                <p style="margin: 0; color: #5c564b">
+                  If you did not ask for this, ignore this email: your password stays unchanged.
+                </p>
+              </td>
+            </tr>
+
+            <tr>
+              <td
+                style="
+                  padding-top: 16px;
+                  border-top: 1px solid #1c1a16;
+                  font-size: 13px;
+                  line-height: 1.5;
+                  color: #5c564b;
+                "
+              >
+                <span lang="fr">Si le bouton ne fonctionne pas, copiez ce lien&nbsp;:</span><br />
+                <span lang="en">If the button does not work, copy this link:</span><br />
+                <a href="{{ .ConfirmationURL }}" style="color: #1c1a16; word-break: break-all"
+                  >{{ .ConfirmationURL }}</a
+                >
+              </td>
+            </tr>
+          </table>
+        </td>
+      </tr>
+    </table>
+  </body>
+</html>

@@ -18,6 +18,10 @@ export default defineConfig({
   reporter: process.env.CI ? [['github'], ['html', { open: 'never' }]] : 'list',
   use: {
     baseURL: 'http://localhost:4173',
+    // A French reader, as the site's are: in an English browser every French
+    // page offers itself in English, which the tests of the French pages would
+    // have to step around. The suggestion has its own unit tests.
+    locale: 'fr-FR',
     trace: 'on-first-retry',
   },
   projects: [{ name: 'chromium', use: { ...devices['Desktop Chrome'] } }],

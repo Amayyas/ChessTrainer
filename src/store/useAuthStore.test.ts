@@ -1,9 +1,7 @@
 import type { Session } from '@supabase/supabase-js'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import type { Profile } from '@/lib/supabase'
-import { PHOTO_MESSAGES } from '@/lib/photo'
-import { USERNAME_FORMAT } from '@/lib/username'
-import { ROUTES } from '@/routes'
+import { PATHS, ROUTES } from '@/routes'
 import { useAuthStore } from '@/store/useAuthStore'
 
 type QueryResult = { data: unknown; error: { message: string } | null }
@@ -69,7 +67,7 @@ describe('useAuthStore — signUp', () => {
   const input = { email: 'new@example.com', password: 'secret123', username: 'newcomer' }
 
   beforeEach(() => {
-    useAuthStore.setState({ session: null, profile: null, error: 'a stale failure' })
+    useAuthStore.setState({ session: null, profile: null, error: 'unknown' })
   })
 
   it('reports a signed-in player when a session comes back', async () => {
@@ -101,6 +99,25 @@ describe('useAuthStore — signUp', () => {
     })
   })
 
+  it('links an English player back to the English profile', async () => {
+    api.signUp.mockResolvedValue({ data: { session: null }, error: null })
+    window.history.pushState({}, '', PATHS.en.register)
+
+    try {
+      await useAuthStore.getState().signUp(input)
+    } finally {
+      window.history.pushState({}, '', '/')
+    }
+
+    expect(api.signUp).toHaveBeenCalledWith(
+      expect.objectContaining({
+        options: expect.objectContaining({
+          emailRedirectTo: `${window.location.origin}${PATHS.en.profile}`,
+        }),
+      }),
+    )
+  })
+
   it('fails with a message the player can read', async () => {
     api.signUp.mockResolvedValue({
       data: { session: null },
@@ -108,7 +125,7 @@ describe('useAuthStore — signUp', () => {
     })
 
     await expect(useAuthStore.getState().signUp(input)).resolves.toBe('failed')
-    expect(useAuthStore.getState().error).toBe('Un compte existe déjà avec cet email.')
+    expect(useAuthStore.getState().error).toBe('exists')
   })
 })
 
@@ -187,7 +204,7 @@ describe('useAuthStore — deleteAccount', () => {
       session,
       profile,
       departures: 0,
-      deleteError: 'La suppression a échoué. Réessayez dans un instant.',
+      deleteError: 'failed',
     })
   })
 
@@ -204,7 +221,7 @@ describe('useAuthStore — deleteAccount', () => {
   })
 
   it('clears the previous failure when trying again', async () => {
-    useAuthStore.setState({ deleteError: 'La suppression a échoué. Réessayez dans un instant.' })
+    useAuthStore.setState({ deleteError: 'failed' })
     api.rpc.mockResolvedValue(ok(null))
 
     await useAuthStore.getState().deleteAccount()
@@ -240,7 +257,7 @@ describe('useAuthStore — updateProfile', () => {
     await expect(useAuthStore.getState().updateProfile({ username: 'taken' })).resolves.toBe(false)
 
     expect(useAuthStore.getState().profile).toBe(profile)
-    expect(useAuthStore.getState().error).toBe('Ce pseudo est déjà pris.')
+    expect(useAuthStore.getState().error).toBe('taken')
   })
 
   it('explains a name the format check refused, rather than calling it taken', async () => {
@@ -254,7 +271,7 @@ describe('useAuthStore — updateProfile', () => {
 
     await expect(useAuthStore.getState().updateProfile({ username: 'a b' })).resolves.toBe(false)
 
-    expect(useAuthStore.getState().error).toBe(USERNAME_FORMAT)
+    expect(useAuthStore.getState().error).toBe('format')
   })
 
   it('does nothing without a session', async () => {
@@ -293,16 +310,16 @@ describe('useAuthStore — photo', () => {
   it('says why the function refused it, and keeps the profile as it was', async () => {
     api.invoke.mockResolvedValue(answered(422, { error: 'refused' }))
 
-    await expect(useAuthStore.getState().setPhoto(jpeg)).resolves.toBe(PHOTO_MESSAGES.refused)
+    await expect(useAuthStore.getState().setPhoto(jpeg)).resolves.toBe('refused')
     expect(useAuthStore.getState().profile).toBe(profile)
   })
 
   it('falls back to a plain failure on an answer it does not know', async () => {
     api.invoke.mockResolvedValue(answered(502, { error: 'bad gateway' }))
-    await expect(useAuthStore.getState().setPhoto(jpeg)).resolves.toBe(PHOTO_MESSAGES.failed)
+    await expect(useAuthStore.getState().setPhoto(jpeg)).resolves.toBe('failed')
 
     api.invoke.mockResolvedValue(failed('Failed to send a request to the Edge Function'))
-    await expect(useAuthStore.getState().setPhoto(jpeg)).resolves.toBe(PHOTO_MESSAGES.failed)
+    await expect(useAuthStore.getState().setPhoto(jpeg)).resolves.toBe('failed')
   })
 
   it('takes the photo off the profile', async () => {
@@ -393,7 +410,7 @@ describe('useAuthStore — deleteAccount with a photo', () => {
 
     expect(api.rpc).not.toHaveBeenCalledWith('delete_my_account')
     expect(useAuthStore.getState().session).toBe(session)
-    expect(useAuthStore.getState().deleteError).toMatch(/photo/)
+    expect(useAuthStore.getState().deleteError).toBe('photo')
   })
 })
 
