@@ -149,6 +149,11 @@ function French() {
           OVHcloud reçoit pour cela votre adresse e-mail et le contenu du message, et rien d'autre
           de votre compte.
         </p>
+        <p>
+          L'éditeur du site fait des copies de sauvegarde de la base, pour la rétablir en cas de
+          panne. Elles ne comprennent pas les photos. Chacune est gardée sur un ordinateur au disque
+          chiffré, <strong>30 jours</strong> au plus, puis supprimée.
+        </p>
       </Section>
 
       {/* Rendered only when reporting is actually configured, so this document
@@ -184,8 +189,9 @@ function French() {
           </Link>
           . La suppression est immédiate et définitive : elle efface le compte, les scores, la
           progression, les badges et la photo, sans étape intermédiaire ni délai de rétractation.
-          Seule exception : une photo masquée après des signalements est conservée jusqu'à sa
-          vérification, puis supprimée.
+          Deux exceptions : une photo masquée après des signalements est conservée jusqu'à sa
+          vérification, puis supprimée ; et votre compte reste dans les copies de sauvegarde déjà
+          faites, jusqu'à leur suppression.
         </p>
         <p>
           Vous disposez également des droits d'accès, de rectification, de portabilité et
@@ -323,6 +329,11 @@ function English() {
           OVHcloud receives your email address and the content of the message, and nothing else from
           your account.
         </p>
+        <p>
+          The site’s publisher makes backup copies of the database, to restore it after a failure.
+          They do not include the photos. Each one is kept on a computer with an encrypted disk, for{' '}
+          <strong>30 days</strong> at most, then deleted.
+        </p>
       </Section>
 
       {/* As in French: only when reporting is actually configured. */}
@@ -353,8 +364,9 @@ function English() {
             profile page
           </Link>
           . Deletion is immediate and permanent: it erases the account, the scores, the progress,
-          the badges and the photo, with no intermediate step and no grace period. The one
-          exception: a photo hidden after reports is kept until it has been reviewed, then deleted.
+          the badges and the photo, with no intermediate step and no grace period. Two exceptions: a
+          photo hidden after reports is kept until it has been reviewed, then deleted; and your
+          account stays in the backup copies already made, until those are deleted.
         </p>
         <p>
           You also have the rights of access, rectification, portability and objection provided by
