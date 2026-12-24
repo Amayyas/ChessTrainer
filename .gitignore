@@ -19,6 +19,9 @@ blob-report
 # Private specification — kept locally, never committed
 cahier-des-charges.html
 
+# Database backups: every player's address, and this repository is public
+*.dump
+
 # Supabase CLI local artefacts
 supabase/.temp
 supabase/.branches

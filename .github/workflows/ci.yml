@@ -171,6 +171,11 @@ jobs:
           DATABASE_URL: postgres://postgres:test@localhost:5432/chesstrainer
         run: npm run test:rls
 
+      # In this job because it needs the same schema, and because it is a
+      # required check: a migration that breaks the restore must not merge.
+      - name: Backup and restore
+        run: bash scripts/db-backup.test.sh
+
   build:
     name: Build & bundle budget
     runs-on: ubuntu-latest

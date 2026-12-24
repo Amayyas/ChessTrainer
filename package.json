@@ -24,6 +24,7 @@
     "ci:rls": "bash scripts/rls-db.sh && npm run test:rls",
     "test:rls": "vitest run --config vitest.rls.config.ts",
     "db:test": "bash scripts/rls-db.sh",
+    "db:backup": "bash scripts/db-backup.sh",
     "db:types": "bash scripts/gen-db-types.sh",
     "vendor:stockfish": "node scripts/vendor-stockfish.mjs",
     "import:puzzles": "node scripts/import-lichess-puzzles.mjs",
