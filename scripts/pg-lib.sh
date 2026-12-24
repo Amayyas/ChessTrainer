@@ -5,8 +5,9 @@
 # `pg_up <container-name> <host-port>` removes any old container of that name,
 # starts postgres:17-alpine (production's major version), waits for the real
 # server, and applies the bootstrap plus every migration in the order a fresh
-# Supabase project would. It answers on this machine only: a backup loaded into it
-# holds real players' addresses.
+# Supabase project would. It answers on this machine only and keeps its data in
+# memory, since a backup loaded into it holds real players' addresses: the image
+# would otherwise leave a volume behind for each container removed.
 # The container is left running; the caller decides when to remove it.
 
 pg_up() {
@@ -15,7 +16,7 @@ pg_up() {
   root="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 
   docker rm -f "$name" >/dev/null 2>&1 || true
-  docker run -d --name "$name" \
+  docker run -d --name "$name" --tmpfs /var/lib/postgresql/data \
     -e POSTGRES_PASSWORD=test -e POSTGRES_DB=chesstrainer \
     -p "127.0.0.1:$port":5432 postgres:17-alpine >/dev/null
 

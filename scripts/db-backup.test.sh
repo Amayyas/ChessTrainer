@@ -65,10 +65,19 @@ insert into public.photo_reports (reporter, target, photo_path)
   values ('00000000-0000-0000-0000-000000000001', '00000000-0000-0000-0000-000000000002', 'x.jpg');
 SQL
 [ "$(rows "$SOURCE" | wc -l)" -ge 9 ] || fail "the source was not filled"
+[ "$(docker inspect -f '{{len .Mounts}}' "$SOURCE")" = 0 ] || fail "the data outlives the container"
 
-touch -t 202001010000 "$BACKUP_DIR/chesstrainer-2020-01-01-000000.dump" "$BACKUP_DIR/mine.dump"
+days_ago() { date -v-"$1"d +%Y%m%d%H%M 2>/dev/null || date -d "$1 days ago" +%Y%m%d%H%M; }
+touch -t "$(days_ago 23)" "$BACKUP_DIR/chesstrainer-due.dump" "$BACKUP_DIR/mine.dump"
+touch -t "$(days_ago 22)" "$BACKUP_DIR/chesstrainer-recent.dump"
+if SUPABASE_DB_URL=postgres://postgres@nowhere.invalid/x bash scripts/db-backup.sh >"$LOG" 2>&1; then
+  fail "a backup of an unreachable database"
+fi
+[ ! -e "$BACKUP_DIR/chesstrainer-due.dump" ] || fail "a backup that failed kept an expired copy"
+[ -e "$BACKUP_DIR/chesstrainer-recent.dump" ] || fail "a copy was deleted too early"
+rm "$BACKUP_DIR/chesstrainer-recent.dump"
+
 SUPABASE_DB_URL=$(url "$SOURCE") bash scripts/db-backup.sh >"$LOG" 2>&1 || fail "the backup"
-[ ! -e "$BACKUP_DIR/chesstrainer-2020-01-01-000000.dump" ] || fail "an expired backup was kept"
 [ -e "$BACKUP_DIR/mine.dump" ] || fail "a file that is not a backup was deleted"
 FILE=$(find "$BACKUP_DIR" -name 'chesstrainer-*.dump')
 [ -z "$(find "$FILE" -perm -040 -o -perm -004)" ] || fail "others can read the backup"

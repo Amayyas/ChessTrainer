@@ -21,9 +21,10 @@ The copy is restored into a throwaway Postgres before it is kept, and kept only
 if every table comes back with as many rows as production has. It lands in
 `~/ChessTrainer-backups`, or `BACKUP_DIR`.
 
-**Once a week, and before every migration.** Each run also deletes the copies
-that are 30 days old, the limit the privacy page gives players. Nothing else
-deletes them: stop running it, and delete them by hand.
+**Once a week, and before every migration.** The privacy page tells players a copy
+is kept 30 days at most, so each run first deletes those that would pass that
+age within the week. Nothing else deletes them: stop running it, and delete them
+by hand.
 
 ## What is in it
 

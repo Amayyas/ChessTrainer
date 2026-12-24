@@ -21,10 +21,17 @@ ask_password() {
   export PGPASSWORD
 }
 
-# `in_pg <command...>` runs in the container; a remote database is only ever
-# reached over TLS.
+# `in_pg <command...>` runs in the container. A remote server has to prove it is
+# Supabase's before it is sent the password: encryption alone would hand it, and
+# every player's address, to whoever answers on a hostile network.
 in_pg() {
-  docker exec -i -e PGPASSWORD -e PGSSLMODE="${PGSSLMODE:-require}" "$BACKUP_CONTAINER" "$@"
+  docker exec -i -e PGPASSWORD -e PGSSLMODE="${PGSSLMODE:-verify-full}" \
+    -e PGSSLROOTCERT=/tmp/supabase-ca.crt "$BACKUP_CONTAINER" "$@"
+}
+
+backup_pg_up() {
+  pg_up "$BACKUP_CONTAINER" "$BACKUP_PORT" >/dev/null
+  docker cp scripts/supabase-ca.crt "$BACKUP_CONTAINER":/tmp/supabase-ca.crt >/dev/null
 }
 
 in_local_pg() {

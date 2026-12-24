@@ -4,8 +4,9 @@
 # every table. Supabase's free plan makes no backup of its own.
 #
 # The file holds every player's email address and password hash. It is written
-# outside the repository, readable by its owner alone, and deleted once it is
-# KEEP_DAYS old, which is what the privacy page promises.
+# outside the repository, readable by its owner alone, and deleted before it is
+# KEEP_DAYS old, which is what the privacy page promises. That holds as long as
+# this runs every week.
 #
 # Usage: scripts/db-backup.sh      (needs Docker; asks for the database password)
 # See docs/backups.md.
@@ -26,6 +27,11 @@ DB_URL=${SUPABASE_DB_URL:-$(cat supabase/.temp/pooler-url 2>/dev/null || true)}
 }
 
 mkdir -p "$DIR"
+# First, so that a backup that fails still deletes what is due. A copy goes a week
+# early: the next weekly run would find it past the limit.
+find "$DIR" -maxdepth 1 -name 'chesstrainer-*.dump' -mtime +$((KEEP_DAYS - 8)) \
+  -exec echo "deleted, it would pass $KEEP_DAYS days within the week:" {} \; -delete
+
 PARTIAL=$(mktemp "$DIR/unverified.XXXXXX")
 cleanup() {
   rm -f "$PARTIAL"
@@ -36,7 +42,7 @@ trap cleanup EXIT
 ask_password "${DB_URL##*@}"
 
 echo "starting a throwaway Postgres"
-pg_up "$BACKUP_CONTAINER" "$BACKUP_PORT" >/dev/null
+backup_pg_up
 
 echo "reading ${DB_URL##*@}"
 in_pg pg_dump "$DB_URL" --format=custom --no-owner --no-acl \
@@ -66,5 +72,3 @@ mv "$PARTIAL" "$FILE"
 
 echo "$RESTORED" | column -t -s '|'
 echo "kept $FILE"
-find "$DIR" -maxdepth 1 -name 'chesstrainer-*.dump' -mtime +$((KEEP_DAYS - 1)) \
-  -exec echo "deleted, $KEEP_DAYS days old:" {} \; -delete

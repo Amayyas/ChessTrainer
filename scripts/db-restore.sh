@@ -32,7 +32,7 @@ case "$MODE" in
 esac
 
 echo "loading the backup into a local Postgres"
-pg_up "$BACKUP_CONTAINER" "$BACKUP_PORT" >/dev/null
+backup_pg_up
 load_locally "$FILE"
 ROWS=$(count_locally)
 echo "$ROWS" | column -t -s '|'
