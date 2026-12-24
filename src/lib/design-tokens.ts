@@ -410,4 +410,6 @@ export const brand = {
   sourceUrl: 'https://github.com/Amayyas/ChessTrainer',
   /** Where the site is read, printed at the foot of a shared diagram. */
   domain: 'chesstrainer.fr',
+  /** The mailbox players write to. */
+  contactEmail: 'contact@chesstrainer.fr',
 } as const

@@ -3,7 +3,7 @@ import { MemoryRouter } from 'react-router-dom'
 import { describe, expect, it } from 'vitest'
 import App from '@/App'
 import { brand } from '@/lib/design-tokens'
-import { ROUTES } from '@/routes'
+import { PATHS, ROUTES } from '@/routes'
 
 /**
  * The footer is the only place the legal notice and the AGPL source offer are
@@ -43,6 +43,20 @@ describe('Footer', () => {
       )
     },
   )
+
+  it.each([
+    [ROUTES.legal, 'Donner mon avis', 'Mon avis sur ChessTrainer'],
+    [PATHS.en.legal, 'Give feedback', 'My feedback on ChessTrainer'],
+  ])('writes to the address of the legal notice from %s', async (path, name, subject) => {
+    renderAt(path)
+    await screen.findByRole('heading', { level: 1 })
+    const link = within(screen.getByRole('contentinfo')).getByRole('link', { name })
+    const url = new URL(link.getAttribute('href')!)
+    expect(url.searchParams.get('subject')).toBe(subject)
+    // The notice writes the address out in its own text: the two must agree.
+    const published = within(screen.getByRole('main')).getAllByRole('link', { name: /@/ })[0]!
+    expect(`mailto:${url.pathname}`).toBe(published.getAttribute('href'))
+  })
 
   it('sits outside <main>, so it is a contentinfo landmark', async () => {
     // Asserted on the DOM rather than through getByRole: a <footer> nested in
