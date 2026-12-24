@@ -143,6 +143,12 @@ function French() {
           l'Union européenne (Irlande) et ne quittent pas ce territoire, à une exception près : la
           photo de profil, transmise à OpenAI le temps de son analyse.
         </p>
+        <p>
+          Les e-mails de votre compte, pour confirmer votre inscription ou choisir un nouveau mot de
+          passe, sont envoyés par la messagerie d'<strong>OVHcloud</strong>, hébergée en France.
+          OVHcloud reçoit pour cela votre adresse e-mail et le contenu du message, et rien d'autre
+          de votre compte.
+        </p>
       </Section>
 
       {/* Rendered only when reporting is actually configured, so this document
@@ -310,6 +316,12 @@ function English() {
           It is kept for as long as your account exists. It is hosted by Supabase in the European
           Union (Ireland) and does not leave it, with one exception: the profile photo, sent to
           OpenAI for the time it takes to check it.
+        </p>
+        <p>
+          The emails about your account, to confirm your sign-up or choose a new password, are sent
+          through the mail service of <strong>OVHcloud</strong>, hosted in France. For that,
+          OVHcloud receives your email address and the content of the message, and nothing else from
+          your account.
         </p>
       </Section>
 

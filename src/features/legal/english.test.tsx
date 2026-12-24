@@ -52,3 +52,12 @@ describe.each(PAGES)('The %s', (_, Page) => {
     expect(sections('en')).toBe(sections('fr'))
   })
 })
+
+// A processor added to one language and forgotten in the other would leave half
+// the players uninformed.
+it.each(LOCALES)('names in %s every company that receives player data', (locale) => {
+  const { container } = renderIn(PrivacyPage, locale)
+  for (const processor of ['Supabase', 'OVHcloud', 'OpenAI', 'Sentry']) {
+    expect(container).toHaveTextContent(processor)
+  }
+})
