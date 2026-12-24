@@ -265,10 +265,10 @@ Piece Hunt refilling the board onto the champion's square.
 **Built for v3, live with it:** the whole site in American English under
 `/en/`, with translated slugs, a language switch in the footer, a one-time
 suggestion for a reader whose browser asks for the other language, hreflang
-between the two versions, and the English home page prerendered. Two settings
-live outside the repository and are the owner's: the bilingual auth email
-templates pasted into Supabase, and the English pages added to its Redirect
-URLs (see [docs/releasing.md](docs/releasing.md)).
+between the two versions, and the English home page prerendered. The two settings
+it needs outside the repository were made in Supabase in December 2026: the
+bilingual auth email templates, and the English pages among the Redirect URLs
+(see [docs/releasing.md](docs/releasing.md)).
 
 **The coach plays, built in December 2026 and not yet released:** testers took
 the Coach for a game against an AI and never understood they were to move both
@@ -286,13 +286,16 @@ changes. See [docs/architecture.md](docs/architecture.md).
 submitted, and indexing has been requested for the home page. Nothing more to do
 but wait — a new domain takes days to appear, and the brand query longer.
 
-**Email:** Supabase sends auth mail from its own shared domain, not from
-chesstrainer.fr, so DMARC on this domain does not govern it. The domain's own
-mail is one OVH Zimbra Starter mailbox, `contact@chesstrainer.fr`, which also
-receives the DMARC aggregate reports. (The OVH panel also lists an empty
-"redirect" email offer for the domain; it is not where the mail lives.) DMARC
-has been at `p=reject` since 5 September 2026, after a week of aggregate
-reports came back clean with no legitimate sender failing.
+**Email:** the domain's mail is one OVH Zimbra Starter mailbox,
+`contact@chesstrainer.fr`, which also receives the DMARC aggregate reports. (The
+OVH panel also lists an empty "redirect" email offer for the domain; it is not
+where the mail lives.) Since 24 December 2026 Supabase sends the auth mail
+through that mailbox too, over OVH's SMTP, instead of its built-in service. So
+DMARC on this domain governs the auth mail, and a changed mailbox password stops
+it until Supabase has the new one. A real password reset arrived that day; its
+SPF, DKIM and DMARC results have not been read. DMARC has been at `p=reject`
+since 5 September 2026, after a week of aggregate reports came back clean with
+no legitimate sender failing.
 
 DKIM is active: Zimbra signs outgoing mail with `d=chesstrainer.fr`, under the
 selectors `ovhmo-selector-1` and `ovhmo-selector-2`, both CNAMEs to keys OVH
