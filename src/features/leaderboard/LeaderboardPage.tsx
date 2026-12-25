@@ -101,7 +101,7 @@ export default function LeaderboardPage() {
                 <li
                   key={row.id}
                   className={cn(
-                    'flex items-center gap-3.5 border-t border-ink/30 px-1 py-3 first:border-t-0 sm:px-2',
+                    'flex items-center gap-2.5 border-t border-ink/30 px-1 py-3 first:border-t-0 sm:gap-3.5 sm:px-2',
                     isMe && 'bg-paper-deep',
                   )}
                 >
@@ -113,12 +113,14 @@ export default function LeaderboardPage() {
                   >
                     {index + 1}
                   </span>
-                  <span className="flex w-7 shrink-0 justify-center">
+                  <span className="flex w-10 shrink-0 justify-center sm:w-11">
                     <PlayerAvatar
                       piece={row.avatarPiece}
                       photoPath={row.photoPath}
-                      className="size-7"
-                      glyphClassName="text-[1.25rem] leading-7"
+                      className="size-10 sm:size-11"
+                      // The face sets its pieces high in their box; the padding
+                      // brings them level with the rank.
+                      glyphClassName="pt-2.5 text-[2rem] leading-none sm:pt-3 sm:text-[2.25rem]"
                     />
                   </span>
                   <span className="min-w-0 flex-1">
