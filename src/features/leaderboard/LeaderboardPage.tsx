@@ -77,10 +77,10 @@ export default function LeaderboardPage() {
 
   return (
     <div>
-      <PageHeader title={t.title} subtitle={t.subtitle} actions={<Tag>{t.live}</Tag>} />
+      <PageHeader glyph="♛" title={t.title} subtitle={t.subtitle} actions={<Tag>{t.live}</Tag>} />
 
       <div className="flex flex-col gap-6">
-        <div className="flex flex-wrap items-end gap-x-10 gap-y-4">
+        <div className="flex flex-wrap items-end justify-between gap-x-10 gap-y-4 border-b border-ink/30 [&>*]:border-b-0">
           <Segmented options={pieces} value={piece} onChange={setPiece} label={t.byPiece} />
           <Segmented options={periods} value={period} onChange={setPeriod} label={t.byPeriod} />
         </div>
@@ -94,19 +94,24 @@ export default function LeaderboardPage() {
         ) : rows.length === 0 ? (
           <p className="py-8 text-center italic text-ink-soft">{t.empty}</p>
         ) : (
-          <ol className="border-y border-ink">
+          <ol className="border-b border-ink/30">
             {rows.map((row, index) => {
               const isMe = session?.user.id === row.userId
               return (
                 <li
                   key={row.id}
                   className={cn(
-                    'flex items-center gap-3.5 border-t border-ink/30 px-1 py-2.5 first:border-t-0',
+                    'flex items-center gap-3.5 border-t border-ink/30 px-1 py-3 first:border-t-0 sm:px-2',
                     isMe && 'bg-paper-deep',
                   )}
                 >
-                  <span className="w-8 shrink-0 text-right text-heading font-bold tabular-nums lining-nums">
-                    {index + 1}.
+                  <span
+                    className={cn(
+                      'flex size-8 shrink-0 items-center justify-center border text-heading font-semibold tabular-nums lining-nums sm:size-11',
+                      index < 3 ? 'border-ink bg-ink text-paper' : 'border-ink/30',
+                    )}
+                  >
+                    {index + 1}
                   </span>
                   <span className="flex w-7 shrink-0 justify-center">
                     <PlayerAvatar

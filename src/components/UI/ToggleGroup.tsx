@@ -20,10 +20,11 @@ import { cn } from '@/utils/cn'
  * nothing at all. Radix gives the group one tab stop and walks the options with
  * the arrows.
  *
- * Three looks, because the app has three: `segmented` is a row of words with
+ * Four looks, because the app has four: `segmented` is a row of words with
  * the chosen one underlined in the rubric, `plain` a grid of framed choices,
- * `tiles` a row of square glyphs. The chosen choice and the chosen tile are set
- * in reverse, paper on ink, which reads at a glance and does not rest on colour.
+ * `tiles` a row of square glyphs, `seals` a list of choices each beside its
+ * Seal. The chosen choice, tile or seal is set in reverse, paper on ink, which
+ * reads at a glance and does not rest on colour.
  * The variant is set once on the group and reaches the items through context.
  *
  * Not everything with aria-pressed belongs here. A single two-state button —
@@ -35,6 +36,7 @@ const GROUP = {
   segmented: cn('inline-flex', UNDERLINED_ROW),
   plain: 'grid gap-2',
   tiles: 'flex flex-wrap gap-1',
+  seals: 'grid gap-x-7 gap-y-6',
 } as const
 
 const ITEM = {
@@ -52,6 +54,7 @@ const ITEM = {
     'hover:border-ink data-[state=on]:border-ink data-[state=on]:bg-ink',
     'data-[state=on]:text-paper',
   ),
+  seals: 'group flex items-start gap-3.5 text-left text-caption text-ink',
 } as const
 
 type GroupVariant = keyof typeof GROUP

@@ -187,7 +187,7 @@ export default function SettingsPage() {
       <Button asChild variant="quiet" size="sm" className="mb-1">
         <Link to={paths.profile}>{t.settings.back}</Link>
       </Button>
-      <PageHeader title={t.settings.title} />
+      <PageHeader glyph="♚" title={t.settings.title} />
 
       <Part id="t-identity" title={t.settings.identity} note={t.settings.identityNote}>
         {!isSupabaseConfigured ? (

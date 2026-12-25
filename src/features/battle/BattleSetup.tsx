@@ -1,15 +1,16 @@
 import { useState } from 'react'
 import { ENGINE_LEVELS, type LevelId } from '@/engine/levels'
 import { TIME_CONTROLS, type TimeControlId } from '@/hooks/useChessClock'
-import { Box, Button } from '@/components/UI'
+import { Button } from '@/components/UI'
 import Alert from '@/components/UI/Alert'
 import Notation from '@/components/UI/Notation'
 import { ToggleGroupItem } from '@/components/UI/ToggleGroup'
 import type { Resume } from '@/features/battle/resume'
+import Seal from '@/components/UI/Seal'
 import Setting from '@/features/battle/Setting'
 import { moveNumberIn } from '@/utils/notation'
 import type { BattleConfig, ColorChoice } from '@/features/battle/useBattleGame'
-import { LEVEL_TEXT } from '@/engine/levelText'
+import { LEVEL_GLYPHS, LEVEL_TEXT } from '@/engine/levelText'
 import { BATTLE_MESSAGES } from '@/features/battle/messages'
 import { useMessages } from '@/i18n/locale'
 import type { SavedBattle } from '@/store/savedGames'
@@ -81,9 +82,13 @@ export default function BattleSetup({
     )
 
   return (
-    <Box className="mx-auto flex max-w-xl flex-col gap-6">
+    // The header has just ruled the page off: the first setting needs no rule of its own.
+    <div className="flex flex-col [&>div:first-child]:border-t-0 [&>div:first-child]:pt-0">
       {saved && (
-        <section aria-labelledby="t-saved">
+        <section
+          aria-labelledby="t-saved"
+          className="mb-6 border border-ink bg-paper-bright px-5 py-4"
+        >
           <h2 id="t-saved" className="mb-1 text-kicker font-semibold uppercase">
             {t.savedHeading}
           </h2>
@@ -107,7 +112,10 @@ export default function BattleSetup({
       )}
 
       {resume && (
-        <section aria-labelledby="t-resume">
+        <section
+          aria-labelledby="t-resume"
+          className="mb-6 border border-ink bg-paper-bright px-5 py-4"
+        >
           <h2 id="t-resume" className="mb-1 text-kicker font-semibold uppercase">
             {t.resumeHeading}
           </h2>
@@ -127,20 +135,20 @@ export default function BattleSetup({
         title={t.levelHeading}
         value={String(levelId)}
         onChange={(next) => setLevelId(Number(next) as LevelId)}
-        className="sm:grid-cols-2"
+        variant="seals"
+        className="sm:grid-cols-2 xl:grid-cols-3"
       >
         {ENGINE_LEVELS.map((level) => (
-          // Set from the top, so the level names line up across a row whose
-          // descriptions run to different lengths.
-          <ToggleGroupItem
-            key={level.id}
-            value={String(level.id)}
-            className="flex flex-col items-start justify-start"
-          >
-            <span className="block">{t.levelName(level.id, levels[level.id].label)}</span>
-            <span className="text-caption opacity-80">
-              <span className="font-semibold tabular-nums lining-nums">~{level.elo} Elo</span> ·{' '}
-              {levels[level.id].description}
+          <ToggleGroupItem key={level.id} value={String(level.id)}>
+            <Seal tone="choice">{LEVEL_GLYPHS[level.id]}</Seal>
+            <span>
+              <span className="block text-body font-semibold leading-snug">
+                {t.levelName(level.id, levels[level.id].label)}
+              </span>
+              <span className="block text-caption text-ink-soft">
+                <span className="font-semibold tabular-nums lining-nums">~{level.elo} Elo</span> ·{' '}
+                {levels[level.id].description}
+              </span>
             </span>
           </ToggleGroupItem>
         ))}
@@ -151,7 +159,7 @@ export default function BattleSetup({
           title={t.colorHeading}
           value={colorChoice}
           onChange={setColorChoice}
-          className="grid-cols-3"
+          className="grid-cols-3 lg:max-w-[40rem]"
         >
           {COLOR_CHOICES.map((choice) => (
             <ToggleGroupItem key={choice.value} value={choice.value}>
@@ -173,7 +181,7 @@ export default function BattleSetup({
         title={t.timeControlHeading}
         value={timeControlId}
         onChange={setTimeControlId}
-        className="sm:grid-cols-2"
+        className="grid-cols-2 lg:grid-cols-4"
       >
         {TIME_CONTROLS.map((control) => (
           <ToggleGroupItem key={control.id} value={control.id}>
@@ -183,27 +191,39 @@ export default function BattleSetup({
       </Setting>
 
       <div>
-        <Setting title={t.boardHeading} value={board} onChange={setBoard} className="grid-cols-2">
+        <Setting
+          title={t.boardHeading}
+          value={board}
+          onChange={setBoard}
+          className="grid-cols-2 lg:max-w-[26.5rem]"
+        >
           <ToggleGroupItem value="visible">{t.boardVisible}</ToggleGroupItem>
           <ToggleGroupItem value="blind">{t.boardBlind}</ToggleGroupItem>
         </Setting>
         {board === 'blind' && (
-          <p className="mt-2 text-caption italic text-ink-soft">{t.blindNote}</p>
+          <p className="-mt-3 mb-6 text-caption italic text-ink-soft lg:ml-[12rem]">
+            {t.blindNote}
+          </p>
         )}
       </div>
 
       {engineFailed ? (
-        <>
+        <div className="mt-2 flex max-w-xl flex-col items-start gap-4 lg:ml-[12rem]">
           <Alert>{t.engineFailed}</Alert>
-          <Button size="lg" fullWidth onClick={onRetry}>
+          <Button size="lg" className="max-sm:w-full" onClick={onRetry}>
             {t.retry}
           </Button>
-        </>
+        </div>
       ) : (
-        <Button size="lg" fullWidth disabled={disabled} onClick={start}>
+        <Button
+          size="lg"
+          className="mt-2 max-sm:w-full sm:self-start lg:ml-[12rem]"
+          disabled={disabled}
+          onClick={start}
+        >
           {disabled ? t.loadingEngine : resume ? t.resumeGame : t.startGame}
         </Button>
       )}
-    </Box>
+    </div>
   )
 }

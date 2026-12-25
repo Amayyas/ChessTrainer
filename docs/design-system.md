@@ -78,6 +78,28 @@ that gap, and the Content-Security-Policy allows no inline script.
   aside is a box with a one-pixel ink border on `paper-bright`.
 - No gradients and no decorative backgrounds.
 
+## The page
+
+Every page is set the way the profile is, from shared pieces rather than by hand:
+
+- `PageHeader` opens it: the page's figurine, the one the navigation gives it,
+  beside the title and an italic standfirst. The legal pages have none.
+- Key figures are a `BoxScore`: each under an ink rule of its own, its name above
+  it. No hand-written copies; a test looks for them.
+- A page with a board takes its columns from
+  [`playLayout.ts`](../src/components/Board/playLayout.ts): the board at the left
+  edge, the panel ruled off beside it, each part of the panel opened by a
+  hairline.
+- A list of settings or of texts is rows: the name at the left, the content at the
+  right, a hairline between two rows. On a phone the name goes above.
+- One boxed aside at most, for what the player needs first: the coach's word,
+  what the puzzle asks, the result of a game.
+- A figurine that stands for a choice, a level or a badge is a `Seal`: solid ink
+  once chosen or earned, dashed while it is still to do, a thin outline
+  otherwise. It is decoration, hidden from assistive tech, so the words beside it
+  say its state too; what is said nowhere else, a rank for instance, is not a
+  `Seal`.
+
 ## Icons and notation
 
 - No icon library. Chess figurines are the pictograms; actions are named in

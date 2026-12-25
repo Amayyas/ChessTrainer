@@ -1,3 +1,4 @@
+import Seal from '@/components/UI/Seal'
 import { LAYOUT_MESSAGES } from '@/components/Layout/messages'
 import Gauge from '@/components/UI/Gauge'
 import {
@@ -14,22 +15,6 @@ import { cn } from '@/utils/cn'
 import { formatPercent } from '@/utils/format'
 
 const MODES: readonly ActivityKind[] = ['battle', 'coach', 'puzzle', 'hunt']
-
-/** A badge as a printer's seal: solid ink once earned, a dashed outline until then. */
-function Seal({ badge, earned }: { badge: Badge; earned: boolean }) {
-  return (
-    <span
-      aria-hidden="true"
-      className={cn(
-        // The face sets its pieces high in their box; the padding centres them.
-        'flex size-14 shrink-0 items-center justify-center border pt-2 font-figurine text-[2.125rem] leading-none',
-        earned ? 'border-ink bg-ink text-paper' : 'border-dashed border-ink-soft text-ink-soft',
-      )}
-    >
-      {badge.glyph}
-    </span>
-  )
-}
 
 /** How far along a badge is, as a bar and as figures. */
 function Progress({ badge, value, wide }: { badge: Badge; value: number; wide?: boolean }) {
@@ -82,7 +67,7 @@ export default function BadgeAlbum({
 
       {nearest && (
         <div className="mb-5 flex flex-wrap items-center gap-x-6 gap-y-3 border border-ink bg-paper-bright px-5 py-4">
-          <Seal badge={nearest} earned={false} />
+          <Seal tone="dashed">{nearest.glyph}</Seal>
           <div className="min-w-0 flex-1 basis-48">
             <p className="text-caption italic text-ink-soft">{t.nearest}</p>
             <p className="font-semibold">{text[nearest.id].label}</p>
@@ -114,7 +99,7 @@ export default function BadgeAlbum({
                 const value = badge.valueOf(source)
                 return (
                   <li key={badge.id} className="flex flex-col gap-3 sm:flex-row sm:gap-3.5">
-                    <Seal badge={badge} earned={earned} />
+                    <Seal tone={earned ? 'ink' : 'dashed'}>{badge.glyph}</Seal>
                     <div className="min-w-0">
                       <p className="font-semibold leading-snug">{text[badge.id].label}</p>
                       <p className="text-caption text-ink-soft">{text[badge.id].description}</p>

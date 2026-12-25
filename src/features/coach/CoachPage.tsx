@@ -1,7 +1,8 @@
 import { useNavigate } from 'react-router-dom'
+import { PANEL_PART, PLAY_COLUMNS } from '@/components/Board/playLayout'
 import { BoardControls, ChessBoard, EvalBar, MoveHistory, MoveInput } from '@/components/Board'
 import HintList from '@/components/HintList'
-import { Box, Button, PageHeader, Tag } from '@/components/UI'
+import { Button, PageHeader, Tag } from '@/components/UI'
 import Input from '@/components/UI/Input'
 import StatusLine from '@/components/UI/StatusLine'
 import Notation from '@/components/UI/Notation'
@@ -74,6 +75,7 @@ export default function CoachPage() {
   return (
     <div>
       <PageHeader
+        glyph="♞"
         title={t.title}
         subtitle={t.subtitle}
         actions={
@@ -99,14 +101,14 @@ export default function CoachPage() {
       {/* Two columns on a wide screen. On a phone they dissolve into one, where
           the coach's word comes straight under the board: the game stops on it,
           and below the keyboard field it was off the screen. */}
-      <div className="flex flex-col gap-y-8 lg:grid lg:grid-cols-[minmax(0,1fr)_minmax(0,25rem)]">
+      <div className={cn('flex flex-col gap-y-8', PLAY_COLUMNS)}>
         {/* self-start keeps the gauge tied to the board height instead of
             stretching to the (taller) side panel as the move list grows; the
             controls sit below the two, so the gauge does not stretch down
             beside them either. On a phone the gauge lies across the top of
             the board. */}
-        <div className="contents w-full max-w-[600px] self-start lg:mx-auto lg:block lg:pr-12">
-          <div className="order-1 mx-auto flex w-full max-w-[600px] flex-col gap-4 sm:flex-row sm:gap-3.5">
+        <div className="contents w-full max-w-[600px] self-start lg:block lg:max-w-none lg:pr-12">
+          <div className="order-1 mx-auto flex w-full max-w-[600px] flex-col gap-4 sm:flex-row sm:gap-3.5 lg:max-w-none">
             <EvalBar evaluation={coach.insight.eval} orientation={coach.orientation} />
             <div className="min-w-0 flex-1">
               <ChessBoard
@@ -124,7 +126,7 @@ export default function CoachPage() {
               />
             </div>
           </div>
-          <div className="order-3 mx-auto w-full max-w-[600px]">
+          <div className="order-3 mx-auto w-full max-w-[600px] lg:max-w-none">
             <BoardControls>
               <MoveInput
                 fen={game.fen}
@@ -226,7 +228,7 @@ export default function CoachPage() {
 
           <div className="order-5 flex flex-col gap-[22px]">
             {!game.status.isOver && (
-              <section aria-labelledby="t-state">
+              <section aria-labelledby="t-state" className={PANEL_PART}>
                 <h2 id="t-state" className={PANEL_HEAD}>
                   {t.state}
                 </h2>
@@ -254,7 +256,7 @@ export default function CoachPage() {
               <OpeningNote reading={coach.opening} sanMoves={coach.viewMoves.map((m) => m.san)} />
             )}
 
-            <section aria-labelledby="t-moves">
+            <section aria-labelledby="t-moves" className={PANEL_PART}>
               <div className="mb-1 flex items-center justify-between gap-4">
                 <h2 id="t-moves" className={PANEL_HEAD}>
                   {t.movesPlayed}
@@ -280,7 +282,7 @@ export default function CoachPage() {
             </section>
 
             {inReplay ? (
-              <section aria-labelledby="t-replay">
+              <section aria-labelledby="t-replay" className={PANEL_PART}>
                 <h2 id="t-replay" className={cn(PANEL_HEAD, 'mb-2')}>
                   {t.replay}
                 </h2>
@@ -345,7 +347,7 @@ export default function CoachPage() {
             ) : (
               <>
                 {coach.canAskHint && (
-                  <Box className="px-[22px] pb-4 pt-5">
+                  <section className={PANEL_PART}>
                     <h2 className={cn(PANEL_HEAD, 'mb-2.5')}>{t.hints}</h2>
                     {coach.hintLevel === 0 ? (
                       <p className="text-caption italic text-ink-soft">{t.hintsIntro}</p>
@@ -365,10 +367,15 @@ export default function CoachPage() {
                           ? t.fullHint
                           : t.nextHint}
                     </Button>
-                  </Box>
+                  </section>
                 )}
 
-                <div className="grid grid-cols-2 gap-2.5 sm:flex sm:flex-wrap sm:items-center sm:gap-x-5 sm:gap-y-2.5">
+                <div
+                  className={cn(
+                    PANEL_PART,
+                    'grid grid-cols-2 gap-2.5 sm:flex sm:flex-wrap sm:items-center sm:gap-x-5 sm:gap-y-2.5',
+                  )}
+                >
                   {/* While the game is held, the coach offers this itself. */}
                   {!coach.isHolding && (
                     <Button
