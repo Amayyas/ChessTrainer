@@ -12,16 +12,17 @@ an account.
 A chess trainer that analyses your games with Stockfish, explains what each move
 was worth, and turns practice into something you actually come back to.
 
-Every mode is playable without an account. The interface is in French — the app
-targets French-speaking learners — while the codebase is English throughout.
+Every mode is playable without an account. The site is in French and in American
+English, each page in both; the codebase is English throughout.
 
 [![The AI Coach: an opponent answers each move, the coach says what it is worth, and a blunder stops the game until it is taken back](docs/screenshots/coach.gif)](https://chesstrainer.fr/coach)
 
 ## What it does
 
-Every page comes in a day and an evening edition — paper and ink, or the same
-column on a warm black page — following the system's setting or the
-player's choice in the footer.
+Every page comes in two languages, French at the root and English under `/en/`,
+and in a day and an evening edition — paper and ink, or the same column on a warm
+black page — following the system's setting or the player's choice in the footer.
+The rules of each mode are in [docs/modes.md](docs/modes.md).
 
 **AI Coach** — play an opponent at a level you choose, with a coach who says in
 a sentence what each of your moves is worth: the piece it loses, the mate it
@@ -33,13 +34,14 @@ blunder, measured by the centipawns it lost against the best line.
 [How a move is graded and explained](docs/move-grading.md). Hints are
 revealed one step at a time, so you can ask for a nudge instead of the answer.
 Free analysis, beside it, moves both sides from any position.
-The opening is named as it is played, in French, with the move that left
-theory. Finished games can be replayed move by move, and from any move graded a
+The opening is named as it is played, with the move that left theory. Finished
+games can be replayed move by move, and from any move graded a
 mistake or a blunder, the position before it can be taken up against the
 engine to look for better — as practice, which earns no progression. A game
 played on Lichess can be brought in by typing the player's name: the browser
 reads their recent public games from Lichess's API, and the chosen one opens in
-review.
+review. Any position can be shared or downloaded as an image, printed as the
+board draws it.
 
 **Battle** — six levels of opposition, from a beginner who misses tactics to
 grandmaster strength; their Elo figures live in
@@ -61,21 +63,22 @@ self-play score as precise and hid a 1500-point chasm between its top two levels
 behind it; adjacent levels are now checked by the gap between them.
 
 A game can be played **blindfold**: the board is hidden, the last move is shown
-and announced, and moves are typed in French notation. The board comes back at
-the end of the game, or for a glance on demand.
+and announced, and moves are typed in the reader's notation, `Cf3` in French and
+`Nf3` in English. The board comes back at the end of the game, or for a glance on
+demand.
 
 A game left before its end, here or against the coach's opponent, is kept in the
 browser and can be gone on with, its clocks where they stood.
 
-**Puzzles** — tactical positions to solve, tracked so you resume where you left
-off. Puzzle Rush strings them together against the clock, each puzzle harder
+**Puzzles** — a daily series that climbs from easy to hard, and free practice at
+the difficulty you choose, from beginner to expert. Puzzle Rush strings them together against the clock, each puzzle harder
 than the last, until time or the allowed wrong moves run out — both set in
 [`src/features/puzzle/rushSet.ts`](src/features/puzzle/rushSet.ts) — with a
 personal ranking of the best runs that follows the account. The endgames every
 player should know — the basic mates, king and pawn, Lucena, Philidor — are
 played out against Stockfish at full strength until they are won or held, each
 marked mastered once it is. And the player's own mistakes, found by the coach
-in their analysed games, come back as puzzles on a review schedule — the next
+in the games it has analysed to the end, come back as puzzles on a review schedule — the next
 day, then further apart each time the better move is found.
 
 **Piece Hunt** — an arcade mode: one champion piece, sixty seconds, three lives,
@@ -86,23 +89,25 @@ every mode, kept locally for guests and synced to your account once you sign in.
 
 <p align="center">
   <img src="docs/screenshots/hunt.png" width="49%" alt="Piece Hunt: the arcade mode, with the champion highlighted and reachable squares marked" />
-  <img src="docs/screenshots/puzzle.png" width="49%" alt="Puzzle mode" />
+  <img src="docs/screenshots/puzzle.png" width="49%" alt="Puzzles: the daily series, with free practice, the Rush, the endgames and the player's own mistakes in tabs above" />
 </p>
 
 ## Stack
 
-| Area         | Choice                           |
-| ------------ | -------------------------------- |
-| UI           | React 18 + TypeScript 5          |
-| Build        | Vite 8                           |
-| Styling      | Tailwind CSS 3                   |
-| Routing      | React Router 7                   |
-| Game logic   | chess.js                         |
-| Board        | chessground                      |
-| Engine       | Stockfish (WASM) in a Web Worker |
-| Global state | Zustand                          |
-| Backend      | Supabase — Auth + PostgreSQL     |
-| Tests        | Vitest + Testing Library         |
+| Area         | Choice                                                            |
+| ------------ | ----------------------------------------------------------------- |
+| UI           | React 18 + TypeScript 5, Radix primitives                         |
+| Build        | Vite 8                                                            |
+| Styling      | Tailwind CSS 3                                                    |
+| Routing      | React Router 7                                                    |
+| Game logic   | chess.js                                                          |
+| Board        | chessground                                                       |
+| Engine       | Stockfish 18 (WASM) in a Web Worker                               |
+| Global state | Zustand                                                           |
+| Backend      | Supabase — Auth, PostgreSQL, Realtime, Storage, one Edge Function |
+| Errors       | Sentry, optional                                                  |
+| Hosting      | Netlify                                                           |
+| Tests        | Vitest + Testing Library, Playwright, Lighthouse CI               |
 
 ## Requirements
 
@@ -130,7 +135,8 @@ setup.
 ### The engine runs in the browser
 
 Stockfish is compiled to WebAssembly and driven over UCI from a Web Worker, so
-analysis never blocks the interface and no position ever leaves the device.
+analysis never blocks the interface and no position is sent anywhere to be
+analysed.
 
 The build is single-threaded on purpose. The threaded build is faster but needs
 `SharedArrayBuffer`, which requires cross-origin isolation (`COOP`/`COEP`)
@@ -138,7 +144,7 @@ The build is single-threaded on purpose. The threaded build is faster but needs
 For the depths this app searches, the trade was not worth it.
 
 Stockfish is loaded on demand rather than in the initial bundle: opening the
-home page does not download 5 MB of engine.
+home page does not download several megabytes of engine.
 
 ### The server does not trust the client
 
@@ -147,12 +153,16 @@ the client merely _asserts_ is therefore worthless, which shapes two decisions:
 
 - **Row Level Security on every table**, with column-level grants where a
   player may edit part of a row but not all of it — you can change your
-  username, not your experience total.
+  username and your avatar piece, not the path to your photo.
 - **Scores are validated server-side.** A Piece Hunt round is opened by an RPC
   that stamps it against the server's clock; the score is submitted against that
   round and checked for plausibility — points per capture, captures per second,
   minimum duration, rounds per hour. The client cannot insert into `scores` at
   all.
+
+A profile photo goes through a server too: an Edge Function has it checked before
+anyone sees it, and no client can write one directly. See
+[moderation.md](docs/moderation.md).
 
 This bounds cheating and makes it expensive; it does not eliminate it. A
 fabricated round played out at a believable pace remains possible, as do
@@ -171,6 +181,8 @@ The [`docs/`](docs/) folder goes further than this page:
 
 | Document                                  | What it covers                                                          |
 | ----------------------------------------- | ----------------------------------------------------------------------- |
+| [modes.md](docs/modes.md)                 | The rules of each mode, progression, and what follows the account       |
+| [languages.md](docs/languages.md)         | French and English: adding a phrase, a page, an email, a language       |
 | [architecture.md](docs/architecture.md)   | Class diagrams of the engine, the modes, the stores and the data model  |
 | [design-system.md](docs/design-system.md) | Palette, type, surfaces, motion and the board                           |
 | [move-grading.md](docs/move-grading.md)   | How the coach grades a move and measures accuracy                       |
@@ -185,10 +197,15 @@ Coding agents start from [AGENTS.md](AGENTS.md).
 
 ```
 src/
+├── App.tsx          # Every page at its address, in each language
+├── routes.ts        # The addresses, French and English
+├── seo.ts           # Titles, indexable pages, the sitemap's source
+├── entry-server.tsx # The prerendered home pages
+├── assets/          # Fonts and pieces
 ├── components/
-│   ├── Board/       # Board, pieces, arrows, highlighting
+│   ├── Board/       # Board, evaluation bar, move list, keyboard field
 │   ├── UI/          # Buttons, tags, boxes, dialogs
-│   └── Layout/      # Navigation, header, containers
+│   └── Layout/      # Masthead, navigation, footer, language suggestion
 ├── features/        # One folder per functional module
 │   ├── coach/       # AI Coach mode
 │   ├── battle/      # AI battle mode
@@ -197,16 +214,19 @@ src/
 │   ├── home/        # Landing page and dashboard
 │   ├── profile/     # User profile
 │   ├── progression/ # XP, levels, badges, daily challenges, sync
-│   ├── seo/         # Per-route title, canonical and noindex
+│   ├── share/       # A position as a printed image
+│   ├── theme/       # The day and evening editions
+│   ├── seo/         # Per-route title, canonical, hreflang and noindex
 │   ├── auth/        # Sign-in and the route guard
 │   ├── legal/       # Notices and privacy policy
 │   └── leaderboard/ # Global leaderboard
-├── engine/          # Stockfish wrapper (Web Worker)
+├── engine/          # Stockfish wrapper (Web Worker), levels, the opponent
+├── i18n/            # The two languages
 ├── store/           # Zustand global state
-├── lib/             # Design tokens, Supabase client
+├── lib/             # Design tokens, fonts, Supabase client, monitoring
 ├── hooks/           # Custom React hooks
-├── types/           # Shared types
-└── utils/           # Chess helpers, formatters
+├── test/            # Test setup, and guards on files that are not code
+└── utils/           # Chess helpers, notation, formatters
 ```
 
 The `@/` alias points to `src/`.
@@ -246,23 +266,26 @@ leaderboard need the steps below.
 
 `supabase/migrations/` holds the whole schema: tables, Row Level Security
 policies, privileges, the score-validation functions, the trigger that creates a
-profile on sign-up, and the realtime publication the leaderboard subscribes to.
+profile on sign-up, the storage bucket for profile photos, and the realtime
+publication the leaderboard subscribes to.
 
-The quickest way is the dashboard: open **SQL Editor** and run each file in
-`supabase/migrations/` once, in filename order (they are timestamped, so
-alphabetical is chronological). Each script is idempotent, so re-running one is
-harmless — which is also how you apply a later migration to a project that
-already has the earlier ones.
-
-With the [Supabase CLI](https://supabase.com/docs/guides/cli) instead:
+Use the [Supabase CLI](https://supabase.com/docs/guides/cli), which records what
+it has applied and later runs only what is new:
 
 ```bash
 npx supabase link --project-ref <your-project-ref>
 npx supabase db push
 ```
 
-Check it worked under **Table Editor**: `profiles`, `scores`, `hunt_rounds`
-and `progression` should be listed, each marked _RLS enabled_.
+Without it, open **SQL Editor** in the dashboard and run each file in
+`supabase/migrations/` once, in filename order (they are timestamped, so
+alphabetical is chronological). Keep note of the last one you ran: several fail
+when run a second time, on a constraint or a column that is already there. Pick
+one way and keep to it — the CLI does not know about files run by hand.
+
+Check it worked under **Table Editor**: `profiles`, `scores`, `hunt_rounds`,
+`progression`, `photo_attempts`, `photo_reports` and `hidden_photos` should be
+listed, each with Row Level Security on.
 Puzzle progress is a column on `progression`, not a table of its own.
 
 ### 3. Set the URLs
@@ -271,12 +294,20 @@ Under **Authentication > URL Configuration**:
 
 - **Site URL** — `http://localhost:5173` while developing, the deployed address
   once online.
-- **Redirect URLs** — add `http://localhost:5173/profile` and, once deployed,
-  `https://<your-domain>/profile`. Sign-in sends the player back to `/profile`
-  and this list is matched exactly, so a missing entry fails the sign-in.
+- **Redirect URLs** — for `http://localhost:5173` and, once deployed, for
+  `https://<your-domain>`, add the four pages a Google sign-in or an email sends
+  a player back to: `/profile`, `/en/profile`, `/nouveau-mot-de-passe` and
+  `/en/new-password`. The list is matched exactly, and a missing entry falls back
+  to the Site URL.
 
 Under **Authentication > Providers > Email**, turn **Confirm email** off while
 testing, unless you want to click a confirmation link for every test account.
+
+The two emails the app sends are written in both languages in
+`supabase/templates/`; paste each into the dashboard, with its subject from
+`supabase/config.toml`. Supabase's built-in mail service is for testing only: a
+site with real players needs its own SMTP. Both are described in
+[releasing.md](docs/releasing.md#settings-that-live-outside-the-repository).
 
 ### 4. Google sign-in (optional)
 
@@ -298,6 +329,19 @@ The button is shown regardless; it only works once this is done.
 
 Nothing changes in the app itself: the provider is read from the project.
 
+### 5. The `profile-photo` function
+
+Deploy it even if you do not want photos: deleting an account asks it to remove
+the player's files first, and stops there when it does not answer.
+
+```bash
+npx supabase functions deploy profile-photo
+```
+
+Uploading a photo also takes an OpenAI key, which checks each one before anyone
+sees it. Without the key every upload is refused and players keep their avatar
+piece. See [moderation.md](docs/moderation.md#deploying).
+
 ### Running the backend locally
 
 Docker is required. `supabase/config.toml` is already set up for this app —
@@ -314,21 +358,30 @@ email sign-in works; only the Google button is inert.
 
 ## Scripts
 
-| Script                  | Purpose                                      |
-| ----------------------- | -------------------------------------------- |
-| `npm run dev`           | Development server with HMR                  |
-| `npm run build`         | Type check, then production build            |
-| `npm run preview`       | Serve the production build locally           |
-| `npm run lint`          | ESLint                                       |
-| `npm run format`        | Apply Prettier                               |
-| `npm run typecheck`     | `tsc --noEmit`                               |
-| `npm test`              | Vitest unit tests                            |
-| `npm run test:watch`    | Vitest in watch mode                         |
-| `npm run test:coverage` | Vitest with a coverage report                |
-| `npm run size`          | Check the bundle size budget against `dist/` |
-| `npm run ci`            | Reproduce the CI pipeline locally, in order  |
+| Script                     | Purpose                                                          |
+| -------------------------- | ---------------------------------------------------------------- |
+| `npm run dev`              | Development server with HMR                                      |
+| `npm run build`            | Type check, production build, then the prerendered pages         |
+| `npm run preview`          | Serve the production build locally                               |
+| `npm run lint`, `lint:fix` | ESLint, and ESLint fixing what it can                            |
+| `npm run format`           | Apply Prettier                                                   |
+| `npm run typecheck`        | `tsc --noEmit`                                                   |
+| `npm test`                 | Vitest unit tests                                                |
+| `npm run test:watch`       | Vitest in watch mode                                             |
+| `npm run test:coverage`    | Vitest with a coverage report                                    |
+| `npm run test:e2e`         | Playwright against `dist/`; build first                          |
+| `npm run db:test`          | Start the Postgres the policy tests need (Docker)                |
+| `npm run test:rls`         | The database policy tests                                        |
+| `npm run db:types`         | Regenerate the row types from the migrations (Docker)            |
+| `npm run db:backup`        | Back up production, and prove the copy restores (Docker)         |
+| `npm run size`             | Check the bundle size budget against `dist/`                     |
+| `npm run ci`               | The checks CI runs, in order, browser tests and Lighthouse aside |
+| `npm run vendor:stockfish` | Download the pinned engine build                                 |
+| `npm run import:puzzles`   | Top up the puzzles from the Lichess database                     |
+| `npm run build:openings`   | Rebuild the opening book                                         |
+| `npm run calibrate:levels` | Measure the levels by play                                       |
 
-Run `npm run ci` before every commit: it is the same sequence as the remote CI.
+Run `npm run ci` before every push. It needs Docker, for the policy tests.
 
 ## Continuous integration
 
@@ -427,24 +480,29 @@ it — and duplicate pages for search engines. The redirect sits before the SPA
 rewrite in [`netlify.toml`](netlify.toml), which matches any host and would
 otherwise swallow it.
 
+[`site-check.yml`](.github/workflows/site-check.yml) compares what production
+serves with the latest release, every six hours.
+
 It must be served from the **root of a domain**. The engine is loaded from an
 absolute path (`/stockfish/stockfish.js`), so a deployment under a sub-path
 would leave the coach unable to start unless Vite's `base` is set to match.
 
-Four environment variables are read **at build time** — Vite writes them into
+These environment variables are read **at build time** — Vite writes them into
 the bundle rather than reading them at runtime, so changing one means
 rebuilding:
 
-| Variable                 | Effect if missing                               |
-| ------------------------ | ----------------------------------------------- |
-| `VITE_SUPABASE_URL`      | Runs in guest mode: no accounts, no leaderboard |
-| `VITE_SUPABASE_ANON_KEY` | Same                                            |
-| `VITE_SITE_URL`          | Social preview paths stay relative              |
-| `VITE_SENTRY_DSN`        | No error reporting; the SDK is never loaded     |
+| Variable                  | Effect if missing                                                                  |
+| ------------------------- | ---------------------------------------------------------------------------------- |
+| `VITE_SUPABASE_URL`       | Runs in guest mode: no accounts, no leaderboard                                    |
+| `VITE_SUPABASE_ANON_KEY`  | Same                                                                               |
+| `VITE_SITE_URL`           | Relative social preview paths; no sitemap, `llms.txt`, canonical or hreflang links |
+| `VITE_SENTRY_DSN`         | No error reporting; the SDK is never loaded                                        |
+| `VITE_SENTRY_ENVIRONMENT` | Reports go under the build mode                                                    |
 
-One setting lives outside the repository, and sign-in fails without it: the
-deployed URL has to be added to Supabase's **Redirect URLs**, which are matched
-exactly.
+Some settings live outside the repository, and sign-in fails without one of
+them: the deployed pages have to be in Supabase's **Redirect URLs**. They are all
+listed in
+[releasing.md](docs/releasing.md#settings-that-live-outside-the-repository).
 
 ### Error reporting
 
@@ -467,7 +525,7 @@ the upload buys is Sentry resolving minified frames, nothing more. A failed
 upload warns and lets the build through, since losing resolution is not worth
 losing a deploy.
 
-Note the missing `VITE_` prefix on those variables. It is deliberate: they are
+Note the missing `VITE_` prefix on that variable and the other `SENTRY_` ones. It is deliberate: they are
 read by the build, and anything prefixed `VITE_` is written into the bundle and
 served to every visitor — which is the last thing an auth token should be.
 
@@ -479,10 +537,15 @@ from 27 kB to 172 kB.
 
 ## Privacy
 
-Players can export nothing they did not provide and can delete their account
-themselves: `delete_my_account()` removes the auth user, and every table
-cascades from it. The in-app notices live under `/mentions-legales` and
-`/confidentialite`.
+Players can delete their account themselves: the photo files go first, then
+`delete_my_account()` removes the auth user, and every table a player has rows in
+cascades from it. Two things outlive it, and the privacy page says so: a photo
+taken down by reports, until it has been reviewed, and the backups already made,
+[kept 30 days at most](docs/backups.md).
+
+The in-app notices are at `/mentions-legales` and `/confidentialite`, and in
+English at `/en/legal-notice` and `/en/privacy`. The French text is the one that
+binds.
 
 ## Security
 
@@ -507,7 +570,7 @@ The puzzles are imported from the
 Stockfish — see [`scripts/import-lichess-puzzles.mjs`](scripts/import-lichess-puzzles.mjs).
 The opening book is Lichess's
 [chess-openings](https://github.com/lichess-org/chess-openings) table (CC0),
-named in French — see [`scripts/build-openings.mjs`](scripts/build-openings.mjs).
+named in both languages — see [`scripts/build-openings.mjs`](scripts/build-openings.mjs).
 
 ## Licence
 
