@@ -9,18 +9,18 @@ the keyboard by other means.
 ## The boards in words
 
 [`src/utils/describeBoard.ts`](../src/utils/describeBoard.ts) turns a position,
-a move or the Piece Hunt's danger into French sentences. Every board uses it in
-two ways.
+a move or the Piece Hunt's danger into sentences, in the page's language. Every
+board uses it in two ways.
 
 **The position is the board's description.** The board is exposed as an image
 (`role="img"`) whose `aria-describedby` points at a hidden paragraph listing
-each side's pieces and whose move it is: "Blancs : Roi g1 ; Dame d1 … Trait aux
-blancs." It is `hidden` rather than visually hidden on purpose: a description is
+each side's pieces and whose move it is — on an English page, White's pieces, then
+Black's, then "White to move". It is `hidden` rather than visually hidden on purpose: a description is
 read with the picture, and an exposed paragraph would read the whole position a
 second time.
 
 **Moves are announced as they happen**, in a polite live region under the board:
-"Les noirs jouent Cavalier de g8 en f6", with captures, castling, en passant,
+who moves, which piece, from where to where, with captures, castling, en passant,
 promotion, check and mate. The pages hand the board the list of moves played
 (`moves` on `ChessBoard`), and `describeNewMoves` decides what is new:
 
@@ -58,8 +58,8 @@ Under every board the player plays on is a field,
 [`KeyboardField`](../src/components/Board/KeyboardField.tsx), played on Enter:
 
 - **Chess boards** ([`MoveInput`](../src/components/Board/MoveInput.tsx)) take a
-  move in French algebraic notation — R, D, T, F, C for roi, dame, tour, fou,
-  cavalier, as a French scoresheet writes them — or from square to square.
+  move in the notation of the page's language — R, D, T, F, C on a French page,
+  K, Q, R, B, N on an English one — or from square to square.
   [`moveText.ts`](../src/utils/moveText.ts) reads it against the legal moves
   and answers in a sentence when it cannot: an illegal move, an ambiguous one, a
   promotion without its piece.
@@ -71,13 +71,14 @@ reply, say — and explains why the move was not played rather than going
 disabled under the player's cursor. Its messages are a polite live region too.
 
 On screen, moves are printed in figurine notation (♞f3). A figurine means
-nothing to a screen reader, so each one is paired with its French letter, which
-is what is read.
+nothing to a screen reader, so each one is paired with its letter in the page's
+language, which is what is read.
 
 ## The rest of the page
 
-- **The language is French**, declared on `<html lang="fr">`, so a screen reader
-  picks the right voice.
+- **The language is declared** on `<html lang>`, French or English with the
+  address, so a screen reader picks the right voice. A phrase in the other
+  language carries its own `lang`. See [languages](languages.md).
 - **A skip link** is the first stop on every page and goes straight to the
   content.
 - **Keyboard focus** is a two-pixel rubric ring around a two-pixel paper band,

@@ -7,8 +7,9 @@ import type { GameOverReason } from '@/utils/chess'
 type Side = 'w' | 'b'
 type DrawReason = Exclude<GameOverReason, 'checkmate'>
 
-/** "12 puzzles", "1 puzzle": the same word in both languages, the plural the same way. */
+/** Zero is singular in French and plural in English: "0 puzzle", "0 puzzles". */
 const puzzles = (count: number) => `${count} puzzle${count > 1 ? 's' : ''}`
+const inEnglish = (count: number, noun: string) => `${count} ${noun}${count === 1 ? '' : 's'}`
 
 /** Puzzle mode's words: the five tabs, the board's side panel, hints and verdicts. */
 export const PUZZLE_MESSAGES = defineMessages({
@@ -209,14 +210,14 @@ export const PUZZLE_MESSAGES = defineMessages({
     seconds: (seconds: number) => `${seconds} s`,
     minutes: (minutes: number, seconds: string) => `${minutes} min ${seconds}`,
     nextPuzzle: 'Next puzzle',
-    streak: (days: number) => `Streak: ${days} day${days > 1 ? 's' : ''}`,
+    streak: (days: number) => `Streak: ${inEnglish(days, 'day')}`,
     dailyOver: 'Daily series complete.',
     dailySummary: 'Series summary',
     solved: 'Solved',
     bestStreak: 'Best streak',
     puzzleNumber: (index: number) => `Puzzle ${index}`,
     scoreLine: (points: number, time: string, errors: number) =>
-      `${points} pts · ${time} · ${errors} error${errors > 1 ? 's' : ''}`,
+      `${points} pts · ${time} · ${inEnglish(errors, 'error')}`,
     replaySeries: 'Play the series again',
     dailySubtitle: (index: number, count: number) =>
       `Puzzle ${index} of ${count} — find the best move.`,
@@ -250,7 +251,7 @@ export const PUZZLE_MESSAGES = defineMessages({
         `${minutes} minutes to solve as many puzzles as you can, each a little harder than the last. A wrong move costs a strike and moves on to the next puzzle; at ${strikes} strikes, the Rush stops.`,
       ranking: 'Your best Rushes',
       noRun: 'No Rush yet: the first one will set your record.',
-      puzzles,
+      puzzles: (count: number) => inEnglish(count, 'puzzle'),
       readySubtitle: 'Puzzle Rush — against the clock.',
       start: 'Start the Rush',
       overSubtitle: 'Puzzle Rush over.',
@@ -260,9 +261,9 @@ export const PUZZLE_MESSAGES = defineMessages({
       record: 'Record',
       newRecord: 'New record!',
       again: 'Run another Rush',
-      runSubtitle: (solved: number) => `Puzzle Rush — ${puzzles(solved)} solved.`,
+      runSubtitle: (solved: number) => `Puzzle Rush — ${inEnglish(solved, 'puzzle')} solved.`,
       nextIdle: 'Next puzzle…',
-      yourRecord: (best: number) => `Your record: ${puzzles(best)}.`,
+      yourRecord: (best: number) => `Your record: ${inEnglish(best, 'puzzle')}.`,
     },
     endgames: {
       listSubtitle: (count: number, total: number) =>

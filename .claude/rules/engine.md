@@ -76,9 +76,9 @@ Never restate those figures elsewhere; import them.
 Depth caps stay low (≤12). On a rated level `UCI_Elo` does the weakening, and
 extra depth makes the bot no stronger, only slower. On a weakened level depth
 changes which lines the draw sees, so it is part of what the calibration
-measured. Either way, and the battle abandons a search that runs
-past `SEARCH_TIMEOUT_MS` (10s) — which, three times over, gives up on the
-engine and freezes the board.
+measured. Either way, a search that runs past `SEARCH_TIMEOUT_MS` is abandoned —
+which, three times over, gives up on the engine. The battle and the coach's
+opponent share that logic, in `useOpponent`.
 
 `StockfishEngine` remembers the level from `configureLevel` and re-sends it to
 any worker it boots to replace a wedged one. Nothing upstream re-runs

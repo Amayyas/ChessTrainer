@@ -9,8 +9,10 @@ not by the suite; most of what follows exists because of that.
 | Layer                  | Runner                         | Covers                                                        | Run with                                      |
 | ---------------------- | ------------------------------ | ------------------------------------------------------------- | --------------------------------------------- |
 | Unit and component     | Vitest, jsdom, Testing Library | `src/**/*.test.{ts,tsx}`: logic, hooks, stores, components    | `npm test`, `npm test -- <path>`              |
+| Edge Function rules    | the same Vitest run            | `supabase/functions/`: the photo check's decisions            | `npm test -- supabase/functions`              |
 | Repository guards      | the same Vitest run            | `src/test/`: files that are not code — headers, CI, env, docs | `npm test -- src/test`                        |
 | Database policies      | Vitest on Node, real Postgres  | `supabase/tests/`: row-level security and the score RPCs      | `npm run db:test`, then `npm run test:rls`    |
+| Backup and restore     | a script, two real Postgres    | a copy of a filled database, restored and compared            | `bash scripts/db-backup.test.sh`              |
 | Browser smoke          | Playwright, headless Chromium  | `e2e/`: the real build, served under the production headers   | `npm run test:e2e`, after a build             |
 | Performance and access | Lighthouse CI                  | the built pages, three runs each, against `lighthouserc.json` | CI only                                       |
 | Static analysis        | ESLint, `tsc`, CodeQL          | the TypeScript; CodeQL on every push, PR and weekly           | `npm run lint`, `npm run typecheck`           |
@@ -39,6 +41,15 @@ jsdom draws nothing and runs no Worker, so a board that renders, an engine that
 answers and a move that lands are not covered here. That is what the browser
 tests are for.
 
+**Both languages are rendered.** Each feature has an `english.test.tsx`, which
+draws it in French and in English and looks for French words with
+[`frenchIn`](../src/test/frenchIn.ts): none in the English, and some in the French,
+which is the control. See [languages](languages.md).
+
+**The database types cannot drift.**
+[`database.types.test.ts`](../src/lib/database.types.test.ts) replays the
+migrations in plain Node and fails when the committed types have other columns.
+
 ### Repository guards
 
 Tests in [`src/test/`](../src/test/) check files no other test would read, each
@@ -47,7 +58,9 @@ for a failure that happened or nearly did: the CSP and the other headers in
 job pinning npm, every environment variable the code reads being in
 `.env.example`, import casing that only breaks on macOS and Windows, the audit
 gate's verdicts on recorded `npm audit` output, the coverage floor still being
-there, and [move grading](move-grading.md)'s table matching the code.
+there, the vendored Stockfish files matching their pinned hashes, both languages
+being in each email template, [move grading](move-grading.md)'s table matching the
+code, and every relative link in the documentation leading somewhere.
 
 The same idea runs through the rest of the suite: **copy that restates data
 gets a test that fails when they part.** The home page's level range, the
@@ -67,7 +80,8 @@ client _cannot_ read, write or submit.
 tests against it. [`bootstrap.sql`](../supabase/tests/bootstrap.sql) recreates
 only the slice of Supabase the migrations lean on — `auth.uid()`, `auth.users`,
 the `anon` and `authenticated` roles — and the policies themselves are never
-copied.
+copied. The tests also save the largest progression an honest player can reach, so
+the row's size limit cannot turn one away.
 
 A policy changed without a test here is unverified. Without Docker these cannot
 run locally; say so rather than counting them as passed, and let CI run them.
@@ -85,11 +99,19 @@ npm run test:e2e
 ```
 
 Every test fails on a Content-Security-Policy violation, in the page or in the
-engine's worker, through [`e2e/csp.ts`](../e2e/csp.ts). They check that the
-landing hydrates, that the engine boots and replies, that moves typed and
-clicked land on the board, that the boards read to a screen reader, that nothing
-shifts on a phone while a slow page arrives, and that every word is on the type
-scale.
+engine's worker, through [`e2e/csp.ts`](../e2e/csp.ts). They check:
+
+- every address, in both languages, under the policy, and every word on the type
+  scale;
+- that the landing hydrates, the engine boots and replies, the coach's opponent
+  answers and a mistake stops the game;
+- that moves typed and clicked land on the board, and that the boards read to a
+  screen reader;
+- that a game left before its end is found again, and that a Lichess game imports;
+- that nothing shifts on a phone while a slow page arrives.
+
+The browser asks for French, so an unprefixed address is not met by the language
+suggestion.
 
 ## Prove the test can fail
 

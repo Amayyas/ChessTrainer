@@ -1,7 +1,7 @@
 # How the site is served
 
-ChessTrainer is a single-page app served as static files from a CDN, with one
-page prerendered. This page covers what the build produces, how each address is
+ChessTrainer is a single-page app served as static files from a CDN, with its home
+page prerendered in each language. This page covers what the build produces, how each address is
 answered, what search engines and agents are told, the headers, and how the app
 survives a deploy happening under a player's feet. The configuration is in
 [`netlify.toml`](../netlify.toml); most of the decisions are explained in its
@@ -33,9 +33,9 @@ crawler can read.
 | `coach.html`, `en/coach.html`, … | The empty shell, under that page's own title, language, canonical and hreflang links | each indexable route |
 | `app.html`                       | The empty shell, as the client build made it                                         | every other address  |
 
-Only the home pages, `/` and `/en`, are prerendered. They are the pages a visitor and a crawler land on, and
-baking their markup in means the first paint does not wait for the JavaScript to
-download, parse and run. [`main.tsx`](../src/main.tsx) hydrates when `#root`
+Only the home pages, `/` and `/en`, are prerendered. They are the pages a visitor
+and a crawler land on, and baking their markup in means the first paint does not
+wait for the JavaScript to download, parse and run. [`main.tsx`](../src/main.tsx) hydrates when `#root`
 already has children and renders from scratch when it is empty.
 
 Splicing the landing's markup into every address would hand each of them a
@@ -97,7 +97,8 @@ no entry. From it come:
 
 Add a route by adding it to `ROUTES` and `PATHS.en` in `src/routes.ts`, to
 `INDEXABLE` and `TITLES` in `src/seo.ts` and to `PAGES` in `App.tsx`; the
-sitemap, `llms.txt` and the per-route files follow, in both languages.
+sitemap, `llms.txt` and the per-route files follow, in both languages. How the two
+languages are written is in [languages](languages.md).
 
 ## Headers
 
@@ -109,7 +110,8 @@ Content-Security-Policy.
 The CSP matters because the Supabase session lives in `localStorage`: an XSS
 would be an account takeover. Each source it allows is justified in the comment
 above it in `netlify.toml` — `'wasm-unsafe-eval'` for the engine, `'unsafe-inline'`
-styles for the board and gauges, Supabase and Sentry's EU host in `connect-src`.
+styles for the board and gauges, Supabase Storage in `img-src` for players' photos,
+and Supabase, Sentry's EU host and Lichess, for the coach's import, in `connect-src`.
 There is no report endpoint; the Playwright tests are the sink instead.
 [`scripts/serve-dist.mjs`](../scripts/serve-dist.mjs) serves `dist/` under the
 same headers, and [`e2e/csp.ts`](../e2e/csp.ts) fails any test that trips the
@@ -167,7 +169,7 @@ answer, each for a different failure:
    short cooldown is let through, so a broken deploy reaches the error screen
    rather than reloading forever.
 3. **`RouteErrorBoundary`** catches what is left inside one route, so the
-   masthead and navigation stay and "Réessayer" remounts the page. The root
+   masthead and navigation stay and "Try again" remounts the page. The root
    `ErrorBoundary` is the last resort and offers a full reload.
 
 The HTML is revalidated on every load, which is what makes the reload in step 2

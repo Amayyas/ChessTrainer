@@ -37,7 +37,7 @@ properties (`editionVariables`), which a Tailwind plugin swaps:
 
 - by default, on the system's `prefers-color-scheme`;
 - with `data-theme="night"` or `"day"` on `<html>`, for the edition the player
-  picks in the footer (Auto, Jour, Soir), kept on the device by
+  picks in the footer (Auto, Day, Evening), kept on the device by
   `src/features/theme/edition.ts`.
 
 The diagram dims its paper at night and keeps its ink, so the pieces, drawn
@@ -110,7 +110,7 @@ Every board is drawn by chessground and set as the column prints its diagram,
 from the `board` tokens:
 
 - The light squares are `paper-bright`; the dark ones are hatched in ink. A
-  "Cases unies" toggle under each board the player plays on fills them with a
+  "Plain squares" toggle under each board the player plays on fills them with a
   plain grey instead, kept on the device. The landing's diagram is the page's
   figure and stays hatched.
 - A double ink rule frames the squares; the coordinates stand outside it, in

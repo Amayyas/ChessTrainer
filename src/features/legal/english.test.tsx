@@ -7,6 +7,7 @@ import LegalPage from '@/features/legal/LegalPage'
 import PrivacyPage from '@/features/legal/PrivacyPage'
 import LocaleProvider from '@/i18n/LocaleProvider'
 import { LOCALES, type Locale } from '@/i18n/locale'
+import type { ProgressionSnapshot } from '@/store/useProgressionStore'
 import { frenchIn } from '@/test/frenchIn'
 
 // Reporting on, so the section that only shows when Sentry is configured is read too.
@@ -70,4 +71,22 @@ it('promises to keep a backup for as long as the script does', () => {
   expect(french).toHaveTextContent(`${days} jours au plus`)
   const { container: english } = renderIn(PrivacyPage, 'en')
   expect(english).toHaveTextContent(`${days} days at most`)
+})
+
+// The policy lists what an account holds. A field of the synced row it does not
+// speak of is data taken without saying so, as the mistakes' positions were.
+const RECORDED: Record<keyof ProgressionSnapshot, Record<Locale, RegExp>> = {
+  xp: { fr: /points d'expérience/, en: /experience points/ },
+  stats: { fr: /statistiques/, en: /statistics/ },
+  unlockedBadges: { fr: /badges débloqués/, en: /unlocked badges/ },
+  huntScores: { fr: /scores de la Chasse/, en: /Piece Hunt scores/ },
+  puzzleProgress: { fr: /la position, le coup que vous aviez joué/, en: /the position, the move/ },
+  accuracyHistory: { fr: /historique de votre précision/, en: /history of your accuracy/ },
+  daily: { fr: /challenges du jour/, en: /today’s challenges/ },
+  activities: { fr: /dernières actions/, en: /most recent actions/ },
+}
+
+it.each(LOCALES)('says in %s everything an account keeps of the progression', (locale) => {
+  const { container } = renderIn(PrivacyPage, locale)
+  for (const words of Object.values(RECORDED)) expect(container).toHaveTextContent(words[locale])
 })
