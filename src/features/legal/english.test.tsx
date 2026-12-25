@@ -8,7 +8,7 @@ import PrivacyPage from '@/features/legal/PrivacyPage'
 import { PATHS } from '@/routes'
 import LocaleProvider from '@/i18n/LocaleProvider'
 import { LOCALES, type Locale } from '@/i18n/locale'
-import type { ProgressionSnapshot } from '@/store/useProgressionStore'
+import type { ProgressionSnapshot, ProgressionStats } from '@/store/useProgressionStore'
 import { frenchIn } from '@/test/frenchIn'
 
 // Reporting on, so the section that only shows when Sentry is configured is read too.
@@ -95,7 +95,26 @@ const RECORDED: Record<keyof ProgressionSnapshot, Record<Locale, RegExp>> = {
   activities: { fr: /dernières actions/, en: /most recent actions/ },
 }
 
+// The statistics it keeps, one by one: a counter added is data taken too.
+const COUNTED: Record<keyof ProgressionStats, Record<Locale, RegExp>> = {
+  gamesPlayed: { fr: /parties jouées/, en: /games played/ },
+  gamesWon: { fr: /jouées, gagnées/, en: /played, won/ },
+  battleAccuracy: { fr: /précision moyenne/, en: /average accuracy/ },
+  battleAccuracySamples: { fr: /et analysées/, en: /and reviewed/ },
+  puzzlesSolved: { fr: /puzzles résolus/, en: /puzzles solved/ },
+  flawlessPuzzles: { fr: /puzzles résolus/, en: /puzzles solved/ },
+  bestHuntScore: { fr: /scores de la Chasse/, en: /Piece Hunt scores/ },
+  huntCaptures: { fr: /captures/, en: /captures/ },
+  checkmatesDelivered: { fr: /mats/, en: /checkmates/ },
+  bestPuzzleStreak: { fr: /série de puzzles/, en: /puzzle streak/ },
+  gamesAnalysed: { fr: /et analysées/, en: /and reviewed/ },
+  mistakesSolved: { fr: /erreurs corrigées/, en: /mistakes corrected/ },
+  blindfoldWins: { fr: /gagnées à l'aveugle/, en: /won blindfold/ },
+  levelsBeaten: { fr: /niveaux battus/, en: /levels beaten/ },
+}
+
 it.each(LOCALES)('says in %s everything an account keeps of the progression', (locale) => {
   const { container } = renderIn(PrivacyPage, locale)
-  for (const words of Object.values(RECORDED)) expect(container).toHaveTextContent(words[locale])
+  for (const words of [...Object.values(RECORDED), ...Object.values(COUNTED)])
+    expect(container).toHaveTextContent(words[locale])
 })

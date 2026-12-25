@@ -41,6 +41,39 @@ export const PROGRESSION_MESSAGES = defineMessages({
         label: 'Précision',
         description: 'Tenir 80 % de précision sur au moins trois parties analysées.',
       },
+      centurion: { label: 'Centurion', description: "Disputer cent parties contre l'IA." },
+      ladder: { label: "L'échelle", description: "Battre l'IA à chacun de ses niveaux." },
+      blindfold: { label: "À l'aveugle", description: "Gagner une partie à l'aveugle." },
+      'first-review': {
+        label: 'Premier bilan',
+        description: 'Analyser une partie terminée dans le Coach.',
+      },
+      'reviews-25': {
+        label: 'Élève assidu',
+        description: 'Analyser vingt-cinq parties dans le Coach.',
+      },
+      'lesson-learnt': {
+        label: 'Leçon retenue',
+        description: 'Réussir dix révisions de vos erreurs.',
+      },
+      'puzzles-500': {
+        label: '500 puzzles',
+        description: 'Résoudre cinq cents puzzles tactiques.',
+      },
+      'streak-30': {
+        label: 'Série de 30 jours',
+        description: 'Résoudre des puzzles trente jours de suite.',
+      },
+      'rush-15': { label: 'Rush de 15', description: 'Résoudre quinze puzzles en un seul Rush.' },
+      endgames: { label: 'Finaliste', description: 'Réussir toutes les finales.' },
+      champions: {
+        label: 'Quatre champions',
+        description: 'Jouer une manche de Chasse avec chaque champion.',
+      },
+      'hunter-500': {
+        label: 'Grand chasseur',
+        description: 'Capturer cinq cents pièces à la Chasse.',
+      },
     } satisfies Record<BadgeId, BadgeText>,
     album: {
       heading: 'Badges',
@@ -50,6 +83,14 @@ export const PROGRESSION_MESSAGES = defineMessages({
       nearest: 'Le plus proche',
       earned: 'Obtenu',
       toEarn: 'À obtenir',
+    },
+    notice: {
+      earned: (badges: string[]) =>
+        badges.length > 1
+          ? `${badges.length} badges obtenus : ${badges.join(', ')}.`
+          : `Badge obtenu : ${badges[0]}.`,
+      see: 'Voir mes badges',
+      close: 'Fermer',
     },
     challenges: {
       'puzzles-3': 'Résoudre 3 puzzles',
@@ -107,6 +148,33 @@ export const PROGRESSION_MESSAGES = defineMessages({
         label: 'Precision',
         description: 'Hold 80% accuracy over at least three reviewed games.',
       },
+      centurion: { label: 'Centurion', description: 'Play a hundred games against the AI.' },
+      ladder: { label: 'The ladder', description: 'Beat the AI at every one of its levels.' },
+      blindfold: { label: 'Blindfold', description: 'Win a game blindfold.' },
+      'first-review': {
+        label: 'First review',
+        description: 'Review a finished game in the Coach.',
+      },
+      'reviews-25': {
+        label: 'Diligent student',
+        description: 'Review twenty-five games in the Coach.',
+      },
+      'lesson-learnt': {
+        label: 'Lesson learned',
+        description: 'Get ten reviews of your own mistakes right.',
+      },
+      'puzzles-500': { label: '500 puzzles', description: 'Solve five hundred tactical puzzles.' },
+      'streak-30': { label: '30-day streak', description: 'Solve puzzles thirty days in a row.' },
+      'rush-15': { label: 'Rush of 15', description: 'Solve fifteen puzzles in a single Rush.' },
+      endgames: { label: 'Endgame master', description: 'Master every endgame.' },
+      champions: {
+        label: 'Four champions',
+        description: 'Play a round of the Hunt with each champion.',
+      },
+      'hunter-500': {
+        label: 'Master hunter',
+        description: 'Capture five hundred pieces in the Hunt.',
+      },
     },
     album: {
       heading: 'Badges',
@@ -115,6 +183,14 @@ export const PROGRESSION_MESSAGES = defineMessages({
       nearest: 'The nearest',
       earned: 'Earned',
       toEarn: 'To earn',
+    },
+    notice: {
+      earned: (badges: string[]) =>
+        badges.length > 1
+          ? `${badges.length} badges earned: ${badges.join(', ')}.`
+          : `Badge earned: ${badges[0]}.`,
+      see: 'See my badges',
+      close: 'Close',
     },
     challenges: {
       'puzzles-3': 'Solve 3 puzzles',

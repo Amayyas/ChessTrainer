@@ -409,6 +409,9 @@ classDiagram
         +string syncedFingerprint
         +recordBattle(input) void
         +recordPuzzle(input) void
+        +recordRush(run) void
+        +recordEndgame(id) void
+        +recordMistakeReview(input) void
         +recordHunt(input) void
         +recordCoachAnalysis(input) void
         +unlockBadges(ids) void
@@ -433,6 +436,10 @@ classDiagram
         +number huntCaptures
         +number checkmatesDelivered
         +number bestPuzzleStreak
+        +number gamesAnalysed
+        +number mistakesSolved
+        +number blindfoldWins
+        +LevelId[] levelsBeaten
     }
 
     class Activity {

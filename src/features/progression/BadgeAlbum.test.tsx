@@ -1,10 +1,20 @@
 import { render, screen, within } from '@testing-library/react'
 import { describe, expect, it } from 'vitest'
 import BadgeAlbum from '@/features/progression/BadgeAlbum'
+import { EMPTY_PROGRESS } from '@/features/puzzle/progress'
 import { EMPTY_STATS, type ProgressionStats } from '@/store/useProgressionStore'
 
 const show = (stats: Partial<ProgressionStats>, unlocked: string[] = []) =>
-  render(<BadgeAlbum stats={{ ...EMPTY_STATS, ...stats }} unlocked={unlocked} />)
+  render(
+    <BadgeAlbum
+      source={{
+        stats: { ...EMPTY_STATS, ...stats },
+        huntScores: {},
+        puzzleProgress: EMPTY_PROGRESS,
+      }}
+      unlocked={unlocked}
+    />,
+  )
 
 /** The badge in its mode's row: the nearest one is named twice. */
 const tile = (label: string) =>
@@ -40,9 +50,14 @@ describe('BadgeAlbum', () => {
 
   it('counts them, in all and by mode', () => {
     show({ gamesWon: 1, checkmatesDelivered: 1, huntCaptures: 50 })
-    expect(screen.getByText('3 obtenus sur 8')).toBeInTheDocument()
-    expect(screen.getByRole('region', { name: 'Affrontement' })).toHaveTextContent('2 sur 3')
-    expect(screen.getByRole('region', { name: 'Chasse' })).toHaveTextContent('1 sur 1')
+    expect(screen.getByText('3 obtenus sur 20')).toBeInTheDocument()
+    expect(screen.getByRole('region', { name: 'Affrontement' })).toHaveTextContent('2 sur 6')
+    expect(screen.getByRole('region', { name: 'Chasse' })).toHaveTextContent('1 sur 3')
+  })
+
+  it('shows as earned a badge deserved before it existed', () => {
+    show({ puzzlesSolved: 600 })
+    expect(tile('500 puzzles')).toHaveTextContent('Obtenu')
   })
 
   it('names the nearest badge, and none before one is begun', () => {

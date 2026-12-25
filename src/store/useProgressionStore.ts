@@ -1,6 +1,6 @@
 import { create } from 'zustand'
 import { persist } from 'zustand/middleware'
-import { earnedBadgeIds } from '@/features/progression/badges'
+import { earnedBadgeIds, gamesAnalysed, type BadgeSource } from '@/features/progression/badges'
 import type { Scoreboard } from '@/features/hunt/scoring'
 import type { ChampionType } from '@/features/hunt/board'
 import { CHAMPION_LABELS } from '@/features/hunt/championLabels'
@@ -67,6 +67,13 @@ export interface ProgressionStats {
   checkmatesDelivered: number
   /** Daily puzzle streak mirrored from the puzzle mode. */
   bestPuzzleStreak: number
+  /** Finished games the coach has reviewed whole, whichever mode they came from. */
+  gamesAnalysed: number
+  /** Reviews of the player's own mistakes got right. */
+  mistakesSolved: number
+  blindfoldWins: number
+  /** The levels beaten at least once, each once. */
+  levelsBeaten: LevelId[]
 }
 
 export const EMPTY_STATS: ProgressionStats = {
@@ -80,6 +87,10 @@ export const EMPTY_STATS: ProgressionStats = {
   huntCaptures: 0,
   checkmatesDelivered: 0,
   bestPuzzleStreak: 0,
+  gamesAnalysed: 0,
+  mistakesSolved: 0,
+  blindfoldWins: 0,
+  levelsBeaten: [],
 }
 
 /** How many recent activities the dashboard keeps. */
@@ -113,6 +124,8 @@ export interface BattleOutcomeInput {
   outcome: 'win' | 'loss' | 'draw'
   byCheckmate: boolean
   levelId: LevelId
+  /** Played with the board hidden. A glance at it is part of that mode. */
+  blindfold?: boolean
 }
 
 /**
@@ -231,6 +244,23 @@ function blankProgress() {
   }
 }
 
+/**
+ * What `source` earns beyond the badges already held. Every action that moves
+ * what a badge reads goes through here, so none can move without its badges
+ * being reconsidered.
+ */
+function grantBadges(
+  state: Pick<ProgressionState, 'unlockedBadges' | 'pendingBadges'>,
+  source: BadgeSource,
+): Partial<ProgressionState> {
+  const fresh = earnedBadgeIds(source).filter((id) => !state.unlockedBadges.includes(id))
+  if (fresh.length === 0) return {}
+  return {
+    unlockedBadges: [...state.unlockedBadges, ...fresh],
+    pendingBadges: [...state.pendingBadges, ...fresh],
+  }
+}
+
 let activitySeq = 0
 /**
  * Unique across devices, not merely within this tab.
@@ -279,11 +309,6 @@ export const useProgressionStore = create<ProgressionState>()(
           const challengesDone = done(daily) - done(base)
           const at = new Date().toISOString()
 
-          // Badges are granted here rather than by each mode, so a stat can
-          // never move without its badges being reconsidered.
-          const earned = earnedBadgeIds(stats)
-          const fresh = earned.filter((id) => !state.unlockedBadges.includes(id))
-
           return {
             xp: state.xp + xp + challengesDone * XP_REWARDS.challengeDone,
             stats,
@@ -299,10 +324,7 @@ export const useProgressionStore = create<ProgressionState>()(
               { ...activity, id: activityId(), xp, at },
               ...state.activities,
             ].slice(0, ACTIVITY_LIMIT),
-            unlockedBadges: fresh.length
-              ? [...state.unlockedBadges, ...fresh]
-              : state.unlockedBadges,
-            pendingBadges: fresh.length ? [...state.pendingBadges, ...fresh] : state.pendingBadges,
+            ...grantBadges(state, { ...state, stats }),
           }
         })
 
@@ -310,7 +332,7 @@ export const useProgressionStore = create<ProgressionState>()(
         ...blankProgress(),
         ownerId: null,
 
-        recordBattle: ({ outcome, byCheckmate, levelId }) => {
+        recordBattle: ({ outcome, byCheckmate, levelId, blindfold }) => {
           // The feed stores the French sentence, as every client before it
           // did and as the synced rows already hold; it is said in the
           // reader's language when shown. So the level is named in French
@@ -333,6 +355,11 @@ export const useProgressionStore = create<ProgressionState>()(
               gamesWon: stats.gamesWon + (outcome === 'win' ? 1 : 0),
               checkmatesDelivered:
                 stats.checkmatesDelivered + (outcome === 'win' && byCheckmate ? 1 : 0),
+              blindfoldWins: stats.blindfoldWins + (outcome === 'win' && blindfold ? 1 : 0),
+              levelsBeaten:
+                outcome === 'win' && !stats.levelsBeaten.includes(levelId)
+                  ? [...stats.levelsBeaten, levelId]
+                  : stats.levelsBeaten,
             }),
             (counters) => ({
               ...counters,
@@ -387,7 +414,11 @@ export const useProgressionStore = create<ProgressionState>()(
             mistakes: reviewMistake(progress.mistakes, id, solved, day),
           }))
           if (solved) {
-            award(XP_REWARDS.mistakeSolved, { kind: 'puzzle', label: ACTIVITY_TEXT.fr.mistake })
+            award(
+              XP_REWARDS.mistakeSolved,
+              { kind: 'puzzle', label: ACTIVITY_TEXT.fr.mistake },
+              (stats) => ({ ...stats, mistakesSolved: stats.mistakesSolved + 1 }),
+            )
           }
         },
 
@@ -412,7 +443,8 @@ export const useProgressionStore = create<ProgressionState>()(
           award(
             XP_REWARDS.coachGameAnalysed,
             { kind: 'coach', label: ACTIVITY_TEXT.fr.coach },
-            (stats) => {
+            (previousStats) => {
+              const stats = { ...previousStats, gamesAnalysed: gamesAnalysed(previousStats) + 1 }
               // Only a reviewed battle carries an accuracy. A game played in the
               // coach itself passes null and moves no statistic: moves can
               // be taken back there and hints asked for, on the coach's advice.
@@ -458,10 +490,27 @@ export const useProgressionStore = create<ProgressionState>()(
 
         acknowledgeBadges: () => set({ pendingBadges: [] }),
 
-        setHuntScores: (update) => set((state) => ({ huntScores: update(state.huntScores) })),
+        setHuntScores: (update) =>
+          set((state) => {
+            const huntScores = update(state.huntScores)
+            return { huntScores, ...grantBadges(state, { ...state, huntScores }) }
+          }),
 
         setPuzzleProgress: (update) =>
-          set((state) => ({ puzzleProgress: update(state.puzzleProgress) })),
+          set((state) => {
+            const puzzleProgress = update(state.puzzleProgress)
+            // Mirrored here and not only when a puzzle pays: one solved again in
+            // a recycled series extends the streak without paying.
+            const stats = {
+              ...state.stats,
+              bestPuzzleStreak: Math.max(state.stats.bestPuzzleStreak, puzzleProgress.bestStreak),
+            }
+            return {
+              puzzleProgress,
+              stats,
+              ...grantBadges(state, { ...state, stats, puzzleProgress }),
+            }
+          }),
 
         hydrate: ({
           xp,
@@ -476,12 +525,18 @@ export const useProgressionStore = create<ProgressionState>()(
           // The server copy replaces the synced fields outright, rather than
           // being summed in, so signing in on a second device shows the account
           // as it is and never double counts. Badges arriving this way are
-          // already known to the player, so they skip the pending queue that
-          // drives the unlock animation.
+          // already known to the player, so they skip the pending queue.
           set({
             xp,
-            stats: { ...EMPTY_STATS, ...stats },
+            stats: {
+              ...EMPTY_STATS,
+              ...stats,
+              // A level beaten on either side stays beaten, as an endgame does.
+              levelsBeaten: [...new Set([...stats.levelsBeaten, ...get().stats.levelsBeaten])],
+            },
             unlockedBadges,
+            // Nor is one announced that the account does not hold.
+            pendingBadges: get().pendingBadges.filter((id) => unlockedBadges.includes(id)),
             huntScores,
             puzzleProgress: {
               ...EMPTY_PROGRESS,
@@ -548,8 +603,21 @@ export const useProgressionStore = create<ProgressionState>()(
     },
     {
       name: 'chesstrainer.progression',
-      version: 7,
-      migrate: (persisted, version) => {
+      version: 8,
+      migrate: (stored, version) => {
+        let persisted = stored
+        // Version 7 and older lack some of the counters, and one plus undefined
+        // is not a number. They also hold every badge ever earned as still to
+        // be announced, since nothing announced them: all at once, months late.
+        // Done first, so every branch below starts from a record put right.
+        if (version < 8) {
+          const record = persisted as Partial<ProgressionState> | undefined
+          persisted = {
+            ...record,
+            stats: { ...EMPTY_STATS, ...record?.stats },
+            pendingBadges: [],
+          }
+        }
         // Records written before progression had an owner carry no way of
         // telling one player's work from another's. Zustand merges them over
         // the initial state, which would leave the previous account's XP and

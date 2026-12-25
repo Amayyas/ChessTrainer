@@ -3,6 +3,7 @@ import { NAV_ITEMS } from '@/components/Layout/navigation'
 import { MODES } from '@/features/home/modes'
 import { BADGES } from '@/features/progression/badges'
 import { AVATAR_GLYPHS } from '@/lib/supabase'
+import { ACTIVITY_KINDS } from '@/store/useProgressionStore'
 import { inFigurineFace } from '@/utils/notation'
 
 /**
@@ -24,8 +25,11 @@ describe('pictograms', () => {
     for (const glyph of glyphs) expect(inFigurineFace(glyph), glyph).toBe(true)
   })
 
-  it('tells the badges apart by their signs', () => {
-    const glyphs = BADGES.map((badge) => badge.glyph)
+  // Within a mode, whose badges stand side by side: the face has fourteen signs,
+  // fewer than there are badges.
+  it.each(ACTIVITY_KINDS)('tells the %s badges apart by their signs', (mode) => {
+    const glyphs = BADGES.filter((badge) => badge.mode === mode).map((badge) => badge.glyph)
+    expect(glyphs.length).toBeGreaterThan(0)
     expect(new Set(glyphs).size).toBe(glyphs.length)
   })
 })
