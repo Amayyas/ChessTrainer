@@ -276,6 +276,9 @@ weakened below Stockfish's floor. 2.7.0 is the version in production until v3.
   replays the position before a mistake, and imports a game from Lichess.
 - **Puzzles** beyond the daily series: an expert band, Puzzle Rush, endgames
   against the engine, and the player's own mistakes.
+- **The profile redrawn**: the player first, the settings on a page of their own,
+  accuracy a bar a game, badges by mode and announced when earned, and experience
+  for every mode and by the level beaten.
 - **A battle played blindfold**, an unfinished game kept on the device, an evening
   edition of the page, any coach position shared as an image, and a feedback link.
 

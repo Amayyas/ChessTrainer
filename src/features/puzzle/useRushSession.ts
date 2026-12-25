@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
-import { recordRushRun, type RushRun } from '@/features/puzzle/progress'
+import type { RushRun } from '@/features/puzzle/progress'
 import { PUZZLES } from '@/features/puzzle/puzzles'
 import { RUSH_DURATION_MS, RUSH_MAX_STRIKES, rushPuzzle } from '@/features/puzzle/rushSet'
 import type { Puzzle } from '@/features/puzzle/types'
@@ -38,17 +38,16 @@ export interface UseRushSession extends PuzzleRunner {
  * harder than the last. A wrong move costs a strike and moves on; the third
  * strike ends the run, as does the clock.
  *
- * A run earns no XP and marks no puzzle solved. It is a sprint against the
- * clock, not study: the puzzles it rushes past stay fresh for the daily series,
- * and a quick run cannot be farmed for points. What it keeps is the player's
- * ranking of runs, which follows their account like the rest of the progress.
+ * A run marks no puzzle solved. It is a sprint against the clock, not study:
+ * the puzzles it rushes past stay fresh for the daily series. It pays a little
+ * for each one, up to a cap, and enters the player's ranking of runs, which follows their account like the rest of the progress.
  */
 export function useRushSession(
   options: { pool?: readonly Puzzle[]; random?: () => number } = {},
 ): UseRushSession {
   const { pool = PUZZLES, random = Math.random } = options
   const ranking = useProgressionStore((state) => state.puzzleProgress.rushRuns)
-  const setProgress = useProgressionStore((state) => state.setPuzzleProgress)
+  const recordRush = useProgressionStore((state) => state.recordRush)
 
   const [phase, setPhase] = useState<RushPhase>('ready')
   const [puzzle, setPuzzle] = useState<Puzzle | null>(null)
@@ -77,14 +76,8 @@ export function useRushSession(
     setLastRun(finished)
     const best = useProgressionStore.getState().puzzleProgress.rushRuns[0]?.score ?? 0
     setIsNewBest(score > best)
-    // A run that solved nothing has nothing to rank.
-    if (score > 0) {
-      setProgress((progress) => ({
-        ...progress,
-        rushRuns: recordRushRun(progress.rushRuns, finished),
-      }))
-    }
-  }, [setProgress])
+    recordRush(finished)
+  }, [recordRush])
 
   const advance = useCallback(() => {
     if (run.current.ended) return

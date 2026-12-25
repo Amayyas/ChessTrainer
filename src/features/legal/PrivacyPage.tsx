@@ -53,9 +53,10 @@ function French() {
         </p>
         <p>
           <strong>Votre jeu</strong> : scores de la Chasse aux Pièces (pièce, points, captures,
-          date), points d'expérience, statistiques (parties jouées et gagnées, précision moyenne,
-          puzzles résolus, captures, mats), historique de votre précision (date, niveau affronté,
-          résultat), badges débloqués et série de puzzles.
+          date), points d'expérience, statistiques (parties jouées, gagnées, gagnées à l'aveugle et
+          analysées, niveaux battus, précision moyenne, puzzles résolus, erreurs corrigées,
+          captures, mats), historique de votre précision (date, niveau affronté, résultat), badges
+          débloqués et série de puzzles.
         </p>
         <p>
           <strong>Vos exercices</strong> : les puzzles que vous avez déjà résolus, vos meilleurs
@@ -93,8 +94,8 @@ function French() {
           Une photo acceptée est publique, comme votre pseudo. Les autres joueurs peuvent la
           signaler : après plusieurs signalements, elle est masquée et conservée le temps d'une
           vérification par l'éditeur du site, puis rétablie ou supprimée — y compris si vous
-          supprimez votre compte entre-temps. Vous pouvez la retirer à tout moment depuis votre
-          profil.
+          supprimez votre compte entre-temps. Vous pouvez la retirer à tout moment depuis vos
+          réglages.
         </p>
       </Section>
 
@@ -191,9 +192,9 @@ function French() {
 
       <Section title="Vos droits">
         <p>
-          Vous pouvez <strong>supprimer votre compte à tout moment</strong> depuis votre{' '}
-          <Link to={PATHS.fr.profile} className={INLINE_LINK}>
-            page de profil
+          Vous pouvez <strong>supprimer votre compte à tout moment</strong> depuis vos{' '}
+          <Link to={PATHS.fr.settings} className={INLINE_LINK}>
+            réglages
           </Link>
           . La suppression est immédiate et définitive : elle efface le compte, les scores, la
           progression, les badges et la photo, sans étape intermédiaire ni délai de rétractation.
@@ -247,9 +248,9 @@ function English() {
         </p>
         <p>
           <strong>Your play</strong>: Piece Hunt scores (piece, points, captures, date), experience
-          points, statistics (games played and won, average accuracy, puzzles solved, captures,
-          checkmates), the history of your accuracy (date, level faced, result), unlocked badges and
-          puzzle streak.
+          points, statistics (games played, won, won blindfold and reviewed, levels beaten, average
+          accuracy, puzzles solved, mistakes corrected, captures, checkmates), the history of your
+          accuracy (date, level faced, result), unlocked badges and puzzle streak.
         </p>
         <p>
           <strong>Your exercises</strong>: the puzzles you have already solved, your best Rushes,
@@ -285,7 +286,7 @@ function English() {
           An accepted photo is public, like your username. Other players can report it: after
           several reports, it is hidden and kept while the site’s publisher reviews it, then
           restored or deleted — even if you delete your account in the meantime. You can remove it
-          at any time from your profile.
+          at any time from your settings.
         </p>
       </Section>
 
@@ -376,8 +377,8 @@ function English() {
       <Section title="Your rights">
         <p>
           You can <strong>delete your account at any time</strong> from your{' '}
-          <Link to={PATHS.en.profile} className={INLINE_LINK}>
-            profile page
+          <Link to={PATHS.en.settings} className={INLINE_LINK}>
+            settings
           </Link>
           . Deletion is immediate and permanent: it erases the account, the scores, the progress,
           the badges and the photo, with no intermediate step and no grace period. Two exceptions: a

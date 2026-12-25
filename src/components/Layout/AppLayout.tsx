@@ -6,6 +6,7 @@ import LanguageSuggestion from '@/components/Layout/LanguageSuggestion'
 import Masthead from '@/components/Layout/Masthead'
 import { PAGE_WIDTH } from '@/components/Layout/pageWidth'
 import SkipLink from '@/components/Layout/SkipLink'
+import BadgeNotice from '@/features/progression/BadgeNotice'
 import { usePaths } from '@/i18n/paths'
 
 export default function AppLayout() {
@@ -52,7 +53,19 @@ export default function AppLayout() {
         </div>
       </div>
 
-      <LanguageSuggestion />
+      {/* Last in the page and stuck to the foot of the screen, above the bottom
+          bar below lg. Not above the page: what it holds appears after the
+          first paint, and pushing the page down then would be a layout shift.
+          Not fixed either: it would sit over the footer, the language switch
+          included, for good. */}
+      <div className="sticky bottom-16 z-10 lg:bottom-0">
+        {/* Here before it has anything to say: a screen reader announces what
+            changes inside a live region, not one that arrives already full. */}
+        <div role="status">
+          <BadgeNotice />
+        </div>
+        <LanguageSuggestion />
+      </div>
     </div>
   )
 }

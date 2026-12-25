@@ -42,6 +42,7 @@ describe('INDEXABLE_ROUTES', () => {
     for (const path of [
       ROUTES.dashboard,
       ROUTES.profile,
+      ROUTES.settings,
       ROUTES.login,
       ROUTES.register,
       ROUTES.forgotPassword,

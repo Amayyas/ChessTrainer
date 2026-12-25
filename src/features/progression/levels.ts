@@ -1,3 +1,5 @@
+import type { LevelId } from '@/engine/levels'
+
 /**
  * Experience and levels: XP is earned in every mode and
  * feeds a 1–30 ladder.
@@ -60,8 +62,8 @@ export function levelFromXp(totalXp: number): LevelProgress {
 
 /** XP awarded by each mode, so the rewards stay comparable across the app. */
 export const XP_REWARDS = {
-  /** Finishing a game against the engine. */
-  battleWin: 60,
+  /** Beating the engine, by the level beaten: one price for all made the weakest pay best. */
+  battleWin: { 1: 40, 2: 50, 3: 60, 4: 80, 5: 100, 6: 130 } satisfies Record<LevelId, number>,
   battleDraw: 30,
   battleLoss: 15,
   /** Solving a puzzle, before the flawless bonus. */
@@ -76,9 +78,23 @@ export const XP_REWARDS = {
    * one lucky round outweigh every other mode — which a per-point reward did.
    */
   huntXpCap: 60,
+  /** Each puzzle solved in a Rush run, and the most a run can be worth. */
+  rushPerPuzzle: 3,
+  rushXpCap: 60,
+  /** Mastering an endgame, once each. */
+  endgameMastered: 40,
+  /** Getting one of your own mistakes right at its review. */
+  mistakeSolved: 10,
+  /** Completing one of the day's challenges, on top of what the play itself pays. */
+  challengeDone: 20,
   /** Reviewing a finished game in the coach. */
   coachGameAnalysed: 25,
 } as const
+
+/** XP for a Rush run, from the puzzles it solved. */
+export function rushXp(solved: number): number {
+  return Math.min(solved * XP_REWARDS.rushPerPuzzle, XP_REWARDS.rushXpCap)
+}
 
 /** XP for a hunt round, from its score. */
 export function huntXp(score: number): number {

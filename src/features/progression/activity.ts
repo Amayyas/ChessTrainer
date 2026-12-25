@@ -10,6 +10,7 @@ import type { Locale } from '@/i18n/locale'
 const BATTLE = /^(Victoire|Nulle|Défaite) contre l'IA \((.+)\)$/
 const OUTCOMES: Record<string, BattleOutcome> = { Victoire: 'win', Nulle: 'draw', Défaite: 'loss' }
 const HUNT = /^Chasse terminée : (\d+) pts \((.+)\)$/
+const RUSH = /^Rush terminé : (\d+) puzzles?$/
 const CHAMPIONS = Object.keys(CHAMPION_LABELS) as ChampionType[]
 
 /** A stored activity line, said in `locale`. A line it does not recognise is shown as stored. */
@@ -29,7 +30,13 @@ export function sayActivity(stored: string, locale: Locale): string {
     )
   }
 
+  const rush = RUSH.exec(stored)
+  if (rush) return t.rush(Number(rush[1]))
+
   if (stored === fr.flawlessPuzzle) return t.flawlessPuzzle
+  if (stored === fr.endgame) return t.endgame
+  if (stored === fr.mistake) return t.mistake
+  if (stored === fr.challenge) return t.challenge
   if (stored === fr.puzzle) return t.puzzle
   if (stored === fr.coach) return t.coach
   return stored

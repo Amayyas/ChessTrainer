@@ -7,8 +7,8 @@ import { ROUTES } from '@/routes'
 describe('navigation', () => {
   it('exposes one entry per navigable route', () => {
     // Reached from a guard, a link or an email, never from the menu: the public
-    // landing on '/', the auth screens, the two recovery screens and the two
-    // legal documents. The masthead's nameplate links to '/'; the menu points at
+    // landing on '/', the auth screens, the two recovery screens, the two
+    // legal documents and the settings, a step from the profile. The masthead's nameplate links to '/'; the menu points at
     // the dashboard instead.
     const offMenu: string[] = [
       ROUTES.home,
@@ -18,6 +18,7 @@ describe('navigation', () => {
       ROUTES.resetPassword,
       ROUTES.legal,
       ROUTES.privacy,
+      ROUTES.settings,
     ]
     const navigable = Object.values(ROUTES).filter((route) => !offMenu.includes(route))
     expect(NAV_ITEMS.map((item) => ROUTES[item.route]).sort()).toEqual(navigable.sort())

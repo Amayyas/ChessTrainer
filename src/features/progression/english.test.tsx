@@ -14,6 +14,8 @@ import type { LeaderboardRow } from '@/features/leaderboard/useLeaderboard'
 import { ACTIVITY_TEXT } from '@/features/progression/activityText'
 import AccuracyHistoryPanel from '@/features/progression/AccuracyHistoryPanel'
 import type { AccuracyEntry } from '@/features/progression/accuracyHistory'
+import BadgeAlbum from '@/features/progression/BadgeAlbum'
+import BadgeNotice from '@/features/progression/BadgeNotice'
 import { BADGES } from '@/features/progression/badges'
 import { CHALLENGE_POOL } from '@/features/progression/challenges'
 import LevelBar from '@/features/progression/LevelBar'
@@ -22,7 +24,8 @@ import { PROGRESSION_MESSAGES } from '@/features/progression/messages'
 import LocaleProvider from '@/i18n/LocaleProvider'
 import { LOCALES } from '@/i18n/locale'
 import { useAuthStore } from '@/store/useAuthStore'
-import { useProgressionStore } from '@/store/useProgressionStore'
+import { EMPTY_PROGRESS } from '@/features/puzzle/progress'
+import { EMPTY_STATS, useProgressionStore } from '@/store/useProgressionStore'
 import { frenchIn } from '@/test/frenchIn'
 
 const board = vi.hoisted(() => ({
@@ -130,6 +133,29 @@ describe.each(LOCALES)('Progression, the dashboard and the leaderboard, in %s', 
     const full = renderIn(<AccuracyHistoryPanel entries={history} />)
     expect(screen.getByRole('img')).toBeInTheDocument()
     check(full.container)
+  })
+
+  it('says the badges: earned, begun and not begun', () => {
+    const t = PROGRESSION_MESSAGES[locale].album
+    const { container } = renderIn(
+      <BadgeAlbum
+        source={{
+          stats: { ...EMPTY_STATS, gamesWon: 1, puzzlesSolved: 40 },
+          huntScores: {},
+          puzzleProgress: EMPTY_PROGRESS,
+        }}
+        unlocked={[]}
+      />,
+    )
+    for (const words of [t.earned, t.nearest]) expect(screen.getByText(words)).toBeInTheDocument()
+    expect(screen.getAllByText(t.toEarn)).not.toHaveLength(0)
+    check(container)
+  })
+
+  it.each([['first-win'], ['first-win', 'streak-30']])('announces %s and %s', (...ids) => {
+    useProgressionStore.setState({ pendingBadges: ids.filter(Boolean) })
+    const { container } = renderIn(<BadgeNotice />)
+    check(container)
   })
 
   it('names every badge and every challenge', () => {

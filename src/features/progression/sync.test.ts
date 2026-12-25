@@ -49,6 +49,15 @@ describe('rowToSnapshot', () => {
     expect(snapshot.stats).not.toHaveProperty('injected')
   })
 
+  it('keeps the levels beaten it knows, each once', () => {
+    const read = (levelsBeaten: unknown) =>
+      rowToSnapshot(row({ stats: { levelsBeaten } as unknown as object })).stats.levelsBeaten
+    expect(read([1, 1, 9, 'x'])).toEqual([1])
+    expect(read([6, 2])).toEqual([2, 6])
+    expect(read('123')).toEqual([])
+    expect(read(undefined)).toEqual([])
+  })
+
   it('keeps a null battleAccuracy but takes a numeric one', () => {
     expect(rowToSnapshot(row({ stats: { battleAccuracy: null } })).stats.battleAccuracy).toBeNull()
     expect(rowToSnapshot(row({ stats: { battleAccuracy: 82 } })).stats.battleAccuracy).toBe(82)

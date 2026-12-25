@@ -90,6 +90,10 @@ that gap, and the Content-Security-Policy allows no inline script.
 - Moves are written in figurine notation. Grades use the chess annotation signs
   (`!`, `?!`, `?`, `??`), ★ for the best move, and ✓✓ and ✓ for very good and
   good moves.
+- A state is told by ink, never by colour alone: an earned badge is a solid
+  seal, one still to earn a dashed outline with how far along it is; in the
+  accuracy chart a win is solid, a draw hatched, a loss empty. Each is said in
+  words beside it.
 
 ## Motion
 
@@ -111,7 +115,8 @@ from the `board` tokens:
 
 - The light squares are `paper-bright`; the dark ones are hatched in ink. A
   "Plain squares" toggle under each board the player plays on fills them with a
-  plain grey instead, kept on the device. The landing's diagram is the page's
+  plain grey instead, kept on the device and offered in the
+  settings too. The landing's diagram is the page's
   figure and stays hatched.
 - A double ink rule frames the squares; the coordinates stand outside it, in
   small italic.

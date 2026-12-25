@@ -3,6 +3,7 @@ import {
   appendEntry,
   HISTORY_LIMIT,
   mergeHistories,
+  recentAccuracy,
   recentTrend,
   sortNewestFirst,
   type AccuracyEntry,
@@ -35,6 +36,21 @@ describe('appendEntry', () => {
     const original = [entry(60)]
     appendEntry(original, entry(80))
     expect(original).toHaveLength(1)
+  })
+})
+
+describe('recentAccuracy', () => {
+  it('has nothing to say before a first game', () => {
+    expect(recentAccuracy([])).toBeNull()
+  })
+
+  it('averages what there is, short of a full window', () => {
+    expect(recentAccuracy([entry(70), entry(81)])).toEqual({ mean: 76, games: 2 })
+  })
+
+  it('leaves out every game past the window', () => {
+    const history = [...Array(5).fill(entry(80)), ...Array(20).fill(entry(10))]
+    expect(recentAccuracy(history)).toEqual({ mean: 80, games: 5 })
   })
 })
 

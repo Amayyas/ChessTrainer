@@ -235,10 +235,12 @@ describe('BattlePage with a game left before its end', () => {
   it('goes on with it, and counts it once won', async () => {
     expect(await continueToAWin({})).toContain('board drawn')
     expect(recordBattle).toHaveBeenCalledOnce()
+    expect(recordBattle).toHaveBeenCalledWith(expect.objectContaining({ blindfold: false }))
   })
 
   it('keeps the board hidden in a blindfold game', async () => {
     expect(await continueToAWin({ blindfold: true })).toContain('board hidden')
+    expect(recordBattle).toHaveBeenCalledWith(expect.objectContaining({ blindfold: true }))
   })
 
   it('still counts nothing for a practice game', async () => {

@@ -6,6 +6,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { PROFILE_MESSAGES } from '@/features/profile/messages'
 import PhotoPicker from '@/features/profile/PhotoPicker'
 import ProfilePage from '@/features/profile/ProfilePage'
+import SettingsPage from '@/features/profile/SettingsPage'
 import UsernameForm from '@/features/profile/UsernameForm'
 import { ACCOUNT_MESSAGES } from '@/features/auth/messages'
 import LocaleProvider from '@/i18n/LocaleProvider'
@@ -57,14 +58,30 @@ describe.each(LOCALES)('The profile, in %s', (locale) => {
       </LocaleProvider>,
     )
 
-  it('says a signed-in player’s page, the deletion asked for and refused', () => {
+  it('says a signed-in player’s page', () => {
     const { container } = renderIn(<ProfilePage />)
-    expect(screen.getByRole('heading', { level: 1 })).toHaveTextContent(t.title)
+    expect(screen.getByRole('heading', { level: 1 })).toHaveTextContent(PLAYER.username)
+    check(container)
+  })
+
+  it('says the settings, the deletion asked for and refused', () => {
+    const { container } = renderIn(<SettingsPage />)
+    expect(screen.getByRole('heading', { level: 1 })).toHaveTextContent(t.settings.title)
+    // The language switch names each language in itself, French included.
+    container.querySelector('a[lang="fr"]')?.remove()
     check(container)
 
     fireEvent.click(screen.getByRole('button', { name: t.deleteAccount }))
     act(() => useAuthStore.setState({ deleteError: 'photo' }))
     expect(screen.getByRole('alert')).toHaveTextContent(t.deleteErrors.photo)
+    check(container)
+  })
+
+  it('says a guest’s settings', () => {
+    useAuthStore.setState({ session: null, profile: null })
+    const { container } = renderIn(<SettingsPage />)
+    expect(screen.getByText(t.guest)).toBeInTheDocument()
+    container.querySelector('a[lang="fr"]')?.remove()
     check(container)
   })
 
