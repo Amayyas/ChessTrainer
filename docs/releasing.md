@@ -54,6 +54,9 @@ So:
   for free.
 - A doubt publishes rather than skips: anything git cannot answer — a clone too
   shallow to have `HEAD^` — is treated as "build".
+- **To choose the version yourself**, merge a commit whose body carries a
+  `Release-As: X.Y.Z` footer. The release PR then proposes that version. The commit
+  types alone only reach a major through a breaking change.
 
 To publish outside a release, trigger a Netlify **build hook**. Netlify
 documents that the ignore command never cancels a build a hook triggered.
@@ -94,6 +97,10 @@ The scheduled site check below costs about one credit a month.
    the cycle's traffic.
 4. **The owner has said go.** Merging the release PR spends money; it is never
    done on an agent's own initiative.
+
+The **database goes first**. A migration or an Edge Function that the release
+relies on is deployed before it, after a [backup](backups.md), and must also suit
+the version still being served.
 
 ## After merging it
 

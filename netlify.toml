@@ -61,9 +61,9 @@
 # problem entirely, since React does the routing there.
 #
 # Falls back to app.html, not index.html: the build (scripts/prerender.mjs)
-# bakes server-rendered markup for '/' into index.html so its first paint does
-# not wait on the JS bundle, and app.html is the empty shell taken before that
-# happens. Every route but '/' hydrates onto an empty #root the way the whole
+# bakes server-rendered markup for '/' into index.html, and for '/en' into
+# en.html, so the first paint does not wait on the JS bundle, and app.html is the
+# empty shell taken before that happens. Every other route mounts onto an empty #root the way the whole
 # app always has; splicing the landing's markup into every address instead
 # would hand each of them a server render that does not match what mounts
 # there, which is a hydration mismatch, not a faster paint.
@@ -119,8 +119,10 @@
 #   img-src     players' photos, served from the public "avatars" bucket of
 #               Supabase Storage. Only photos the profile-photo function let
 #               through are ever written there.
-#   connect-src Supabase REST + Auth (https) and Realtime (wss), and Sentry's
-#               EU ingest host. HSTS is added by Netlify when Force HTTPS is on.
+#   connect-src Supabase REST + Auth (https) and Realtime (wss), Sentry's EU
+#               ingest host, and lichess.org, where the coach reads the games a
+#               player asks to import. HSTS is added by Netlify when Force HTTPS
+#               is on.
 #
 # Cache-Control here is the fallback for the HTML documents most of all. They
 # must be revalidated on every load so a client that kept an old index.html

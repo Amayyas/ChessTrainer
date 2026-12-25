@@ -49,8 +49,9 @@ reviews:
       instructions: >-
         The repository is written in English — code, comments, tests, docs, CI.
         The single exception is copy the player reads: UI strings, error
-        messages and the legal pages are French on purpose, because the
-        audience is French. Flag French anywhere else, and never flag it there.
+        messages, legal pages and emails, written in French and in American
+        English side by side. Flag French anywhere else, and flag a string that
+        exists in one language only; never flag the French half of a pair.
     - path: 'src/engine/**'
       instructions: >-
         The header of src/engine/levels.ts records how each Elo figure was

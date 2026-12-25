@@ -5,8 +5,8 @@ game modes, the global state and the data model.
 
 > **Read this first.** ChessTrainer is written in functional TypeScript, not in an
 > object-oriented style: the codebase holds **exactly one domain class**,
-> `StockfishEngine`, beside the two error boundaries, which React can only
-> write as classes. Everything else is built from _interfaces_ (type contracts),
+> `StockfishEngine`, beside a small error class and the two error boundaries,
+> which React can only write as classes. Everything else is built from _interfaces_ (type contracts),
 > React _hooks_ (functions that own state and expose an API) and Zustand
 > _stores_.
 >
@@ -47,9 +47,9 @@ classDiagram
         +configureLevel(level) Promise
         +dispose() void
         -applyLevel() void
-        -ensureDownloaded() Promise
         -boot(generation) Promise
         -ensureWorker() Worker
+        -recycleWorker() void
         -send(command) void
     }
 
@@ -98,6 +98,11 @@ classDiagram
         +number maxDelayMs
     }
 
+    class weakening {
+        <<pure module>>
+        +pickCandidate(candidates, temperature) Candidate
+    }
+
     class useStockfish {
         <<hook>>
         +boolean isReady
@@ -108,6 +113,18 @@ classDiagram
         +configureLevel(level) Promise
     }
 
+    class useOpponent {
+        <<hook>>
+        +boolean isReady
+        +boolean hasFailed
+        +boolean isThinking
+        +boolean isStalled
+        +retry() void
+        +reset() void
+    }
+
+    useOpponent *-- useStockfish : searches at the level's depth
+    useOpponent ..> weakening : draws the move below the engine's floor
     useStockfish *-- StockfishEngine : owns and disposes
     StockfishEngine o-- Worker : creates on demand, once the wasm is downloaded
     StockfishEngine ..> uci : delegates parsing
@@ -116,15 +133,18 @@ classDiagram
     StockfishEngine ..> EngineLevel : applies calibration
 ```
 
-The class holds almost no decision logic: the reasoning lives in `uci`, pure and
-tested on its own.
+The class holds almost no decision logic: the reasoning lives in `uci` and
+`weakening`, pure and tested on their own. `useOpponent` is the engine as a player,
+shared by the battle and the coach: it waits a human-looking moment, plays, and
+gives up out loud after `MAX_ENGINE_FAILURES` searches without a move.
 
 ---
 
 ## 2. Game modes
 
-Each mode is a hook composed of smaller pieces. `useBattleGame` is the most
-telling one: it aggregates a chess game, a clock and the engine. Note that the
+Each mode is a hook composed of smaller pieces; what the modes do, and their rules,
+is in [modes](modes.md). `useBattleGame` is the most telling one: it aggregates a
+chess game, a clock and the engine. Note that the
 Piece Hunt uses **neither chess.js nor the engine** — its board has no king and
 its rules are not those of chess, hence a dedicated movement module.
 
@@ -156,9 +176,11 @@ classDiagram
         +number blackMs
         +Color active
         +Color flagged
-        +start(color) void
+        +start(color, times) void
         +stop() void
         +press(mover) void
+        +expired(mover) boolean
+        +times() ClockTimes
         +reset() void
     }
 
@@ -168,10 +190,13 @@ classDiagram
         +EngineLevel level
         +Color playerColor
         +boolean isThinking
+        +boolean isEngineStalled
         +BattleResult result
         +start(config) void
+        +continueGame(saved) void
         +playerMove(from, to, promo) boolean
         +resign() void
+        +backToSetup() void
     }
 
     class useOpponent {
@@ -185,17 +210,32 @@ classDiagram
 
     class CoachPageState {
         <<hook>>
+        +CoachMode mode
         +Color playerColor
+        +LevelId levelId
         +Comment comment
         +boolean isHolding
+        +boolean inReplay
+        +OpeningReading opening
+        +Resume resumeFromMistake
         +play(from, to, promo) boolean
         +takeBack() void
         +playOn() void
     }
 
+    class openings {
+        <<pure module>>
+        +readOpening(moves) OpeningReading
+    }
+
+    class collectMistakes {
+        <<pure module>>
+        +collectMistakes(moves, qualities, ...) MistakePuzzle[]
+    }
+
     class commentary {
         <<pure module>>
-        +commentOn(move, quality, analysisAt) Comment
+        +commentOn(move, quality, analysisAt, previous) Comment
     }
 
     class CoachAnalysis {
@@ -205,16 +245,58 @@ classDiagram
         +MoveQuality[] qualities
         +GameSummary summary
         +analysisAt(fen) PositionInsight
+        +hasGivenUpOn(move) boolean
+    }
+
+    class PuzzleRunner {
+        <<hook>>
+        +string fen
+        +MoveFeedback feedback
+        +number errors
+        +number hintLevel
+        +boolean isSolved
+        +attempt(from, to, promo) boolean
+        +revealHint() void
     }
 
     class PuzzleSession {
         <<hook>>
-        +Puzzle current
+        +Puzzle puzzle
         +number index
-        +boolean solved
-        +tryMove(from, to) boolean
-        +hint() void
+        +boolean isSessionOver
         +next() void
+        +restart() void
+    }
+
+    class PracticeSession {
+        <<hook>>
+        +Puzzle puzzle
+        +Difficulty difficulty
+        +next() void
+    }
+
+    class RushSession {
+        <<hook>>
+        +RushPhase phase
+        +number solved
+        +number strikes
+        +number remainingMs
+        +start() void
+    }
+
+    class EndgameSession {
+        <<hook>>
+        +EndgameStatus status
+        +Verdict verdict
+        +playerMove(from, to, promo) boolean
+        +restart() void
+    }
+
+    class MistakeSession {
+        <<hook>>
+        +MistakeStatus status
+        +string answer
+        +attempt(from, to, promo) boolean
     }
 
     class HuntGame {
@@ -226,6 +308,7 @@ classDiagram
         +number timeLeftMs
         +number lives
         +number score
+        +number captures
         +number combo
         +string[] threats
         +start(champion) void
@@ -234,9 +317,11 @@ classDiagram
 
     class board {
         <<pure module>>
-        +attackedSquares(type, sq) string[]
-        +moveTargets(type, sq, board) string[]
-        +spawnEnemy(board, rng) string
+        +attackedSquares(piece, from, occupied) string[]
+        +championMoves(champion, from, enemies) string[]
+        +chooseEnemyMove(from, enemies, champion) string
+        +spawnSquareFor(piece, enemies, champion) string
+        +respawnSquare(enemies, champion) string
     }
 
     class chessjs {
@@ -263,14 +348,19 @@ classDiagram
     CoachPageState *-- useOpponent : composes
     CoachPageState *-- CoachAnalysis : composes
     CoachPageState ..> commentary : explains the last move
+    CoachPageState ..> openings : names the opening
+    CoachPageState ..> collectMistakes : turns mistakes into puzzles
     CoachAnalysis ..> UseChessGame : reads the game
     CoachAnalysis ..> useStockfish : analyses every move
-    PuzzleSession ..> UseChessGame : validates the solution
+    PuzzleSession *-- PuzzleRunner : composes
+    PracticeSession *-- PuzzleRunner : composes
+    RushSession *-- PuzzleRunner : composes
+    PuzzleRunner ..> chessjs : checks each move against the solution
+    EndgameSession *-- UseChessGame : composes
+    EndgameSession ..> useStockfish : plays the other side
+    MistakeSession ..> useStockfish : weighs another answer
     HuntGame ..> board : Piece Hunt rules
 ```
-
-The only mode that depends on neither chess.js nor the engine is the Piece Hunt:
-it is an arcade game, not a game of chess.
 
 The coach runs two workers: its own analysis at full strength, and the opponent
 at the level chosen. They are kept apart so that a level's settings never touch
@@ -280,10 +370,11 @@ a grade. The second is loaded once the first is ready, from the cache.
 
 ## 3. Global state
 
-Two Zustand stores hold the only genuinely global state that crosses modes. A
-third, `useBoardStore`, keeps one device setting — hatched or plain dark
-squares — and is left out of the diagram, as are the two stores of
-`savedGames.ts`, one unfinished game each for the battle and the coach.
+Two Zustand stores hold the only genuinely global state that crosses modes. Left
+out of the diagram are the stores that only keep something on the device:
+`useBoardStore`, hatched or plain dark squares; `useEditionStore`, the day or
+evening edition; and the two of `savedGames.ts`, one unfinished game each for the
+battle and the coach.
 `useProgressionSync` bridges the local progression and the account: it pulls the server snapshot on
 sign-in, then writes changes back.
 
@@ -308,6 +399,7 @@ classDiagram
         +number xp
         +ProgressionStats stats
         +DailyCounters daily
+        +AccuracyEntry[] accuracyHistory
         +Activity[] activities
         +string[] unlockedBadges
         +string[] pendingBadges
@@ -320,6 +412,7 @@ classDiagram
         +recordHunt(input) void
         +recordCoachAnalysis(input) void
         +unlockBadges(ids) void
+        +acknowledgeBadges() void
         +setHuntScores(update) void
         +setPuzzleProgress(update) void
         +hydrate(snapshot) void
@@ -358,6 +451,21 @@ classDiagram
         +string[] unlockedBadges
         +Scoreboard huntScores
         +PuzzleProgress puzzleProgress
+        +AccuracyEntry[] accuracyHistory
+        +DailyCounters daily
+        +Activity[] activities
+    }
+
+    class PuzzleProgress {
+        <<interface>>
+        +number streak
+        +number bestStreak
+        +number totalSolved
+        +string[] seenPuzzleIds
+        +object dailySeries
+        +RushRun[] rushRuns
+        +string[] endgamesMastered
+        +MistakePuzzle[] mistakes
     }
 
     class AuthStore {
@@ -365,13 +473,22 @@ classDiagram
         +boolean isReady
         +Session session
         +Profile profile
-        +string error
+        +number departures
+        +boolean isRecovering
+        +AuthError error
         +initialise() Function
         +signUp(input) Promise
         +signIn(input) Promise
         +signInWithGoogle() Promise
         +signOut() Promise
+        +requestPasswordReset(email) Promise
+        +updatePassword(password) Promise
         +updateProfile(patch) Promise
+        +checkUsername(name) Promise
+        +setPhoto(jpeg) Promise
+        +removePhoto() Promise
+        +reportPhoto(target) Promise
+        +deleteAccount() Promise
     }
 
     class Profile {
@@ -379,6 +496,7 @@ classDiagram
         +string id
         +string username
         +AvatarPiece avatar_piece
+        +string photo_path
         +string created_at
     }
 
@@ -395,9 +513,12 @@ classDiagram
         +rowToSnapshot(row) ProgressionSnapshot
         +snapshotToRow(id, snap) ProgressionRow
         +snapshotKey(snap) string
+        +syncFingerprint(snap) string
+        +rowFingerprint(row) string
     }
 
     ProgressionStore *-- ProgressionStats : contains
+    ProgressionStore *-- PuzzleProgress : contains
     ProgressionStore o-- Activity : recent feed
     ProgressionStore ..> ProgressionSnapshot : exposes and hydrates
     AuthStore o-- Profile : signed-in profile
@@ -408,7 +529,13 @@ classDiagram
 ```
 
 Converting between the store and the server row is isolated in a pure module, so
-it is testable without a network.
+it is testable without a network. It treats the row as untrusted, since any client
+can write its own: a field of the wrong shape is dropped, and every list is cut to
+its cap. What is kept from the server and what is merged is in
+[modes](modes.md#what-follows-the-account).
+
+Every store is persisted under a `chesstrainer.` key with a version. Changing the
+shape of one means raising its version and reading the old shape in `migrate`.
 
 ---
 
@@ -418,10 +545,11 @@ Every table is protected by Row Level Security. A SQL trigger creates the profil
 on sign-up, so an account can never exist without one.
 
 `progression` carries the whole of a player's personal progress, including the
-hunt board and the puzzle streak as JSON documents. Those two used to sit in
-localStorage keys of their own, which tied them to the browser rather than to
+hunt board and everything about puzzles as JSON documents. Those two used to sit
+in localStorage keys of their own, which tied them to the browser rather than to
 the player; riding the progression row means they follow the account, under the
-same ownership rules as everything else. A `puzzle_progress` table existed in
+same ownership rules as everything else. The row has a size limit,
+`progression_size_bounded`, since its owner's client writes it whole. A `puzzle_progress` table existed in
 the first data model but no client code ever used it, so it was dropped rather
 than left as a second home for the same thing.
 
@@ -441,7 +569,38 @@ classDiagram
         +uuid id
         +string username
         +AvatarPiece avatar_piece
+        +string photo_path
         +timestamptz created_at
+    }
+
+    class hunt_rounds {
+        <<table>>
+        +uuid id
+        +uuid user_id
+        +timestamptz started_at
+        +timestamptz submitted_at
+    }
+
+    class photo_attempts {
+        <<table>>
+        +uuid user_id
+        +timestamptz attempted_at
+    }
+
+    class photo_reports {
+        <<table>>
+        +string photo_path
+        +uuid reporter
+        +uuid target
+        +timestamptz reported_at
+    }
+
+    class hidden_photos {
+        <<table>>
+        +uuid user_id
+        +string photo_path
+        +timestamptz hidden_at
+        +timestamptz released_at
     }
 
     class scores {
@@ -462,13 +621,22 @@ classDiagram
         +text[] unlocked_badges
         +jsonb hunt_scores
         +jsonb puzzle_progress
+        +jsonb accuracy_history
+        +jsonb daily_counters
+        +jsonb activity_feed
         +timestamptz updated_at
     }
 
     auth_users "1" --> "1" profiles : trigger handle_new_user
     profiles "1" --> "0..*" scores : publishes
     profiles "1" --> "0..1" progression : syncs
+    profiles "1" --> "0..*" hunt_rounds : opens
+    profiles "1" --> "0..*" photo_attempts : sends
+    profiles "1" --> "0..*" photo_reports : files and receives
 ```
+
+`hidden_photos` has no link to a player on purpose: it outlives a deleted account,
+as the only pointer to a photo still to be reviewed.
 
 The worldwide leaderboard reads `scores` through the `leaderboard()` function,
 which keeps each player's best row before cutting the table to ten, so no
@@ -483,7 +651,8 @@ dropped in `20261120120000_drop_achievements.sql`.
 | Table                      | Read                                     | Write                                                                 |
 | -------------------------- | ---------------------------------------- | --------------------------------------------------------------------- |
 | `profiles`                 | public — the leaderboard shows usernames | owner, **columns `username` and `avatar_piece` only**                 |
-| `scores`                   | public — worldwide leaderboard           | insert under one's own id; **no update, no delete**                   |
+| `scores`                   | public — worldwide leaderboard           | nobody — only through `submit_hunt_score()`                           |
+| `hunt_rounds`              | nobody                                   | nobody — only through `start_hunt_round()` and `submit_hunt_score()`  |
 | `progression`              | **private** to its owner                 | owner only                                                            |
 | `photo_*`, `hidden_photos` | nobody                                   | nobody — only through `report_photo()` and the profile-photo function |
 
@@ -510,9 +679,12 @@ score misleads everyone. The client can no longer insert into `scores` at all:
 the privilege is revoked and the only way in is `submit_hunt_score()`, a
 `SECURITY DEFINER` function that takes the author from the session — never from
 its arguments — and refuses what the rules cannot produce. Every point comes
-from a capture, and no capture exceeds the queen's 90 at the ×4 combo cap, so a
-round is rejected when `score > captures × 360`. Captures are capped per round,
-and submissions per hour, so the table cannot be flooded either.
+from a capture, and no capture is worth more than the queen at the combo cap
+(`max_points_per_capture()`), so a higher total is refused. The round has to have
+been opened on the server first, by `start_hunt_round()`: that gives the server a
+clock of its own, and a score is refused when it is filed faster than a round can be
+played or with more captures than the time allows. One opening yields one score, and
+both openings and scores are limited per hour, so the table cannot be flooded either.
 
 This does not make the game unforgeable — the round is played client-side, so
 the server has no independent account of it, and a determined player can still
@@ -525,6 +697,7 @@ player inside their own rows, so nobody can touch **another** account, and the `
 off the table the leaderboard joins. Beyond that, inflating one's own dashboard
 cheats only oneself, and guarding it would cost the same machinery for none of
 the benefit.
+
 ---
 
 ## Reading the relationships
