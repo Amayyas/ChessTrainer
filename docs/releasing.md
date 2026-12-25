@@ -109,14 +109,16 @@ the sitemap and each page it lists, `robots.txt`, `llms.txt`, the `/.well-known/
 404, the cache headers on fingerprinted assets, and that the
 Content-Security-Policy is served enforced and identical, character for
 character, to the one `netlify.toml` declares — on the page and on the engine's
-worker.
+worker. That is the `netlify.toml` of the checkout it runs from: run it from the
+release's tag, since `main` may already declare headers that are not live yet.
 
 The same script runs every six hours as the
 [Site check](../.github/workflows/site-check.yml) workflow, which catches what no
 deploy causes: a setting changed in the Netlify UI, a certificate, the domain.
-A Site check that goes red right after a merge to `main` is usually not an
-incident: production is still on the previous release, and the check already
-expects what the next one ships.
+It checks production with the code of the latest release's tag, so a merge to
+`main` cannot turn it red. Red means that production is not serving the latest
+release as it was written: look at once. The one harmless case is a run that
+falls in the few minutes between a release and the end of its deploy.
 
 ## When the release build fails
 

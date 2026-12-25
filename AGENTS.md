@@ -66,6 +66,7 @@ mode with no further setup.
 | `npm run test:rls`           | Row-level security tests against Postgres. `npm run db:test` starts one; both need Docker.                                                 |
 | `npm run test:e2e`           | Playwright smoke tests against `dist/`. Build first, in guest mode as CI does: `VITE_SUPABASE_URL= VITE_SUPABASE_ANON_KEY= npm run build`. |
 | `npm run size`               | Bundle size budget against `dist/`.                                                                                                        |
+| `npm run db:backup`          | Backs up production to a file on this machine, checked by restoring it (Docker). See [docs/backups.md](docs/backups.md).                   |
 | `npm run db:types`           | Regenerates `src/lib/database.types.ts` from the migrations (Docker).                                                                      |
 | `npm run lint:fix`, `format` | ESLint `--fix` and Prettier over the repository.                                                                                           |
 

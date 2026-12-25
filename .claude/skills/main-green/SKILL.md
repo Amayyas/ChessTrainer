@@ -78,8 +78,9 @@ A red **CodeQL** is a security finding on code already on main. A red
 frontend; check the Supabase dashboard, and note it is a separate problem from
 whether the code is sound. A red **Site check** is the live site, which is the
 last release, not main: main can be green while production serves something
-older, since only merging a release PR deploys. Read the failing check's name in
-the run log before blaming the last merge.
+older, since only merging a release PR deploys. It is checked against the latest
+release's tag, so an unreleased merge is never the cause: read the failing
+check's name in the run log.
 
 ## 5. Confirm, then answer
 
