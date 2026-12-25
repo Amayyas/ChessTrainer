@@ -51,8 +51,10 @@ than `!!` for the best move, because annotators keep `!!` for a brilliant move
 and the engine's first choice is often a quiet one; and a doubled tick for
 "très bon" beside the single one for "bon coup", as `??` doubles `?`. The signs that find fault are set in
 the rubric red, the rest in ink — see the [design system](design-system.md).
-`MOVE_QUALITY` holds the labels, their plurals and their tone; the plurals are
-written out rather than derived, because adding an "s" yields "Meilleur coups".
+`MOVE_QUALITY` holds the French labels, their plurals and their tone, and
+[`gradeText.ts`](../src/utils/gradeText.ts) the English ones: best move, excellent,
+very good, good, inaccuracy, mistake, blunder. The plurals are written out rather
+than derived, because adding an "s" yields "Meilleur coups".
 
 **★ is identified, never inferred.** A loss of zero does not mean the engine's
 move was played: losses are clamped at zero, so a different move whose position
@@ -121,6 +123,11 @@ half-analysed game must not feed the player's statistics.
 When a complete review is of a battle game, the player's accuracy feeds
 `battleAccuracy` and the accuracy history in the progression store.
 
+Once the game is finished and its summary complete, the player's mistakes and
+blunders are set again as puzzles:
+[`collectMistakes.ts`](../src/features/puzzle/collectMistakes.ts) collects them, and
+[modes](modes.md#puzzles) says how they are played.
+
 ## What the coach says
 
 The grade says how much a move cost; the sentence beside it says why.
@@ -129,14 +136,16 @@ engine's own lines, already in the cache, and returns a code that the page puts
 into the reader's language. No generative model is involved. The first reason
 that holds is the one given:
 
-1. a mate delivered, allowed or missed;
-2. material: the pieces that change hands in the line the engine expects, read
+1. a mate: delivered, allowed, hurried, missed or slowed;
+2. a promotion: made, allowed or missed;
+3. material: the pieces that change hands in the line the engine expects, read
    where the exchange settles, and only the part the best move would not have
-   lost as well;
-3. a theme, from [`strategy.ts`](../src/features/coach/strategy.ts): castling
+   lost as well. Taking back completes a trade, and is said as one;
+4. a theme, from [`strategy.ts`](../src/features/coach/strategy.ts): castling
    thrown away, a piece brought out, a pawn in the center, a passed pawn, a rook
-   on an open file;
-4. otherwise nothing concrete, and a sentence that claims no more than the grade.
+   on an open file — or, for a fault, the one the best move had instead;
+5. for a fault, an advantage lost or handed over (`EDGE_CP`, `SWING_CP`);
+6. otherwise nothing concrete, and a sentence that claims no more than the grade.
 
 A fault is only named when the best move did not share it. And a theme is only
 kept when it tells poor moves from sound ones:
