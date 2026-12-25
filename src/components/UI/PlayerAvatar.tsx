@@ -13,9 +13,9 @@ interface PlayerAvatarProps {
 }
 
 /**
- * A player as the paper shows them: their photo, printed like a press
- * portrait — square, in greys, framed by a hairline — or their piece when
- * they have none. Decorative in both cases: the name is always beside it.
+ * A player as the paper shows them: their photo, square, in its own colours
+ * and framed by a hairline, or their piece when they have none. Decorative in
+ * both cases: the name is always beside it.
  *
  * The piece also stands in when the photo fails to load, for instance in the
  * moment between a photo being taken down and a page that still names it
@@ -38,7 +38,7 @@ export default function PlayerAvatar({
         loading="lazy"
         decoding="async"
         onError={() => setFailedUrl(url)}
-        className={cn('shrink-0 border border-ink object-cover grayscale', className)}
+        className={cn('shrink-0 border border-ink object-cover', className)}
       />
     )
   }

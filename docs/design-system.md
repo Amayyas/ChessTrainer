@@ -99,6 +99,9 @@ Every page is set the way the profile is, from shared pieces rather than by hand
   otherwise. It is decoration, hidden from assistive tech, so the words beside it
   say its state too; what is said nowhere else, a rank for instance, is not a
   `Seal`.
+- A player's photo keeps its own colours, square and framed by a hairline. It is
+  the one thing on a page the palette does not decide: a face in grey, at the
+  size a list gives it, is nobody in particular.
 
 ## Icons and notation
 
