@@ -78,9 +78,21 @@ export const XP_REWARDS = {
    * one lucky round outweigh every other mode — which a per-point reward did.
    */
   huntXpCap: 60,
+  /** Each puzzle solved in a Rush run, and the most a run can be worth. */
+  rushPerPuzzle: 3,
+  rushXpCap: 60,
+  /** Mastering an endgame, once each. */
+  endgameMastered: 40,
+  /** Getting one of your own mistakes right at its review. */
+  mistakeSolved: 10,
   /** Reviewing a finished game in the coach. */
   coachGameAnalysed: 25,
 } as const
+
+/** XP for a Rush run, from the puzzles it solved. */
+export function rushXp(solved: number): number {
+  return Math.min(solved * XP_REWARDS.rushPerPuzzle, XP_REWARDS.rushXpCap)
+}
 
 /** XP for a hunt round, from its score. */
 export function huntXp(score: number): number {

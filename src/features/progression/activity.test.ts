@@ -46,6 +46,10 @@ describe('sayActivity', () => {
       ),
       fr.puzzle,
       fr.flawlessPuzzle,
+      fr.rush(1),
+      fr.rush(11),
+      fr.endgame,
+      fr.mistake,
       fr.coach,
     ]
     for (const line of lines) {
@@ -54,6 +58,11 @@ describe('sayActivity', () => {
       expect(english).not.toBe(line)
       expect(frenchInText(english)).toEqual([])
     }
+  })
+
+  it('counts the puzzles of a Rush run in either language', () => {
+    expect(sayActivity('Rush terminé : 1 puzzle', 'en')).toBe('Rush over: 1 puzzle')
+    expect(sayActivity('Rush terminé : 11 puzzles', 'en')).toBe('Rush over: 11 puzzles')
   })
 
   it('shows a line it does not know as it was stored', () => {

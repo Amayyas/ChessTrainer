@@ -1,6 +1,7 @@
 import { act, renderHook } from '@testing-library/react'
 import { Chess } from 'chess.js'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { XP_REWARDS } from '@/features/progression/levels'
 import type { Analysis } from '@/engine/stockfishEngine'
 import type { Endgame } from '@/features/puzzle/endgames'
 import {
@@ -104,6 +105,7 @@ describe('useEndgameSession', () => {
     play(session, 'a1a8')
     expect(session.current.status).toBe('won')
     expect(mastered()).toEqual(['mat-un'])
+    expect(useProgressionStore.getState().xp).toBe(XP_REWARDS.endgameMastered)
   })
 
   it('loses a mate to stalemate, and says so', () => {

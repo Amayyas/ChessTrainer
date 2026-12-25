@@ -1,5 +1,5 @@
 import { beforeEach, describe, expect, it } from 'vitest'
-import { XP_REWARDS, huntXp } from '@/features/progression/levels'
+import { XP_REWARDS, huntXp, rushXp } from '@/features/progression/levels'
 import { emptyCounters } from '@/features/progression/challenges'
 import { EMPTY_PROGRESS, dayKey } from '@/features/puzzle/progress'
 import { EMPTY_STATS, useProgressionStore } from '@/store/useProgressionStore'
@@ -176,6 +176,66 @@ describe('useProgressionStore', () => {
     store().acknowledgeBadges()
     expect(store().pendingBadges).toEqual([])
     expect(store().unlockedBadges).toEqual(['first-mate'])
+  })
+})
+
+describe('the puzzle mode beyond the series', () => {
+  beforeEach(() => {
+    window.localStorage.clear()
+    store().reset()
+  })
+
+  it('ranks a Rush run and pays it by the puzzle', () => {
+    const run = { score: 11, at: '2026-12-25T10:00:00.000Z' }
+    store().recordRush(run)
+    expect(store().puzzleProgress.rushRuns).toEqual([run])
+    expect(store().xp).toBe(rushXp(11))
+    expect(store().activities[0]).toMatchObject({
+      kind: 'puzzle',
+      label: 'Rush terminé : 11 puzzles',
+      xp: rushXp(11),
+    })
+  })
+
+  it('leaves no trace of a run that solved nothing', () => {
+    store().recordRush({ score: 0, at: '2026-12-25T10:00:00.000Z' })
+    expect(store().puzzleProgress.rushRuns).toEqual([])
+    expect(store().activities).toEqual([])
+  })
+
+  it('pays an endgame the first time it is mastered, and never again', () => {
+    store().recordEndgame('lucena')
+    store().recordEndgame('lucena')
+    expect(store().puzzleProgress.endgamesMastered).toEqual(['lucena'])
+    expect(store().xp).toBe(XP_REWARDS.endgameMastered)
+    expect(store().activities).toHaveLength(1)
+  })
+
+  it('pays a mistake got right, and only reschedules one missed', () => {
+    const mistake = {
+      id: 'm1',
+      fen: '7k/8/6K1/8/8/8/8/Q7 w - - 0 1',
+      best: 'a1a8',
+      bestEval: { cp: 300, mate: null },
+      played: 'Qa2',
+      createdAt: '2026-12-20T10:00:00.000Z',
+      due: '2026-12-25',
+      streak: 0,
+    }
+    store().setPuzzleProgress((progress) => ({ ...progress, mistakes: [mistake] }))
+    store().recordMistakeReview({ id: 'm1', solved: false, day: '2026-12-25' })
+    expect(store().xp).toBe(0)
+    expect(store().activities).toEqual([])
+    expect(store().puzzleProgress.mistakes[0]?.due).toBe('2026-12-26')
+
+    store().recordMistakeReview({ id: 'm1', solved: true, day: '2026-12-26' })
+    expect(store().xp).toBe(XP_REWARDS.mistakeSolved)
+    expect(store().puzzleProgress.mistakes[0]?.streak).toBe(1)
+
+    // Already reviewed, as when another device did it first: not due any more.
+    store().recordMistakeReview({ id: 'm1', solved: true, day: '2026-12-26' })
+    expect(store().xp).toBe(XP_REWARDS.mistakeSolved)
+    expect(store().puzzleProgress.mistakes[0]?.streak).toBe(1)
   })
 })
 

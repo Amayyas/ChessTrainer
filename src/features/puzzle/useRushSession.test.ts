@@ -1,5 +1,6 @@
 import { act, renderHook } from '@testing-library/react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { rushXp } from '@/features/progression/levels'
 import { PUZZLES } from '@/features/puzzle/puzzles'
 import { RUSH_DURATION_MS, RUSH_MAX_STRIKES } from '@/features/puzzle/rushSet'
 import type { Puzzle } from '@/features/puzzle/types'
@@ -128,17 +129,18 @@ describe('useRushSession', () => {
     expect(session.current.ranking.map((run) => run.score)).toEqual([2, 2, 1])
   })
 
-  it('ranks nothing for a run that solved nothing, and pays no XP for any', () => {
+  it('ranks and pays nothing for a run that solved nothing, and marks no puzzle seen', () => {
     const session = render()
     act(() => session.current.start())
     act(() => vi.advanceTimersByTime(RUSH_DURATION_MS))
     expect(session.current.ranking).toEqual([])
+    expect(useProgressionStore.getState().xp).toBe(0)
 
     act(() => session.current.start())
     solve(session)
     act(() => vi.advanceTimersByTime(RUSH_DURATION_MS))
     const progression = useProgressionStore.getState()
-    expect(progression.xp).toBe(0)
+    expect(progression.xp).toBe(rushXp(1))
     expect(progression.puzzleProgress.seenPuzzleIds).toEqual([])
   })
 })

@@ -5,6 +5,7 @@ import {
   XP_REWARDS,
   huntXp,
   levelFromXp,
+  rushXp,
   totalXpForLevel,
   xpForNextLevel,
 } from '@/features/progression/levels'
@@ -58,6 +59,14 @@ describe('a win', () => {
     const pay = ENGINE_LEVELS.map(({ id }) => XP_REWARDS.battleWin[id])
     expect(pay[0]).toBeGreaterThan(XP_REWARDS.battleDraw)
     for (let i = 1; i < pay.length; i += 1) expect(pay[i]).toBeGreaterThan(pay[i - 1]!)
+  })
+})
+
+describe('rushXp', () => {
+  it('pays each puzzle, up to a cap', () => {
+    expect(rushXp(0)).toBe(0)
+    expect(rushXp(11)).toBe(33)
+    expect(rushXp(50)).toBe(60)
   })
 })
 
