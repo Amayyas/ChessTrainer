@@ -1,8 +1,16 @@
 import { render, screen, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { MemoryRouter } from 'react-router-dom'
-import { describe, expect, it } from 'vitest'
+import { beforeEach, describe, expect, it, vi } from 'vitest'
 import LeaderboardPage from '@/features/leaderboard/LeaderboardPage'
+import type { LeaderboardRow } from '@/features/leaderboard/useLeaderboard'
+
+const board = vi.hoisted(() => ({ rows: [] as LeaderboardRow[], isLoading: false, failed: false }))
+vi.mock('@/features/leaderboard/useLeaderboard', () => ({ useLeaderboard: () => board }))
+
+beforeEach(() => {
+  board.rows = []
+})
 
 /**
  * The filters were a div of buttons with aria-pressed. Announced correctly and
@@ -72,5 +80,29 @@ describe('LeaderboardPage filters', () => {
     expect(first).toHaveAttribute('aria-checked', 'true')
     await userEvent.click(first)
     expect(first).toHaveAttribute('aria-checked', 'true')
+  })
+})
+
+describe('LeaderboardPage ranks', () => {
+  it('says each rank, whatever its square looks like', () => {
+    // The badges' seals are decoration, hidden from assistive tech because the
+    // words beside them say the same. A rank is said nowhere else in its row.
+    board.rows = ['Ada', 'Bo', 'Cy', 'Di'].map((username, index) => ({
+      id: index,
+      userId: username,
+      username,
+      avatarPiece: 'n',
+      photoPath: null,
+      piece: 'q',
+      score: 100 - index,
+      captures: 5,
+      playedAt: '2026-12-20T18:00:00.000Z',
+    }))
+    renderPage()
+    const ranks = screen
+      .getAllByRole('listitem')
+      .map((row, index) => within(row).getByText(String(index + 1)))
+    expect(ranks).toHaveLength(board.rows.length)
+    for (const rank of ranks) expect(rank.closest('[aria-hidden="true"]')).toBeNull()
   })
 })
