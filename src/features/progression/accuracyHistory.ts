@@ -74,6 +74,16 @@ export function mergeHistories(
 /** Games on each side of the trend. */
 export const TREND_WINDOW = 5
 
+/** The mean accuracy of the last games, `TREND_WINDOW` at most; null before any. */
+export function recentAccuracy(
+  history: readonly AccuracyEntry[],
+): { mean: number; games: number } | null {
+  const last = history.slice(0, TREND_WINDOW)
+  if (last.length === 0) return null
+  const sum = last.reduce((total, entry) => total + entry.accuracy, 0)
+  return { mean: Math.round(sum / last.length), games: last.length }
+}
+
 /**
  * The mean of the last `size` games against the mean of the `size` before them.
  * Null until there are two full windows: a trend drawn from one game and its

@@ -35,7 +35,6 @@ function numbers(locale: Locale, options: Intl.NumberFormatOptions): Intl.Number
 }
 
 const ONE_DECIMAL = { minimumFractionDigits: 1, maximumFractionDigits: 1 }
-const WHOLE = { maximumFractionDigits: 0 }
 const WHOLE_PERCENT = { style: 'percent', maximumFractionDigits: 0 } as const
 
 /**
@@ -49,14 +48,6 @@ const WHOLE_PERCENT = { style: 'percent', maximumFractionDigits: 0 } as const
 export function formatSigned(value: number, locale: Locale): string {
   const format = numbers(locale, ONE_DECIMAL)
   const magnitude = Math.round(Math.abs(value) * 10) / 10
-  if (magnitude === 0) return format.format(0)
-  return `${value > 0 ? '+' : MINUS}${format.format(magnitude)}`
-}
-
-/** A signed whole number: `+3`, `−3`, and `0` with no sign. */
-export function formatSignedWhole(value: number, locale: Locale): string {
-  const format = numbers(locale, WHOLE)
-  const magnitude = Math.round(Math.abs(value))
   if (magnitude === 0) return format.format(0)
   return `${value > 0 ? '+' : MINUS}${format.format(magnitude)}`
 }

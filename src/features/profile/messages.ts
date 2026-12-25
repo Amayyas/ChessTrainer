@@ -1,13 +1,14 @@
 import { defineMessages } from '@/i18n/locale'
 import type { DeleteError } from '@/store/useAuthStore'
 
-/** The profile page, its account block and its two forms, in each language. */
+/** A count and its noun: French keeps zero in the singular, English does not. */
+const inFrench = (count: number, noun: string) => `${count} ${noun}${count > 1 ? 's' : ''}`
+const inEnglish = (count: number, noun: string) => `${count} ${noun}${count === 1 ? '' : 's'}`
+
+/** The profile, the settings and their forms, in each language. */
 export const PROFILE_MESSAGES = defineMessages({
   fr: {
     title: 'Profil',
-    subtitle: 'Votre progression, vos statistiques et vos badges.',
-    level: (level: number) => `Niveau ${level}`,
-    account: 'Compte',
     noServer:
       "Aucun serveur n'est configuré : vous jouez en invité et votre progression reste sur cet appareil.",
     loading: 'Chargement de votre compte…',
@@ -39,20 +40,38 @@ export const PROFILE_MESSAGES = defineMessages({
     register: 'Créer un compte',
     login: 'Se connecter',
     progression: 'Progression',
-    totalXp: (xp: number) => `${xp} XP au total`,
+    totalXp: (xp: number) => `${xp} XP au total.`,
+    toNextLevel: (xp: number, next: number) => `Encore ${xp} XP avant le niveau ${next}.`,
     figures: {
-      gamesPlayed: 'Parties jouées',
-      wins: 'Victoires',
-      accuracy: 'Précision moyenne',
-      puzzlesSolved: 'Puzzles résolus',
-      bestStreak: 'Meilleure série',
-      huntBest: 'Record Chasse',
+      heading: 'Vos chiffres par mode',
+      wins: (count: number) => inFrench(count, 'victoire'),
+      games: (count: number) => inFrench(count, 'partie'),
+      gamesWon: (count: number, share: string) => `${inFrench(count, 'partie')}, ${share} gagnées`,
+      accuracy: (accuracy: string) => `${accuracy} de précision`,
+      reviewed: (count: number) =>
+        `${inFrench(count, 'partie')} ${count > 1 ? 'analysées' : 'analysée'}`,
+      solved: (count: number) => `${count} ${count > 1 ? 'résolus' : 'résolu'}`,
+      bestStreak: (days: number) => `Meilleure série : ${inFrench(days, 'jour')}`,
+      best: (score: number) => `Record : ${score}`,
+      captures: (count: number) =>
+        `${inFrench(count, 'pièce')} ${count > 1 ? 'capturées' : 'capturée'}`,
     },
-    days: (days: number) => `${days} j`,
-    badges: 'Badges',
-    unlockedCount: (unlocked: number, total: number) => `${unlocked} sur ${total} débloqués`,
-    unlocked: 'Débloqué',
-    locked: 'Verrouillé',
+    settings: {
+      title: 'Réglages',
+      back: 'Retour au profil',
+      identity: 'Identité',
+      identityNote: 'Ce que les autres joueurs voient au classement.',
+      display: 'Affichage',
+      displayNote: 'Gardé sur cet appareil.',
+      squares: 'Cases noires',
+      squaresHatched: 'Hachurées',
+      squaresPlain: 'Unies',
+      language: 'Langue',
+      session: 'Session',
+      sessionNote: 'Votre progression reste enregistrée dans votre compte.',
+      deletion: 'Suppression',
+      deletionNote: 'Efface le compte, les scores, la progression et les badges.',
+    },
     username: {
       label: 'Pseudo',
       save: 'Enregistrer',
@@ -71,9 +90,6 @@ export const PROFILE_MESSAGES = defineMessages({
   },
   en: {
     title: 'Profile',
-    subtitle: 'Your progress, your statistics and your badges.',
-    level: (level: number) => `Level ${level}`,
-    account: 'Account',
     noServer:
       'No server is set up: you are playing as a guest and your progress stays on this device.',
     loading: 'Loading your account…',
@@ -102,20 +118,36 @@ export const PROFILE_MESSAGES = defineMessages({
     register: 'Create an account',
     login: 'Sign in',
     progression: 'Progress',
-    totalXp: (xp: number) => `${xp} XP in total`,
+    totalXp: (xp: number) => `${xp} XP in total.`,
+    toNextLevel: (xp: number, next: number) => `${xp} XP to go before level ${next}.`,
     figures: {
-      gamesPlayed: 'Games played',
-      wins: 'Wins',
-      accuracy: 'Average accuracy',
-      puzzlesSolved: 'Puzzles solved',
-      bestStreak: 'Best streak',
-      huntBest: 'Hunt best',
+      heading: 'Your figures by mode',
+      wins: (count: number) => inEnglish(count, 'win'),
+      games: (count: number) => inEnglish(count, 'game'),
+      gamesWon: (count: number, share: string) => `${inEnglish(count, 'game')}, ${share} won`,
+      accuracy: (accuracy: string) => `${accuracy} accuracy`,
+      reviewed: (count: number) => `${inEnglish(count, 'game')} reviewed`,
+      solved: (count: number) => `${count} solved`,
+      bestStreak: (days: number) => `Best streak: ${inEnglish(days, 'day')}`,
+      best: (score: number) => `Best: ${score}`,
+      captures: (count: number) => `${inEnglish(count, 'piece')} captured`,
     },
-    days: (days: number) => `${days} d`,
-    badges: 'Badges',
-    unlockedCount: (unlocked: number, total: number) => `${unlocked} of ${total} unlocked`,
-    unlocked: 'Unlocked',
-    locked: 'Locked',
+    settings: {
+      title: 'Settings',
+      back: 'Back to the profile',
+      identity: 'Identity',
+      identityNote: 'What other players see on the leaderboard.',
+      display: 'Display',
+      displayNote: 'Kept on this device.',
+      squares: 'Dark squares',
+      squaresHatched: 'Hatched',
+      squaresPlain: 'Plain',
+      language: 'Language',
+      session: 'Session',
+      sessionNote: 'Your progress stays saved in your account.',
+      deletion: 'Deletion',
+      deletionNote: 'Erases the account, the scores, the progress and the badges.',
+    },
     username: {
       label: 'Username',
       save: 'Save',

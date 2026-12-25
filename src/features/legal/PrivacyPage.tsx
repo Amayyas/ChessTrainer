@@ -93,8 +93,8 @@ function French() {
           Une photo acceptée est publique, comme votre pseudo. Les autres joueurs peuvent la
           signaler : après plusieurs signalements, elle est masquée et conservée le temps d'une
           vérification par l'éditeur du site, puis rétablie ou supprimée — y compris si vous
-          supprimez votre compte entre-temps. Vous pouvez la retirer à tout moment depuis votre
-          profil.
+          supprimez votre compte entre-temps. Vous pouvez la retirer à tout moment depuis vos
+          réglages.
         </p>
       </Section>
 
@@ -191,9 +191,9 @@ function French() {
 
       <Section title="Vos droits">
         <p>
-          Vous pouvez <strong>supprimer votre compte à tout moment</strong> depuis votre{' '}
-          <Link to={PATHS.fr.profile} className={INLINE_LINK}>
-            page de profil
+          Vous pouvez <strong>supprimer votre compte à tout moment</strong> depuis vos{' '}
+          <Link to={PATHS.fr.settings} className={INLINE_LINK}>
+            réglages
           </Link>
           . La suppression est immédiate et définitive : elle efface le compte, les scores, la
           progression, les badges et la photo, sans étape intermédiaire ni délai de rétractation.
@@ -285,7 +285,7 @@ function English() {
           An accepted photo is public, like your username. Other players can report it: after
           several reports, it is hidden and kept while the site’s publisher reviews it, then
           restored or deleted — even if you delete your account in the meantime. You can remove it
-          at any time from your profile.
+          at any time from your settings.
         </p>
       </Section>
 
@@ -376,8 +376,8 @@ function English() {
       <Section title="Your rights">
         <p>
           You can <strong>delete your account at any time</strong> from your{' '}
-          <Link to={PATHS.en.profile} className={INLINE_LINK}>
-            profile page
+          <Link to={PATHS.en.settings} className={INLINE_LINK}>
+            settings
           </Link>
           . Deletion is immediate and permanent: it erases the account, the scores, the progress,
           the badges and the photo, with no intermediate step and no grace period. Two exceptions: a

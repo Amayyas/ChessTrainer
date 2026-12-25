@@ -42,6 +42,7 @@ const INDEXABLE: Record<RouteKey, boolean> = {
   // Nothing below is worth a search result: they need an account, or a link
   // that arrived by email.
   profile: false,
+  settings: false,
   login: false,
   register: false,
   forgotPassword: false,
@@ -60,6 +61,7 @@ const TITLES: Record<Locale, Record<RouteKey, string>> = {
     legal: `Mentions légales · ${SUFFIX}`,
     privacy: `Politique de confidentialité · ${SUFFIX}`,
     profile: `Profil · ${SUFFIX}`,
+    settings: `Réglages · ${SUFFIX}`,
     login: `Connexion · ${SUFFIX}`,
     register: `Créer un compte · ${SUFFIX}`,
     forgotPassword: `Mot de passe oublié · ${SUFFIX}`,
@@ -76,6 +78,7 @@ const TITLES: Record<Locale, Record<RouteKey, string>> = {
     legal: `Legal notice · ${SUFFIX}`,
     privacy: `Privacy policy · ${SUFFIX}`,
     profile: `Profile · ${SUFFIX}`,
+    settings: `Settings · ${SUFFIX}`,
     login: `Sign in · ${SUFFIX}`,
     register: `Create an account · ${SUFFIX}`,
     forgotPassword: `Forgot your password · ${SUFFIX}`,
