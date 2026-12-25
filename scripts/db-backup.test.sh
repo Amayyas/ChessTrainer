@@ -70,10 +70,12 @@ SQL
 days_ago() { date -v-"$1"d +%Y%m%d%H%M 2>/dev/null || date -d "$1 days ago" +%Y%m%d%H%M; }
 touch -t "$(days_ago 23)" "$BACKUP_DIR/chesstrainer-due.dump" "$BACKUP_DIR/mine.dump"
 touch -t "$(days_ago 22)" "$BACKUP_DIR/chesstrainer-recent.dump"
+touch "$BACKUP_DIR/unverified.killed"
 if SUPABASE_DB_URL=postgres://postgres@nowhere.invalid/x bash scripts/db-backup.sh >"$LOG" 2>&1; then
   fail "a backup of an unreachable database"
 fi
 [ ! -e "$BACKUP_DIR/chesstrainer-due.dump" ] || fail "a backup that failed kept an expired copy"
+[ ! -e "$BACKUP_DIR/unverified.killed" ] || fail "a partial copy was left from an earlier run"
 [ -e "$BACKUP_DIR/chesstrainer-recent.dump" ] || fail "a copy was deleted too early"
 rm "$BACKUP_DIR/chesstrainer-recent.dump"
 
@@ -99,6 +101,23 @@ if SUPABASE_DB_URL=postgres://postgres@/chesstrainer bash scripts/db-backup.sh >
 fi
 grep -q 'No account in' "$LOG" || fail "refused for another reason"
 echo "ok    a backup without a single account is refused"
+
+# `set -m` gives the backup a process group, so that the signal reaches every
+# command it is running, as closing the terminal would. SIGTERM and not SIGINT,
+# which a shell started in the background ignores.
+set -m
+# By "restoring", the partial copy holds the players and so does the container.
+LOG="$BACKUP_DIR/interrupted.log"
+touch "$LOG"
+SUPABASE_DB_URL=$(url "$SOURCE") bash scripts/db-backup.sh >"$LOG" 2>&1 &
+RUN=$!
+set +m
+until grep -q '^restoring' "$LOG" || ! kill -0 "$RUN" 2>/dev/null; do sleep 0.05; done
+kill -TERM -- "-$RUN"
+wait "$RUN" && fail "an interrupted backup reported success"
+[ -z "$(find "$BACKUP_DIR" -name 'unverified.*')" ] || fail "an interrupted backup left a partial copy"
+if docker inspect "$BACKUP_CONTAINER" >/dev/null 2>&1; then fail "an interrupted backup left its database"; fi
+echo "ok    an interrupted backup leaves nothing behind"
 
 # A role held to row-level security sees only some of the rows.
 sql "$SOURCE" <<'SQL'

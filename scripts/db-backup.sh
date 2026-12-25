@@ -31,6 +31,11 @@ mkdir -p "$DIR"
 # early: the next weekly run would find it past the limit.
 find "$DIR" -maxdepth 1 -name 'chesstrainer-*.dump' -mtime +$((KEEP_DAYS - 8)) \
   -exec echo "deleted, it would pass $KEEP_DAYS days within the week:" {} \; -delete
+# Left by a run that was killed outright.
+rm -f "$DIR"/unverified.*
+
+# Before anything is written: on macOS, Ctrl-C at this prompt skips the cleanup.
+ask_password "${DB_URL##*@}"
 
 PARTIAL=$(mktemp "$DIR/unverified.XXXXXX")
 cleanup() {
@@ -38,8 +43,6 @@ cleanup() {
   docker rm -f "$BACKUP_CONTAINER" >/dev/null 2>&1 || true
 }
 trap cleanup EXIT
-
-ask_password "${DB_URL##*@}"
 
 echo "starting a throwaway Postgres"
 backup_pg_up
