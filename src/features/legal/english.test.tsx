@@ -5,6 +5,7 @@ import { MemoryRouter } from 'react-router-dom'
 import { describe, expect, it, vi } from 'vitest'
 import LegalPage from '@/features/legal/LegalPage'
 import PrivacyPage from '@/features/legal/PrivacyPage'
+import { PATHS } from '@/routes'
 import LocaleProvider from '@/i18n/LocaleProvider'
 import { LOCALES, type Locale } from '@/i18n/locale'
 import type { ProgressionSnapshot } from '@/store/useProgressionStore'
@@ -62,6 +63,14 @@ it.each(LOCALES)('names in %s every company that receives player data', (locale)
   for (const processor of ['Supabase', 'OVHcloud', 'OpenAI', 'Sentry']) {
     expect(container).toHaveTextContent(processor)
   }
+})
+
+it.each(LOCALES)('sends a player in %s to the page that deletes an account', (locale) => {
+  renderIn(PrivacyPage, locale)
+  expect(screen.getByRole('link', { name: /^(réglages|settings)$/ })).toHaveAttribute(
+    'href',
+    PATHS[locale].settings,
+  )
 })
 
 it('promises to keep a backup for as long as the script does', () => {
