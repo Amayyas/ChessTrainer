@@ -54,15 +54,7 @@ export default function LanguageSuggestion() {
   const t = SUGGESTION[preferred]
 
   return (
-    // Last in the page and stuck to the foot of the screen, above the bottom
-    // bar below lg. Not above the page: it appears after the first paint, and
-    // pushing the page down then would be a layout shift. Not fixed either: it
-    // would sit over the footer, the language switch included, for good.
-    <aside
-      lang={preferred}
-      aria-label={t.label}
-      className="sticky bottom-16 z-10 border-t border-ink bg-paper lg:bottom-0"
-    >
+    <aside lang={preferred} aria-label={t.label} className="border-t border-ink bg-paper">
       <p
         className={cn(PAGE_WIDTH, 'flex flex-wrap items-center gap-x-4 gap-y-1 py-2 text-caption')}
       >

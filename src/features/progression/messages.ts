@@ -84,6 +84,14 @@ export const PROGRESSION_MESSAGES = defineMessages({
       earned: 'Obtenu',
       toEarn: 'À obtenir',
     },
+    notice: {
+      earned: (badges: string[]) =>
+        badges.length > 1
+          ? `${badges.length} badges obtenus : ${badges.join(', ')}.`
+          : `Badge obtenu : ${badges[0]}.`,
+      see: 'Voir mes badges',
+      close: 'Fermer',
+    },
     challenges: {
       'puzzles-3': 'Résoudre 3 puzzles',
       'battle-win': "Gagner une partie contre l'IA",
@@ -175,6 +183,14 @@ export const PROGRESSION_MESSAGES = defineMessages({
       nearest: 'The nearest',
       earned: 'Earned',
       toEarn: 'To earn',
+    },
+    notice: {
+      earned: (badges: string[]) =>
+        badges.length > 1
+          ? `${badges.length} badges earned: ${badges.join(', ')}.`
+          : `Badge earned: ${badges[0]}.`,
+      see: 'See my badges',
+      close: 'Close',
     },
     challenges: {
       'puzzles-3': 'Solve 3 puzzles',

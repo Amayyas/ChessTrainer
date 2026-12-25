@@ -212,6 +212,9 @@ export function isEarned(badge: Badge, source: BadgeSource): boolean {
   return (badge.valueOf(source) ?? 0) >= badge.target
 }
 
+/** Where the collection stands on the profile. */
+export const BADGES_HASH = '#t-badges'
+
 /**
  * The badge to go for: of those not earned, the one furthest along. Only counts
  * compete — an average at 68 % of the 80 asked is not nearly there — and only

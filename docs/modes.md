@@ -140,7 +140,9 @@ Experience and statistics go through the `record…` functions of
 - **A level** costs more than the one before, up to `MAX_LEVEL`.
 - **Badges** ([`badges.ts`](../src/features/progression/badges.ts)) are worked out
   from the statistics, the hunt's best rounds and the puzzle progress each time one
-  moves, so no mode grants them by hand.
+  moves, so no mode grants them by hand. A strip at the foot of the screen
+  ([`BadgeNotice.tsx`](../src/features/progression/BadgeNotice.tsx)) announces a new
+  one until the player closes it.
 - **The daily challenges** ([`challenges.ts`](../src/features/progression/challenges.ts))
   are `DAILY_CHALLENGE_COUNT` of `CHALLENGE_POOL`, the same for every player on a given
   day, read from counters that start again at midnight. The action that completes one is

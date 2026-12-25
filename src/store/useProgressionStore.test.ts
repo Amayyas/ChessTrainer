@@ -246,6 +246,12 @@ describe('the counters the badges read', () => {
     expect(store().stats.bestPuzzleStreak).toBe(7)
   })
 
+  it('stops announcing, at sign-in, a badge the account does not hold', () => {
+    store().unlockBadges(['first-win', 'hunter'])
+    store().hydrate({ ...blank(), unlockedBadges: ['hunter'] })
+    expect(store().pendingBadges).toEqual(['hunter'])
+  })
+
   it('keeps a level beaten on either side of a sign-in', () => {
     store().recordBattle({ outcome: 'win', byCheckmate: false, levelId: 3 })
     store().hydrate({ ...blank(), stats: { ...EMPTY_STATS, levelsBeaten: [1, 2] } })

@@ -535,6 +535,8 @@ export const useProgressionStore = create<ProgressionState>()(
               levelsBeaten: [...new Set([...stats.levelsBeaten, ...get().stats.levelsBeaten])],
             },
             unlockedBadges,
+            // Nor is one announced that the account does not hold.
+            pendingBadges: get().pendingBadges.filter((id) => unlockedBadges.includes(id)),
             huntScores,
             puzzleProgress: {
               ...EMPTY_PROGRESS,

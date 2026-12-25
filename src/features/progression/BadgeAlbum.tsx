@@ -72,7 +72,7 @@ export default function BadgeAlbum({
   return (
     <section aria-labelledby="t-badges">
       <div className="mb-5 flex flex-wrap items-baseline justify-between gap-x-4">
-        <h2 id="t-badges" className="text-kicker font-semibold uppercase">
+        <h2 id="t-badges" className="scroll-mt-6 text-kicker font-semibold uppercase">
           {t.heading}
         </h2>
         <p className="text-caption tabular-nums lining-nums">

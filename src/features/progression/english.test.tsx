@@ -15,6 +15,7 @@ import { ACTIVITY_TEXT } from '@/features/progression/activityText'
 import AccuracyHistoryPanel from '@/features/progression/AccuracyHistoryPanel'
 import type { AccuracyEntry } from '@/features/progression/accuracyHistory'
 import BadgeAlbum from '@/features/progression/BadgeAlbum'
+import BadgeNotice from '@/features/progression/BadgeNotice'
 import { BADGES } from '@/features/progression/badges'
 import { CHALLENGE_POOL } from '@/features/progression/challenges'
 import LevelBar from '@/features/progression/LevelBar'
@@ -148,6 +149,12 @@ describe.each(LOCALES)('Progression, the dashboard and the leaderboard, in %s', 
     )
     for (const words of [t.earned, t.nearest]) expect(screen.getByText(words)).toBeInTheDocument()
     expect(screen.getAllByText(t.toEarn)).not.toHaveLength(0)
+    check(container)
+  })
+
+  it.each([['first-win'], ['first-win', 'streak-30']])('announces %s and %s', (...ids) => {
+    useProgressionStore.setState({ pendingBadges: ids.filter(Boolean) })
+    const { container } = renderIn(<BadgeNotice />)
     check(container)
   })
 

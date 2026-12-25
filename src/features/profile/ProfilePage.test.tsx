@@ -3,6 +3,7 @@ import { render, screen, within } from '@testing-library/react'
 import { MemoryRouter } from 'react-router-dom'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import ProfilePage from '@/features/profile/ProfilePage'
+import { BADGES_HASH } from '@/features/progression/badges'
 import { MAX_LEVEL, totalXpForLevel } from '@/features/progression/levels'
 import LocaleProvider from '@/i18n/LocaleProvider'
 import { LOCALES, type Locale } from '@/i18n/locale'
@@ -33,10 +34,10 @@ beforeEach(() => {
   })
 })
 
-const show = (locale: Locale = 'fr') =>
+const show = (locale: Locale = 'fr', hash = '') =>
   render(
     <LocaleProvider locale={locale}>
-      <MemoryRouter>
+      <MemoryRouter initialEntries={[PATHS[locale].profile + hash]}>
         <ProfilePage />
       </MemoryRouter>
     </LocaleProvider>,
@@ -70,6 +71,20 @@ describe('ProfilePage', () => {
     show()
     expect(screen.getByText('Chargement de votre compte…')).toBeInTheDocument()
     expect(screen.queryByRole('link', { name: 'Créer un compte' })).toBeNull()
+  })
+
+  it('opens at the badges when the address names them, and only then', () => {
+    const scrolled = vi.fn()
+    // jsdom lays nothing out, so it has no scrollIntoView to spy on.
+    HTMLElement.prototype.scrollIntoView = function () {
+      scrolled(this.textContent)
+    }
+    const { unmount } = show()
+    expect(scrolled).not.toHaveBeenCalled()
+    unmount()
+    show('fr', BADGES_HASH)
+    expect(scrolled).toHaveBeenCalledExactlyOnceWith('Badges')
+    Reflect.deleteProperty(HTMLElement.prototype, 'scrollIntoView')
   })
 
   it('claims no share of wins before a game', () => {

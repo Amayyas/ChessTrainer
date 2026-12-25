@@ -1,4 +1,5 @@
-import { Link } from 'react-router-dom'
+import { useEffect } from 'react'
+import { Link, useLocation } from 'react-router-dom'
 import { Button, PageHeader } from '@/components/UI'
 import DoubleRule from '@/components/UI/DoubleRule'
 import PlayerAvatar from '@/components/UI/PlayerAvatar'
@@ -7,6 +8,7 @@ import { PROFILE_MESSAGES } from '@/features/profile/messages'
 import ModeFigures from '@/features/profile/ModeFigures'
 import AccuracyHistoryPanel from '@/features/progression/AccuracyHistoryPanel'
 import BadgeAlbum from '@/features/progression/BadgeAlbum'
+import { BADGES_HASH } from '@/features/progression/badges'
 import LevelBar from '@/features/progression/LevelBar'
 import { levelFromXp } from '@/features/progression/levels'
 import { useLocale, useMessages } from '@/i18n/locale'
@@ -34,6 +36,13 @@ export default function ProfilePage() {
   const session = useAuthStore((state) => state.session)
   const stored = useAuthStore((state) => state.profile)
   const profile = session ? stored : null
+
+  // The badge notice links straight to the collection, at the foot of the page.
+  // The router leaves the scroll to the page, which arrives after the address.
+  const { hash, key } = useLocation()
+  useEffect(() => {
+    if (hash === BADGES_HASH) document.querySelector(BADGES_HASH)?.scrollIntoView()
+  }, [hash, key])
 
   const progress = levelFromXp(xp)
   const settings = (
