@@ -27,6 +27,11 @@ Reports are most useful about:
   deletion path.
 - **Anything that exposes another player's email address**, which is never
   meant to leave the account it belongs to.
+- **Profile photos** — publishing one that skipped the check, taking down or
+  replacing another player's, or getting past the limits on uploads and reports.
+  How they are meant to work is in [docs/moderation.md](docs/moderation.md).
+- **The browser** — running a script on the site, or getting past its
+  Content-Security-Policy.
 
 ## Known and accepted
 
@@ -42,6 +47,9 @@ such:
   scripted round played out at a believable pace stays within those bounds. The
   design goal is to make cheating expensive, not impossible.
 - **Multiple accounts.** Nothing prevents one person from holding several.
+- **A player can write their own progression.** XP, badges, puzzles and statistics
+  are kept by the browser and saved as it reports them. They show to that player
+  alone and never reach the leaderboard.
 - **Stockfish runs client-side**, so its analysis can be manipulated locally.
   It affects only the cheater's own experience: nothing it produces is trusted
   by the server.

@@ -100,8 +100,8 @@ review is kept, because it waits for this review.
 
 ## Deploying
 
-The function and the migration go to production separately from the Netlify
-release, and **before** it:
+The function and its migrations go to production separately from the Netlify
+release. A change to them goes **before** the release that relies on it:
 
 ```bash
 npx supabase db push                                  # the migration
@@ -109,11 +109,14 @@ npx supabase secrets set OPENAI_API_KEY=sk-...        # once
 npx supabase functions deploy profile-photo
 ```
 
-The order matters. The leaderboard's query names `profiles.photo_path`: a
-client released before the migration cannot load the leaderboard at all, since
-PostgREST refuses a query that names a column it does not know. Before the
-function is deployed, every upload fails with `failed` and nothing else is
-affected.
+The order matters. The leaderboard's query names `profiles.photo_path`: on a
+database without that migration the leaderboard cannot load at all, since
+PostgREST refuses a query that names a column it does not know.
 
-The release also changes `img-src` in the Content-Security-Policy so the site
-may load images from Supabase Storage.
+**Deleting an account needs the function too.** It erases the photos first, and
+the deletion stops if that fails, so that no photo outlives the account it belongs
+to. A deployment without the function cannot take a photo and cannot delete an
+account; one without `OPENAI_API_KEY` refuses photos and deletes accounts.
+
+The site may load the photos because `img-src` in the Content-Security-Policy
+allows Supabase Storage.
