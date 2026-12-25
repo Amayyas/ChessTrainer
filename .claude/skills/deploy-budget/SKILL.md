@@ -6,7 +6,7 @@ allowed-tools: Bash(curl:*) Bash(date:*) Bash(echo:*) Bash(jq:*)
 
 # Where the Netlify budget stands
 
-!`echo "today: $(date +%Y-%m-%d) | day-of-month: $(date +%-d) | NETLIFY_AUTH_TOKEN: ${NETLIFY_AUTH_TOKEN:+set}${NETLIFY_AUTH_TOKEN:-MISSING}"`
+!`echo "today: $(date +%Y-%m-%d) | day-of-month: $(date +%-d) | NETLIFY_AUTH_TOKEN (blank when missing): ${NETLIFY_AUTH_TOKEN:+set}"`
 
 ## Why this skill exists
 
@@ -23,8 +23,8 @@ after one.
 ## Auth
 
 Needs a Netlify personal access token in `NETLIFY_AUTH_TOKEN` (Netlify → User
-settings → Applications → Personal access tokens). If the header line above says
-`MISSING`, do steps 1 and 4 only — they need nothing — and tell the user the
+settings → Applications → Personal access tokens). If the header line above ends
+blank, do steps 1 and 4 only — they need nothing — and tell the user the
 rest is a UI read at `https://app.netlify.com/teams/<team>/usage`.
 
 ```bash
