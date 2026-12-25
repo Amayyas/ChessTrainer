@@ -53,9 +53,10 @@ function French() {
         </p>
         <p>
           <strong>Votre jeu</strong> : scores de la Chasse aux Pièces (pièce, points, captures,
-          date), points d'expérience, statistiques (parties jouées et gagnées, précision moyenne,
-          puzzles résolus, captures, mats), historique de votre précision (date, niveau affronté,
-          résultat), badges débloqués et série de puzzles.
+          date), points d'expérience, statistiques (parties jouées, gagnées, gagnées à l'aveugle et
+          analysées, niveaux battus, précision moyenne, puzzles résolus, erreurs corrigées,
+          captures, mats), historique de votre précision (date, niveau affronté, résultat), badges
+          débloqués et série de puzzles.
         </p>
         <p>
           <strong>Vos exercices</strong> : les puzzles que vous avez déjà résolus, vos meilleurs
@@ -247,9 +248,9 @@ function English() {
         </p>
         <p>
           <strong>Your play</strong>: Piece Hunt scores (piece, points, captures, date), experience
-          points, statistics (games played and won, average accuracy, puzzles solved, captures,
-          checkmates), the history of your accuracy (date, level faced, result), unlocked badges and
-          puzzle streak.
+          points, statistics (games played, won, won blindfold and reviewed, levels beaten, average
+          accuracy, puzzles solved, mistakes corrected, captures, checkmates), the history of your
+          accuracy (date, level faced, result), unlocked badges and puzzle streak.
         </p>
         <p>
           <strong>Your exercises</strong>: the puzzles you have already solved, your best Rushes,
