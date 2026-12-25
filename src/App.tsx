@@ -26,6 +26,7 @@ const PuzzlePage = lazyWithRetry(() => import('@/features/puzzle/PuzzlePage'))
 const HuntPage = lazyWithRetry(() => import('@/features/hunt/HuntPage'))
 const LeaderboardPage = lazyWithRetry(() => import('@/features/leaderboard/LeaderboardPage'))
 const ProfilePage = lazyWithRetry(() => import('@/features/profile/ProfilePage'))
+const SettingsPage = lazyWithRetry(() => import('@/features/profile/SettingsPage'))
 const LoginPage = lazyWithRetry(() => import('@/features/auth/LoginPage'))
 const RegisterPage = lazyWithRetry(() => import('@/features/auth/RegisterPage'))
 const ForgotPasswordPage = lazyWithRetry(() => import('@/features/auth/ForgotPasswordPage'))
@@ -59,6 +60,7 @@ const PAGES: [RouteKey, ReactNode][] = [
   ['forgotPassword', withFallback(ForgotPasswordPage)],
   ['resetPassword', withFallback(ResetPasswordPage)],
   ['profile', withFallback(ProfilePage)],
+  ['settings', withFallback(SettingsPage)],
   ['legal', withFallback(LegalPage)],
   ['privacy', withFallback(PrivacyPage)],
 ]

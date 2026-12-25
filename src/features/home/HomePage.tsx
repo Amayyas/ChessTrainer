@@ -6,6 +6,7 @@ import ModeGrid from '@/features/home/ModeGrid'
 import LevelBar from '@/features/progression/LevelBar'
 import { challengeProgress } from '@/features/progression/challenges'
 import { levelFromXp } from '@/features/progression/levels'
+import { MODE_GLYPHS } from '@/features/progression/modeGlyphs'
 import { useProgressionStore } from '@/store/useProgressionStore'
 import { formatPercent } from '@/utils/format'
 import { HOME_MESSAGES } from '@/features/home/messages'
@@ -18,13 +19,6 @@ import { useLocale, useMessages } from '@/i18n/locale'
  * into each mode — set as a paper's results page: the figures as a box score,
  * the day's business in a ruled column beside them.
  */
-const ACTIVITY_GLYPHS: Record<string, string> = {
-  battle: '♜',
-  puzzle: '♝',
-  hunt: '♟',
-  coach: '♞',
-}
-
 const COLUMN_HEAD = 'mb-3 text-kicker font-semibold uppercase'
 
 export default function HomePage() {
@@ -103,7 +97,7 @@ export default function HomePage() {
                   >
                     <span className="flex min-w-0 items-baseline gap-2.5">
                       <span aria-hidden="true" className="font-figurine">
-                        {ACTIVITY_GLYPHS[activity.kind]}
+                        {MODE_GLYPHS[activity.kind]}
                       </span>
                       <span className="truncate">{sayActivity(activity.label, locale)}</span>
                     </span>
