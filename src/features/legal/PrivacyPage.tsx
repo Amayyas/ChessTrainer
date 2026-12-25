@@ -54,7 +54,14 @@ function French() {
         <p>
           <strong>Votre jeu</strong> : scores de la Chasse aux Pièces (pièce, points, captures,
           date), points d'expérience, statistiques (parties jouées et gagnées, précision moyenne,
-          puzzles résolus, captures, mats), badges débloqués et série de puzzles.
+          puzzles résolus, captures, mats), historique de votre précision (date, niveau affronté,
+          résultat), badges débloqués et série de puzzles.
+        </p>
+        <p>
+          <strong>Vos exercices</strong> : les puzzles que vous avez déjà résolus, vos meilleurs
+          Rush, vos finales maîtrisées, et vos erreurs à rejouer. Pour chaque erreur relevée par le
+          Coach dans une partie terminée, l'application enregistre la position, le coup que vous
+          aviez joué et la date. Vos parties entières ne sont pas enregistrées.
         </p>
         <p>
           <strong>Vos manches en cours</strong> : l'heure d'ouverture de chaque manche de Chasse est
@@ -94,13 +101,12 @@ function French() {
       <Section title="Ce qui est visible par les autres">
         <p>
           Publics : votre <strong>pseudo</strong>, votre <strong>avatar</strong> ou votre{' '}
-          <strong>photo</strong>, vos <strong>scores</strong> au classement et vos{' '}
-          <strong>badges</strong>.
+          <strong>photo</strong>, et vos <strong>scores</strong> au classement.
         </p>
         <p>
           Privés : votre <strong>adresse e-mail</strong> et l'ensemble de votre{' '}
-          <strong>progression personnelle</strong>. La base de données refuse leur lecture par
-          quiconque d'autre que vous.
+          <strong>progression personnelle</strong>, badges et exercices compris. La base de données
+          refuse leur lecture par quiconque d'autre que vous.
         </p>
       </Section>
 
@@ -129,7 +135,9 @@ function French() {
         </p>
         <p>
           Rien n’est envoyé si vous n’utilisez pas l’import, et aucune donnée de votre compte
-          ChessTrainer n’est transmise. La partie importée reste dans votre navigateur.
+          ChessTrainer n’est transmise. La partie importée reste dans votre navigateur. Seules les
+          erreurs que le Coach y relève peuvent rejoindre vos exercices : avec un compte, elles y
+          sont enregistrées comme les autres.
         </p>
       </Section>
 
@@ -240,7 +248,14 @@ function English() {
         <p>
           <strong>Your play</strong>: Piece Hunt scores (piece, points, captures, date), experience
           points, statistics (games played and won, average accuracy, puzzles solved, captures,
-          checkmates), unlocked badges and puzzle streak.
+          checkmates), the history of your accuracy (date, level faced, result), unlocked badges and
+          puzzle streak.
+        </p>
+        <p>
+          <strong>Your exercises</strong>: the puzzles you have already solved, your best Rushes,
+          the endgames you have mastered, and your mistakes to play again. For each mistake the
+          Coach finds in a finished game, the app records the position, the move you played and the
+          date. Your whole games are not recorded.
         </p>
         <p>
           <strong>Your rounds in progress</strong>: the time each Piece Hunt round starts is
@@ -277,12 +292,12 @@ function English() {
       <Section title="What others can see">
         <p>
           Public: your <strong>username</strong>, your <strong>avatar</strong> or your{' '}
-          <strong>photo</strong>, your <strong>scores</strong> on the leaderboard and your{' '}
-          <strong>badges</strong>.
+          <strong>photo</strong>, and your <strong>scores</strong> on the leaderboard.
         </p>
         <p>
           Private: your <strong>email address</strong> and all of your{' '}
-          <strong>personal progress</strong>. The database refuses to let anyone but you read them.
+          <strong>personal progress</strong>, badges and exercises included. The database refuses to
+          let anyone but you read them.
         </p>
       </Section>
 
@@ -309,7 +324,8 @@ function English() {
         </p>
         <p>
           Nothing is sent if you do not use the import, and no data from your ChessTrainer account
-          is passed on. The imported game stays in your browser.
+          is passed on. The imported game stays in your browser. Only the mistakes the Coach finds
+          in it can join your exercises: with an account, they are recorded there like the others.
         </p>
       </Section>
 
