@@ -1,6 +1,6 @@
 import type { ReactNode } from 'react'
 import { Link } from 'react-router-dom'
-import { Box, Button } from '@/components/UI'
+import { Box, Button, PageHeader } from '@/components/UI'
 import Alert from '@/components/UI/Alert'
 import { ACCOUNT_MESSAGES } from '@/features/auth/messages'
 import { useMessages } from '@/i18n/locale'
@@ -44,31 +44,29 @@ export default function AuthLayout({
   }
 
   return (
-    <Box className="mx-auto flex max-w-md flex-col gap-5">
-      <div className="text-center">
-        <h1 className="text-title font-semibold">{title}</h1>
-        <p className="mt-1 text-caption italic text-ink-soft">{subtitle}</p>
+    <div>
+      <PageHeader glyph="♘" title={title} subtitle={subtitle} />
+      <div className="flex max-w-md flex-col gap-5 max-sm:mx-auto sm:ml-[7.25rem]">
+        {error && <Alert>{t.errors[error]}</Alert>}
+
+        {children}
+
+        {showGoogle && (
+          <>
+            <div className="flex items-center gap-3 text-caption italic text-ink-soft">
+              <span className="h-px flex-1 bg-ink/30" />
+              {t.or}
+              <span className="h-px flex-1 bg-ink/30" />
+            </div>
+
+            <Button variant="secondary" fullWidth onClick={() => void signInWithGoogle()}>
+              {t.google}
+            </Button>
+          </>
+        )}
+
+        <p className="text-center text-caption">{footer}</p>
       </div>
-
-      {error && <Alert>{t.errors[error]}</Alert>}
-
-      {children}
-
-      {showGoogle && (
-        <>
-          <div className="flex items-center gap-3 text-caption italic text-ink-soft">
-            <span className="h-px flex-1 bg-ink/30" />
-            {t.or}
-            <span className="h-px flex-1 bg-ink/30" />
-          </div>
-
-          <Button variant="secondary" fullWidth onClick={() => void signInWithGoogle()}>
-            {t.google}
-          </Button>
-        </>
-      )}
-
-      <p className="text-center text-caption">{footer}</p>
-    </Box>
+    </div>
   )
 }

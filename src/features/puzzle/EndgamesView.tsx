@@ -1,8 +1,12 @@
 import { useState } from 'react'
+import { BOARD_COLUMN, PANEL, PANEL_PART, PLAY_GRID } from '@/components/Board/playLayout'
 import { BoardControls, ChessBoard, MoveInput } from '@/components/Board'
-import { Box, Button, PageHeader, Tag } from '@/components/UI'
+import { Button, Tag } from '@/components/UI'
+import Seal from '@/components/UI/Seal'
 import StatusLine from '@/components/UI/StatusLine'
 import { ENDGAMES, type Endgame } from '@/features/puzzle/endgames'
+import PuzzleHeader from '@/features/puzzle/PuzzleHeader'
+import SideBox from '@/features/puzzle/SideBox'
 import { PUZZLE_MESSAGES } from '@/features/puzzle/messages'
 import { HOLD_MOVES, useEndgameSession, type Verdict } from '@/features/puzzle/useEndgameSession'
 import { useProgressionStore } from '@/store/useProgressionStore'
@@ -40,24 +44,37 @@ function EndgameList({
   const t = text.endgames
   return (
     <div>
-      <PageHeader title={text.title} subtitle={t.listSubtitle(count, ENDGAMES.length)} />
-      <ol className="mx-auto flex max-w-2xl flex-col">
+      <PuzzleHeader subtitle={t.listSubtitle(count, ENDGAMES.length)} />
+      <ol className="grid grid-cols-2 gap-x-5 gap-y-7 sm:gap-x-7 md:grid-cols-3">
         {ENDGAMES.map((endgame) => {
           const isMastered = mastered.includes(endgame.id)
           return (
-            <li key={endgame.id} className="border-t border-ink/30 py-3 first:border-t-0">
+            <li key={endgame.id}>
               <button
                 type="button"
                 onClick={() => onChoose(endgame)}
-                className="group flex w-full items-baseline justify-between gap-4 text-left"
+                className="group flex w-full flex-col gap-3 text-left sm:flex-row sm:gap-3.5"
               >
-                <span>
-                  <span className="block text-heading transition-colors group-hover:text-rubric">
+                <Seal tone={isMastered ? 'ink' : 'dashed'}>{endgame.glyph}</Seal>
+                <span className="min-w-0">
+                  <span className="block font-semibold leading-snug transition-colors group-hover:text-rubric">
                     {t.text[endgame.id]?.title}
                   </span>
-                  <span className="text-caption italic text-ink-soft">{t.goals[endgame.goal]}</span>
+                  <span className="block text-caption text-ink-soft">{t.goals[endgame.goal]}</span>
+                  <span
+                    className={cn(
+                      'block text-caption',
+                      isMastered ? 'font-semibold' : 'italic text-ink-soft',
+                    )}
+                  >
+                    {isMastered && (
+                      <span aria-hidden="true" className="font-figurine">
+                        ✓{' '}
+                      </span>
+                    )}
+                    {isMastered ? t.mastered : t.toWork}
+                  </span>
                 </span>
-                <Tag tone={isMastered ? 'ink' : 'muted'}>{isMastered ? t.mastered : t.toWork}</Tag>
               </button>
             </li>
           )
@@ -80,8 +97,7 @@ function EndgameBoard({ endgame, onBack }: { endgame: Endgame; onBack: () => voi
 
   return (
     <div>
-      <PageHeader
-        title={text.title}
+      <PuzzleHeader
         subtitle={words?.title}
         actions={
           <StatusLine busy={session.isThinking || !session.isEngineReady}>
@@ -93,8 +109,8 @@ function EndgameBoard({ endgame, onBack }: { endgame: Endgame; onBack: () => voi
           </StatusLine>
         }
       />
-      <div className="grid gap-y-8 lg:grid-cols-[minmax(0,1fr)_minmax(0,25rem)]">
-        <div className="mx-auto w-full max-w-[600px] self-start lg:pr-12">
+      <div className={PLAY_GRID}>
+        <div className={BOARD_COLUMN}>
           <ChessBoard
             fen={game.fen}
             turn={game.turn}
@@ -120,8 +136,8 @@ function EndgameBoard({ endgame, onBack }: { endgame: Endgame; onBack: () => voi
           </BoardControls>
         </div>
 
-        <div className="flex flex-col gap-[22px] lg:border-l lg:border-ink/30 lg:pl-11">
-          <div>
+        <div className={PANEL}>
+          <SideBox side={player}>
             <h2 className={PANEL_HEAD}>{t.goalHeading}</h2>
             <p className="mt-1 text-body">
               {t.goal(player, t.goals[endgame.goal], endgame.goal === 'hold' ? HOLD_MOVES : null)}
@@ -131,12 +147,12 @@ function EndgameBoard({ endgame, onBack }: { endgame: Endgame; onBack: () => voi
                 {t.held(Math.min(session.playerMoves, HOLD_MOVES), HOLD_MOVES)}
               </p>
             )}
-          </div>
+          </SideBox>
 
-          <Box className="px-[22px] pb-4 pt-5">
+          <section className={PANEL_PART}>
             <h2 className={cn(PANEL_HEAD, 'mb-2')}>{t.principle}</h2>
-            <p className="text-caption">{words?.principle}</p>
-          </Box>
+            <p className="text-body">{words?.principle}</p>
+          </section>
 
           {!playing && (
             <div role="status" className="flex flex-col items-start gap-2">

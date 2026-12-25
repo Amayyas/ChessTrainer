@@ -1,5 +1,6 @@
 import { useState, type ReactNode } from 'react'
-import { Box, Button, PageHeader, Tag } from '@/components/UI'
+import { PANEL, PANEL_BESIDE, PANEL_PART, PLAY_GRID } from '@/components/Board/playLayout'
+import { Box, Button, Tag } from '@/components/UI'
 import BoxScore from '@/components/UI/BoxScore'
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/UI/Tabs'
 import { ToggleGroup, ToggleGroupItem } from '@/components/UI/ToggleGroup'
@@ -15,6 +16,9 @@ import { DIFFICULTIES, difficultyOf, themeLabel } from '@/features/puzzle/types'
 import type { Puzzle } from '@/features/puzzle/types'
 import { cn } from '@/utils/cn'
 import HintList from '@/components/HintList'
+import PuzzleHeader from '@/features/puzzle/PuzzleHeader'
+import { PuzzleHeaderSlot } from '@/features/puzzle/headerSlot'
+import SideBox from '@/features/puzzle/SideBox'
 import { PUZZLE_MESSAGES } from '@/features/puzzle/messages'
 import { useMessages } from '@/i18n/locale'
 
@@ -43,21 +47,22 @@ function PuzzleBoard({
   const t = useMessages(PUZZLE_MESSAGES)
 
   return (
-    <div className="grid gap-y-8 lg:grid-cols-[minmax(0,1fr)_minmax(0,25rem)]">
+    <div className={PLAY_GRID}>
       <PuzzleBoardColumn
         runner={runner}
         interactive={!runner.isSolved}
         idleMessage={t.solvedIdle}
       />
 
-      <div className="flex flex-col gap-[22px] lg:border-l lg:border-ink/30 lg:pl-11">
-        <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
-          <Tag>{themeLabel(puzzle.theme, t)}</Tag>
-          <Tag>{t.difficulties[difficulty]}</Tag>
-          <Tag>{puzzle.rating} Elo</Tag>
-        </div>
-
-        <p className="text-body italic">{t.toPlay(runner.solverColor)}</p>
+      <div className={PANEL}>
+        <SideBox side={runner.solverColor}>
+          <p className="text-body font-semibold">{t.toPlay(runner.solverColor)}</p>
+          <div className="mt-1 flex flex-wrap items-center gap-x-4 gap-y-1">
+            <Tag>{themeLabel(puzzle.theme, t)}</Tag>
+            <Tag>{t.difficulties[difficulty]}</Tag>
+            <Tag>{puzzle.rating} Elo</Tag>
+          </div>
+        </SideBox>
 
         <BoxScore
           phoneColumns={3}
@@ -74,7 +79,7 @@ function PuzzleBoard({
             {solvedActions}
           </div>
         ) : (
-          <Box className="px-[22px] pb-4 pt-5">
+          <section className={PANEL_PART}>
             <h2 className={cn(PANEL_HEAD, 'mb-2.5')}>{t.hintsHeading}</h2>
             {runner.hintLevel === 0 ? (
               <p className="text-caption italic text-ink-soft">{t.hintCost(HINT_COST)}</p>
@@ -94,7 +99,7 @@ function PuzzleBoard({
                   ? t.allHints
                   : t.nextHint(HINT_COST)}
             </Button>
-          </Box>
+          </section>
         )}
       </div>
     </div>
@@ -114,19 +119,23 @@ function DailyView() {
     const solved = session.scores.length
     return (
       <div>
-        <PageHeader title={t.title} subtitle={t.dailyOver} actions={streakBadge} />
-        <Box className="mx-auto flex max-w-xl flex-col gap-4">
-          <h2 className={PANEL_HEAD}>{t.dailySummary}</h2>
-          <BoxScore
-            phoneColumns={3}
-            figures={[
-              { label: t.points, value: session.totalPoints },
-              { label: t.solved, value: `${solved}/${DAILY_COUNT}` },
-              { label: t.bestStreak, value: progress.bestStreak },
-            ]}
-          />
+        <PuzzleHeader subtitle={t.dailyOver} actions={streakBadge} />
+        <div className={PLAY_GRID}>
+          <div className="flex flex-col items-start gap-6 lg:pr-12">
+            <h2 className={PANEL_HEAD}>{t.dailySummary}</h2>
+            <BoxScore
+              className="w-full"
+              phoneColumns={3}
+              figures={[
+                { label: t.points, value: session.totalPoints },
+                { label: t.solved, value: `${solved}/${DAILY_COUNT}` },
+                { label: t.bestStreak, value: progress.bestStreak },
+              ]}
+            />
 
-          <ol>
+            <Button onClick={session.restart}>{t.replaySeries}</Button>
+          </div>
+          <ol className={PANEL_BESIDE}>
             {session.scores.map((score, index) => (
               <li
                 key={score.puzzleId}
@@ -139,17 +148,14 @@ function DailyView() {
               </li>
             ))}
           </ol>
-
-          <Button onClick={session.restart}>{t.replaySeries}</Button>
-        </Box>
+        </div>
       </div>
     )
   }
 
   return (
     <div>
-      <PageHeader
-        title={t.title}
+      <PuzzleHeader
         subtitle={t.dailySubtitle(session.index + 1, session.puzzles.length)}
         actions={streakBadge}
       />
@@ -181,7 +187,7 @@ function PracticeView() {
         if (next) session.setDifficulty(next as (typeof DIFFICULTIES)[number])
       }}
       aria-label={t.difficulty}
-      className="flex flex-wrap gap-2"
+      className="mb-6 flex flex-wrap gap-2"
     >
       {DIFFICULTIES.map((band) => (
         <ToggleGroupItem key={band} value={band} className="min-h-11 py-1 text-center">
@@ -193,11 +199,8 @@ function PracticeView() {
 
   return (
     <div>
-      <PageHeader
-        title={t.title}
-        subtitle={t.practiceSubtitle(session.solved, session.totalPoints)}
-        actions={picker}
-      />
+      <PuzzleHeader subtitle={t.practiceSubtitle(session.solved, session.totalPoints)} />
+      {picker}
       {session.puzzle ? (
         <PuzzleBoard
           runner={session}
@@ -205,7 +208,7 @@ function PracticeView() {
           solvedActions={<Button onClick={session.next}>{t.nextPuzzle}</Button>}
         />
       ) : (
-        <Box className="mx-auto max-w-xl text-center">
+        <Box className="max-w-xl">
           <p className="italic text-ink-soft">
             {t.practiceExhausted(t.difficulties[session.difficulty])}
           </p>
@@ -226,6 +229,8 @@ type PuzzleTab = 'daily' | 'practice' | 'rush' | 'endgames' | 'mistakes'
  */
 export default function PuzzlePage() {
   const [tab, setTab] = useState<PuzzleTab>('daily')
+  const [headerSlot, setHeaderSlot] = useState<HTMLElement | null>(null)
+  const slotFor = (view: PuzzleTab) => (tab === view ? headerSlot : null)
   const t = useMessages(PUZZLE_MESSAGES)
   // Mount practice and the Rush the first time their tab is opened, then keep
   // every view alive so switching tabs never throws away a series, a practice
@@ -240,12 +245,9 @@ export default function PuzzlePage() {
   if (tab === 'mistakes' && !mistakesOpened) setMistakesOpened(true)
 
   return (
-    <Tabs
-      value={tab}
-      onValueChange={(next) => setTab(next as PuzzleTab)}
-      className="flex flex-col gap-4"
-    >
-      <TabsList aria-label={t.tabs.label}>
+    <Tabs value={tab} onValueChange={(next) => setTab(next as PuzzleTab)} className="flex flex-col">
+      <div ref={setHeaderSlot} />
+      <TabsList aria-label={t.tabs.label} className="mb-8">
         <TabsTrigger value="daily">{t.tabs.daily}</TabsTrigger>
         <TabsTrigger value="practice">{t.tabs.practice}</TabsTrigger>
         <TabsTrigger value="rush">{t.tabs.rush}</TabsTrigger>
@@ -261,23 +263,33 @@ export default function PuzzlePage() {
           would be on screen at once. The caller's props are spread after its
           own, so this wins. */}
       <TabsContent value="daily" forceMount hidden={tab !== 'daily'}>
-        <DailyView />
+        <PuzzleHeaderSlot.Provider value={slotFor('daily')}>
+          <DailyView />
+        </PuzzleHeaderSlot.Provider>
       </TabsContent>
       {/* The panel is always rendered, and only the view inside it waits for
           the first visit. Gating the panel itself left the trigger's
           aria-controls pointing at an element that did not exist, because Radix
           emits that attribute whether or not the panel is there. */}
       <TabsContent value="practice" forceMount hidden={tab !== 'practice'}>
-        {practiceOpened && <PracticeView />}
+        <PuzzleHeaderSlot.Provider value={slotFor('practice')}>
+          {practiceOpened && <PracticeView />}
+        </PuzzleHeaderSlot.Provider>
       </TabsContent>
       <TabsContent value="rush" forceMount hidden={tab !== 'rush'}>
-        {rushOpened && <RushView />}
+        <PuzzleHeaderSlot.Provider value={slotFor('rush')}>
+          {rushOpened && <RushView />}
+        </PuzzleHeaderSlot.Provider>
       </TabsContent>
       <TabsContent value="endgames" forceMount hidden={tab !== 'endgames'}>
-        {endgamesOpened && <EndgamesView />}
+        <PuzzleHeaderSlot.Provider value={slotFor('endgames')}>
+          {endgamesOpened && <EndgamesView />}
+        </PuzzleHeaderSlot.Provider>
       </TabsContent>
       <TabsContent value="mistakes" forceMount hidden={tab !== 'mistakes'}>
-        {mistakesOpened && <MistakesView />}
+        <PuzzleHeaderSlot.Provider value={slotFor('mistakes')}>
+          {mistakesOpened && <MistakesView />}
+        </PuzzleHeaderSlot.Provider>
       </TabsContent>
     </Tabs>
   )

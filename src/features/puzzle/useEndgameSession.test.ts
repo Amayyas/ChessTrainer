@@ -35,6 +35,7 @@ vi.mock('@/engine/useStockfish', () => ({
 
 const endgame = (id: string, goal: Endgame['goal'], fen: string): Endgame => ({
   id,
+  glyph: '♚',
   title: id,
   goal,
   fen,

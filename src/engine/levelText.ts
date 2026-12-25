@@ -6,6 +6,16 @@ interface LevelText {
   description: string
 }
 
+/** The levels as pieces, from the pawn to the king: each stands for more than the last. */
+export const LEVEL_GLYPHS: Record<LevelId, string> = {
+  1: '♟',
+  2: '♞',
+  3: '♝',
+  4: '♜',
+  5: '♛',
+  6: '♚',
+}
+
 /**
  * Each level's name and what it plays like, per language. The French is read
  * from ENGINE_LEVELS rather than written again: the calibration script and the

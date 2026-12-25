@@ -75,7 +75,7 @@ export default function ProfilePage() {
         </header>
       ) : (
         <>
-          <PageHeader title={t.title} actions={settings} />
+          <PageHeader glyph="♚" title={t.title} actions={settings} />
           <div className="mb-10">
             {!isSupabaseConfigured ? (
               <p className="text-caption italic text-ink-soft">{t.noServer}</p>

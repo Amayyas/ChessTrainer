@@ -1,7 +1,9 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { useLocation, useNavigate } from 'react-router-dom'
+import { BOARD_COLUMN, PANEL, PANEL_PART, PLAY_GRID } from '@/components/Board/playLayout'
 import { BlindBoard, BoardControls, ChessBoard, MoveHistory, MoveInput } from '@/components/Board'
-import { Box, Button, PageHeader, Tag } from '@/components/UI'
+import { Box, Button, PageHeader } from '@/components/UI'
+import Seal from '@/components/UI/Seal'
 import StatusLine from '@/components/UI/StatusLine'
 import BattleSetup from '@/features/battle/BattleSetup'
 import ClockDisplay from '@/features/battle/ClockDisplay'
@@ -95,7 +97,11 @@ export default function BattlePage() {
   if (phase === 'setup') {
     return (
       <div>
-        <PageHeader title={t.title} subtitle={resume ? t.resumeSubtitle : t.setupSubtitle} />
+        <PageHeader
+          glyph="♜"
+          title={t.title}
+          subtitle={resume ? t.resumeSubtitle : t.setupSubtitle}
+        />
         <BattleSetup
           // Remounted when the resume changes, so its level is the one it brings.
           key={resume ? resume.fen : 'opening'}
@@ -119,6 +125,7 @@ export default function BattlePage() {
   return (
     <div>
       <PageHeader
+        glyph="♜"
         title={t.title}
         subtitle={t.gameSubtitle(`${levelName} (~${level.elo} Elo)`, isResumed, isBlindfold)}
         actions={
@@ -134,8 +141,8 @@ export default function BattlePage() {
         }
       />
 
-      <div className="grid gap-y-8 lg:grid-cols-[minmax(0,1fr)_minmax(0,25rem)]">
-        <div className="mx-auto w-full max-w-[600px] self-start lg:pr-12">
+      <div className={PLAY_GRID}>
+        <div className={BOARD_COLUMN}>
           {boardHidden ? (
             <BlindBoard moves={game.history} turn={game.turn} />
           ) : (
@@ -176,14 +183,17 @@ export default function BattlePage() {
           )}
         </div>
 
-        <div className="flex flex-col gap-[22px] lg:border-l lg:border-ink/30 lg:pl-11">
+        <div className={PANEL}>
           {result && (
-            <Box className="flex flex-col gap-3">
-              <div>
-                <h2 className="text-kicker font-semibold uppercase">{t.finished}</h2>
-                <p className="mt-1 text-body italic">{t.endings[result.ending]}</p>
+            <Box className="flex flex-col gap-4 px-5 py-4">
+              <div className="flex items-center gap-4">
+                <Seal tone={result.outcome === 'win' ? 'ink' : 'plain'}>♚</Seal>
+                <div className="min-w-0">
+                  <h2 className="text-caption italic text-ink-soft">{t.finished}</h2>
+                  <p className="text-lead font-semibold">{t.outcomes[result.outcome]}</p>
+                  <p className="text-body">{t.endings[result.ending]}</p>
+                </div>
               </div>
-              <Tag tone="ink">{t.outcomes[result.outcome]}</Tag>
               <div className="flex flex-wrap gap-2.5">
                 <Button
                   size="sm"
@@ -231,7 +241,7 @@ export default function BattlePage() {
               </div>
             )}
 
-            <section aria-labelledby="t-moves">
+            <section aria-labelledby="t-moves" className={PANEL_PART}>
               <h2 id="t-moves" className="mb-1 text-kicker font-semibold uppercase">
                 {t.movesPlayed}
               </h2>
@@ -251,7 +261,7 @@ export default function BattlePage() {
             )}
 
             {phase === 'playing' && (
-              <div>
+              <div className={PANEL_PART}>
                 <Button variant="secondary" size="sm" onClick={battle.resign}>
                   {t.resign}
                 </Button>
