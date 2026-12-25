@@ -8,6 +8,9 @@ interface BadgeText {
   description: string
 }
 
+const points = (count: number) => `${count} ${count > 1 ? 'points' : 'point'}`
+const pointsEn = (count: number) => `${count} ${count === 1 ? 'point' : 'points'}`
+
 /** Levels, badges, the day's challenges and the accuracy history, said in each language. */
 export const PROGRESSION_MESSAGES = defineMessages({
   fr: {
@@ -48,12 +51,23 @@ export const PROGRESSION_MESSAGES = defineMessages({
       'puzzles-5': 'Terminer la série de 5 puzzles',
     } satisfies Record<ChallengeId, string>,
     accuracy: {
-      heading: 'Précision par partie',
+      heading: 'Précision de vos parties',
       empty:
         "Jouez une partie en Affrontement, puis analysez-la dans le Coach : sa précision s'affichera ici, et vous pourrez suivre vos progrès d'une partie à l'autre.",
-      trend: (delta: string, games: number) => `${delta} pts sur vos ${games} dernières`,
+      over: (games: number) =>
+        games === 1 ? 'sur votre dernière partie' : `sur vos ${games} dernières parties`,
+      trend: (delta: number, games: number) =>
+        delta === 0
+          ? `Comme les ${games} d'avant.`
+          : delta > 0
+            ? `C'est ${points(delta)} de mieux que les ${games} d'avant : vous progressez.`
+            : `C'est ${points(-delta)} de moins que les ${games} d'avant.`,
       chart: (games: number) =>
-        `Évolution de la précision sur les ${games} dernières parties analysées`,
+        games === 1
+          ? 'Précision de la dernière partie analysée'
+          : `Évolution de la précision sur les ${games} dernières parties analysées`,
+      order: 'De la plus ancienne à la plus récente',
+      details: 'Voir le détail des parties',
       outcomes: { win: 'Victoire', loss: 'Défaite', draw: 'Nulle' } satisfies Record<
         BattleOutcome,
         string
@@ -94,11 +108,23 @@ export const PROGRESSION_MESSAGES = defineMessages({
       'puzzles-5': 'Finish the series of 5 puzzles',
     },
     accuracy: {
-      heading: 'Accuracy by game',
+      heading: 'Accuracy of your games',
       empty:
         'Play a game in Battle, then review it in the Coach: its accuracy will show here, and you can follow your progress from one game to the next.',
-      trend: (delta: string, games: number) => `${delta} pts over your last ${games}`,
-      chart: (games: number) => `Accuracy over the last ${games} reviewed games`,
+      over: (games: number) =>
+        games === 1 ? 'in your last game' : `over your last ${games} games`,
+      trend: (delta: number, games: number) =>
+        delta === 0
+          ? `The same as the ${games} before.`
+          : delta > 0
+            ? `That is ${pointsEn(delta)} better than the ${games} before: you are improving.`
+            : `That is ${pointsEn(-delta)} lower than the ${games} before.`,
+      chart: (games: number) =>
+        games === 1
+          ? 'Accuracy of the last reviewed game'
+          : `Accuracy over the last ${games} reviewed games`,
+      order: 'From the oldest to the most recent',
+      details: 'See the games one by one',
       outcomes: { win: 'Win', loss: 'Loss', draw: 'Draw' },
       lastOf: (shown: number, total: number) => `The last ${shown} games of ${total} recorded.`,
     },

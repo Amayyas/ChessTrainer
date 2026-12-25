@@ -1,11 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import {
-  formatDate,
-  formatDecimal,
-  formatPercent,
-  formatSigned,
-  formatSignedWhole,
-} from '@/utils/format'
+import { formatDate, formatDecimal, formatPercent, formatSigned } from '@/utils/format'
 
 describe('format', () => {
   it('writes a decimal comma, never a point', () => {
@@ -34,13 +28,6 @@ describe('format', () => {
     expect(formatSigned(-0.05, 'fr')).toBe('\u22120,1')
   })
 
-  it('signs whole numbers the same way', () => {
-    expect(formatSignedWhole(3, 'fr')).toBe('+3')
-    expect(formatSignedWhole(-3, 'fr')).toBe('\u22123')
-    expect(formatSignedWhole(0, 'fr')).toBe('0')
-    expect(formatSignedWhole(-0.4, 'fr')).toBe('0')
-  })
-
   it('leaves zero unsigned, even when a tiny negative rounds to it', () => {
     expect(formatSigned(0, 'fr')).toBe('0,0')
     expect(formatSigned(-0.04, 'fr')).toBe('0,0')
@@ -56,7 +43,6 @@ describe('format', () => {
   it('sets English figures as English does: a decimal point, the percent sign close up', () => {
     expect(formatSigned(1.3, 'en')).toBe('+1.3')
     expect(formatSigned(-0.4, 'en')).toBe('\u22120.4')
-    expect(formatSignedWhole(-3, 'en')).toBe('\u22123')
     expect(formatDecimal(9.5, 'en')).toBe('9.5')
     expect(formatPercent(91, 'en')).toBe('91%')
   })
