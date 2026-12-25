@@ -9,6 +9,11 @@ describe('PageHeader', () => {
     expect(screen.getByText('Jouez les deux camps.')).toBeInTheDocument()
   })
 
+  it('hides the page’s figurine from assistive tech, which reads the title', () => {
+    render(<PageHeader glyph="♞" title="Coach" />)
+    expect(screen.getByText('♞')).toHaveAttribute('aria-hidden', 'true')
+  })
+
   it('keeps a minimum height for its actions, whatever they hold', () => {
     // The pages set a status here that changes form: a spinner and a line of
     // text, then a tag. Sized by its content, the slot changed height with
