@@ -127,11 +127,13 @@ Experience and statistics go through the `record…` functions of
 
 | Event                                       | Experience                               | Also records                                             |
 | ------------------------------------------- | ---------------------------------------- | -------------------------------------------------------- |
-| A battle finished                           | by result                                | games played and won, checkmates                         |
+| A battle finished                           | by result, and a win by the level beaten | games played and won, checkmates                         |
 | A battle from a position of the coach's     | none                                     | nothing                                                  |
 | A puzzle solved for the first time          | yes, more without a hint or a wrong move | the count; the daily streak, in the daily series only    |
 | A puzzle solved again                       | none                                     | the daily streak, on a day's first solve in the series   |
-| A Rush run, an endgame, a mistake           | none                                     | the ranking, the mastered mark, the next review          |
+| A Rush run                                  | by the puzzle, capped by `rushXpCap`     | the ranking                                              |
+| An endgame mastered                         | yes, the first time only                 | the mastered mark                                        |
+| One of your own mistakes reviewed           | yes when got right, none when missed     | the next review                                          |
 | A Piece Hunt round                          | by score, capped by `huntXpCap`          | best score, captures                                     |
 | A finished game analysed whole by the coach | yes                                      | its mistakes; for a battle, its accuracy and the history |
 
@@ -140,7 +142,8 @@ Experience and statistics go through the `record…` functions of
   from the statistics each time one moves, so no mode grants them by hand.
 - **The daily challenges** ([`challenges.ts`](../src/features/progression/challenges.ts))
   are `DAILY_CHALLENGE_COUNT` of `CHALLENGE_POOL`, the same for every player on a given
-  day, read from counters that start again at midnight.
+  day, read from counters that start again at midnight. The action that completes one is
+  paid for it, once, on top of its own experience.
 
 ## What follows the account
 
@@ -154,7 +157,8 @@ alike (`hydrate`):
 | ------------------------------------------------------------------ | ------------------------------------------------------------------------------------------------------------- |
 | Experience, statistics, badges, the hunt's best rounds, the streak | Solved puzzles, Rush runs, endgames mastered, mistakes, accuracy history, the day's counters, recent activity |
 
-Totals come from the server, or a second device would count twice. Lists are
+Totals come from the server, or a second device would count twice: the experience
+a guest earned is not added to an account that already has some. Lists are
 merged, or one device would erase what the other had learnt. Progress this device
 made and never managed to send is recognised by its fingerprint and sent, rather
 than read over.

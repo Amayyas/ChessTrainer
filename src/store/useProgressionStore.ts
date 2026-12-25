@@ -11,18 +11,22 @@ import {
   type AccuracyEntry,
 } from '@/features/progression/accuracyHistory'
 import {
+  challengeProgress,
   countersForToday,
   emptyCounters,
   mergeCounters,
   type DailyCounters,
 } from '@/features/progression/challenges'
-import { XP_REWARDS, huntXp } from '@/features/progression/levels'
-import { mergeMistakes } from '@/features/puzzle/mistakes'
+import { XP_REWARDS, huntXp, rushXp } from '@/features/progression/levels'
+import { mergeMistakes, reviewMistake } from '@/features/puzzle/mistakes'
 import {
   EMPTY_PROGRESS,
+  markMastered,
   mergeRushRuns,
   mergeSeenPuzzleIds,
+  recordRushRun,
   type PuzzleProgress,
+  type RushRun,
 } from '@/features/puzzle/progress'
 import { getLevel, type LevelId } from '@/engine/levels'
 
@@ -173,6 +177,12 @@ interface ProgressionState {
 
   recordBattle: (input: BattleOutcomeInput) => void
   recordPuzzle: (input: { flawless: boolean; streak: number }) => void
+  /** Ranks a finished Rush run and pays it; one that solved nothing leaves no trace. */
+  recordRush: (run: RushRun) => void
+  /** Marks an endgame mastered, and pays it the first time only. */
+  recordEndgame: (id: string) => void
+  /** Reschedules a mistake due for review, and pays it when it was got right. */
+  recordMistakeReview: (input: { id: string; solved: boolean; day: string }) => void
   recordHunt: (input: { score: number; captures: number; champion: ChampionType }) => void
   recordCoachAnalysis: (input: {
     battleAccuracy: number | null
@@ -254,13 +264,20 @@ export const useProgressionStore = create<ProgressionState>()(
       const award = (
         xp: number,
         activity: Omit<Activity, 'id' | 'xp' | 'at'>,
-        updateStats: (stats: ProgressionStats) => ProgressionStats,
+        updateStats: (stats: ProgressionStats) => ProgressionStats = (stats) => stats,
         updateDaily: (counters: DailyCounters) => DailyCounters = (counters) => counters,
       ) =>
         set((state) => {
           const stats = updateStats(state.stats)
           // A new calendar day wipes the counters the challenges read.
           const base = countersForToday(state.daily)
+          const daily = updateDaily(base)
+          // A challenge is paid by the action that completes it. Counters only
+          // rise within a day, so it cannot be completed, or paid, twice.
+          const done = (counters: DailyCounters) =>
+            challengeProgress(counters).filter((row) => row.isComplete).length
+          const challengesDone = done(daily) - done(base)
+          const at = new Date().toISOString()
 
           // Badges are granted here rather than by each mode, so a stat can
           // never move without its badges being reconsidered.
@@ -268,11 +285,18 @@ export const useProgressionStore = create<ProgressionState>()(
           const fresh = earned.filter((id) => !state.unlockedBadges.includes(id))
 
           return {
-            xp: state.xp + xp,
+            xp: state.xp + xp + challengesDone * XP_REWARDS.challengeDone,
             stats,
-            daily: updateDaily(base),
+            daily,
             activities: [
-              { ...activity, id: activityId(), xp, at: new Date().toISOString() },
+              ...Array.from({ length: challengesDone }, () => ({
+                kind: activity.kind,
+                label: ACTIVITY_TEXT.fr.challenge,
+                id: activityId(),
+                xp: XP_REWARDS.challengeDone,
+                at,
+              })),
+              { ...activity, id: activityId(), xp, at },
               ...state.activities,
             ].slice(0, ACTIVITY_LIMIT),
             unlockedBadges: fresh.length
@@ -294,7 +318,7 @@ export const useProgressionStore = create<ProgressionState>()(
           const levelLabel = getLevel(levelId).label
           const xp =
             outcome === 'win'
-              ? XP_REWARDS.battleWin
+              ? XP_REWARDS.battleWin[levelId]
               : outcome === 'draw'
                 ? XP_REWARDS.battleDraw
                 : XP_REWARDS.battleLoss
@@ -333,6 +357,38 @@ export const useProgressionStore = create<ProgressionState>()(
             }),
             (counters) => ({ ...counters, puzzlesSolved: counters.puzzlesSolved + 1 }),
           )
+        },
+
+        recordRush: (run) => {
+          if (run.score <= 0) return
+          get().setPuzzleProgress((progress) => ({
+            ...progress,
+            rushRuns: recordRushRun(progress.rushRuns, run),
+          }))
+          award(rushXp(run.score), { kind: 'puzzle', label: ACTIVITY_TEXT.fr.rush(run.score) })
+        },
+
+        recordEndgame: (id) => {
+          if (get().puzzleProgress.endgamesMastered.includes(id)) return
+          get().setPuzzleProgress((progress) => ({
+            ...progress,
+            endgamesMastered: markMastered(progress.endgamesMastered, id),
+          }))
+          award(XP_REWARDS.endgameMastered, { kind: 'puzzle', label: ACTIVITY_TEXT.fr.endgame })
+        },
+
+        recordMistakeReview: ({ id, solved, day }) => {
+          // The page can still show a mistake another device has just reviewed,
+          // or one of an account since signed out: neither is to be paid here.
+          const { mistakes } = get().puzzleProgress
+          if (!mistakes.some((mistake) => mistake.id === id && mistake.due <= day)) return
+          get().setPuzzleProgress((progress) => ({
+            ...progress,
+            mistakes: reviewMistake(progress.mistakes, id, solved, day),
+          }))
+          if (solved) {
+            award(XP_REWARDS.mistakeSolved, { kind: 'puzzle', label: ACTIVITY_TEXT.fr.mistake })
+          }
         },
 
         recordHunt: ({ score, captures, champion }) => {

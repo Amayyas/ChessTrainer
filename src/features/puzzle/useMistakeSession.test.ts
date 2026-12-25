@@ -1,5 +1,6 @@
 import { act, renderHook, waitFor } from '@testing-library/react'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { XP_REWARDS } from '@/features/progression/levels'
 import type { Analysis } from '@/engine/stockfishEngine'
 import {
   ANSWER_MARGIN_CP,
@@ -52,6 +53,7 @@ describe('useMistakeSession', () => {
     expect(stored()).toEqual(
       expect.objectContaining({ streak: 1, due: addDays(dayKey(), REVIEW_INTERVALS[1]) }),
     )
+    expect(useProgressionStore.getState().xp).toBe(XP_REWARDS.mistakeSolved)
   })
 
   it('takes another move that costs no more than the margin', async () => {
@@ -73,6 +75,7 @@ describe('useMistakeSession', () => {
     })
     await waitFor(() => expect(result.current.status).toBe('wrong'))
     expect(stored()).toEqual(expect.objectContaining({ streak: 0, due: addDays(dayKey(), 1) }))
+    expect(useProgressionStore.getState().xp).toBe(0)
   })
 
   it('says so when the engine cannot judge, and leaves the schedule alone', async () => {

@@ -1,7 +1,7 @@
 import { Chess } from 'chess.js'
 import { useCallback, useState } from 'react'
 import { useStockfish } from '@/engine/useStockfish'
-import { ANSWER_MARGIN_CP, reviewMistake, type MistakePuzzle } from '@/features/puzzle/mistakes'
+import { ANSWER_MARGIN_CP, type MistakePuzzle } from '@/features/puzzle/mistakes'
 import { dayKey } from '@/features/puzzle/progress'
 import { useProgressionStore } from '@/store/useProgressionStore'
 import type { PieceSymbol, Square } from '@/utils/chess'
@@ -36,7 +36,7 @@ export interface UseMistakeSession {
  */
 export function useMistakeSession(puzzle: MistakePuzzle | null): UseMistakeSession {
   const { isReady, analyze } = useStockfish({ enabled: puzzle !== null, depth: ANSWER_DEPTH })
-  const setProgress = useProgressionStore((state) => state.setPuzzleProgress)
+  const recordReview = useProgressionStore((state) => state.recordMistakeReview)
   const [shown, setShown] = useState(puzzle?.id ?? null)
   const [fen, setFen] = useState(puzzle?.fen ?? new Chess().fen())
   const [status, setStatus] = useState<MistakeStatus>('solving')
@@ -54,12 +54,9 @@ export function useMistakeSession(puzzle: MistakePuzzle | null): UseMistakeSessi
     (solved: boolean) => {
       if (!puzzle) return
       setStatus(solved ? 'right' : 'wrong')
-      setProgress((progress) => ({
-        ...progress,
-        mistakes: reviewMistake(progress.mistakes, puzzle.id, solved, dayKey()),
-      }))
+      recordReview({ id: puzzle.id, solved, day: dayKey() })
     },
-    [puzzle, setProgress],
+    [puzzle, recordReview],
   )
 
   const attempt = useCallback(

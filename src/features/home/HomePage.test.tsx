@@ -1,8 +1,23 @@
-import { render, screen } from '@testing-library/react'
+import { render, screen, within } from '@testing-library/react'
 import { MemoryRouter } from 'react-router-dom'
 import { describe, expect, it } from 'vitest'
 import { ENGINE_LEVELS } from '@/engine/levels'
 import HomePage from '@/features/home/HomePage'
+import { XP_REWARDS } from '@/features/progression/levels'
+
+describe('HomePage challenges', () => {
+  it('says what each of the day’s challenges pays', () => {
+    render(
+      <MemoryRouter>
+        <HomePage />
+      </MemoryRouter>,
+    )
+    const challenges = within(screen.getByRole('region', { name: 'Défis du jour' }))
+    for (const item of challenges.getAllByRole('listitem')) {
+      expect(item).toHaveTextContent(`+${XP_REWARDS.challengeDone} XP`)
+    }
+  })
+})
 
 describe('HomePage battle card', () => {
   it('quotes the ladder that actually ships', () => {

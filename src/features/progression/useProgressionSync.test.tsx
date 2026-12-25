@@ -7,6 +7,7 @@ import { useProgressionSync } from '@/features/progression/useProgressionSync'
 import { useAuthStore } from '@/store/useAuthStore'
 import { useSavedBattle, useSavedCoachGame } from '@/store/savedGames'
 import { type ProgressionSnapshot, useProgressionStore } from '@/store/useProgressionStore'
+import { completeDailyChallenges } from '@/test/completeDailyChallenges'
 
 type QueryResult = { data: unknown; error: { message: string } | null }
 
@@ -64,6 +65,7 @@ describe('useProgressionSync — ownership', () => {
   it('keeps the day of a signed-in player across a re-render', () => {
     render(<Harness />)
     act(() => {
+      completeDailyChallenges()
       useProgressionStore.getState().recordHunt({ score: 890, captures: 12, champion: 'q' })
     })
     expect(localOnly()).toEqual({ huntScore: 890, activities: 1 })
@@ -79,6 +81,7 @@ describe('useProgressionSync — ownership', () => {
     // hiding the loss everywhere except the day's challenges and the feed.
     render(<Harness />)
     act(() => {
+      completeDailyChallenges()
       useProgressionStore.getState().recordHunt({ score: 890, captures: 12, champion: 'q' })
     })
 

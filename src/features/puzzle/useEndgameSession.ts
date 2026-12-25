@@ -4,7 +4,6 @@ import type { Analysis } from '@/engine/stockfishEngine'
 import { parseUciMove } from '@/engine/uci'
 import { useStockfish } from '@/engine/useStockfish'
 import type { Endgame, EndgameGoal } from '@/features/puzzle/endgames'
-import { markMastered } from '@/features/puzzle/progress'
 import { useChessGame, type UseChessGame } from '@/hooks/useChessGame'
 import { useProgressionStore } from '@/store/useProgressionStore'
 import type { Color, GameOverReason, PieceSymbol, Square } from '@/utils/chess'
@@ -101,7 +100,7 @@ export interface UseEndgameSession {
 export function useEndgameSession(endgame: Endgame | null): UseEndgameSession {
   const game = useChessGame(endgame?.fen)
   const { isReady, analyze } = useStockfish({ enabled: endgame !== null, depth: ENGINE_DEPTH })
-  const setProgress = useProgressionStore((state) => state.setPuzzleProgress)
+  const recordEndgame = useProgressionStore((state) => state.recordEndgame)
 
   const player: Color = endgame ? new Chess(endgame.fen).turn() : 'w'
   const [status, setStatus] = useState<EndgameStatus>('playing')
@@ -117,14 +116,9 @@ export function useEndgameSession(endgame: Endgame | null): UseEndgameSession {
       const { won } = ended
       setStatus(won ? 'won' : 'failed')
       setVerdict(ended)
-      if (won && endgame) {
-        setProgress((progress) => ({
-          ...progress,
-          endgamesMastered: markMastered(progress.endgamesMastered, endgame.id),
-        }))
-      }
+      if (won && endgame) recordEndgame(endgame.id)
     },
-    [endgame, setProgress],
+    [endgame, recordEndgame],
   )
 
   const restart = useCallback(() => {

@@ -1,9 +1,15 @@
-import { beforeEach, describe, expect, it } from 'vitest'
-import { XP_REWARDS, huntXp } from '@/features/progression/levels'
-import { emptyCounters } from '@/features/progression/challenges'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { XP_REWARDS, huntXp, rushXp } from '@/features/progression/levels'
+import {
+  CHALLENGE_POOL,
+  dailyChallenges,
+  emptyCounters,
+  type ChallengeId,
+} from '@/features/progression/challenges'
 import { EMPTY_PROGRESS, dayKey } from '@/features/puzzle/progress'
 import { EMPTY_STATS, useProgressionStore } from '@/store/useProgressionStore'
-import { getLevel } from '@/engine/levels'
+import { ENGINE_LEVELS, getLevel } from '@/engine/levels'
+import { completeDailyChallenges } from '@/test/completeDailyChallenges'
 
 const store = () => useProgressionStore.getState()
 
@@ -35,11 +41,18 @@ describe('useProgressionStore', () => {
   })
 
   it('awards XP for a win and records the checkmate', () => {
+    completeDailyChallenges()
     store().recordBattle({ outcome: 'win', byCheckmate: true, levelId: 1 })
 
-    expect(store().xp).toBe(XP_REWARDS.battleWin)
+    expect(store().xp).toBe(XP_REWARDS.battleWin[1])
     expect(store().stats).toMatchObject({ gamesPlayed: 1, gamesWon: 1, checkmatesDelivered: 1 })
     expect(store().activities[0]?.label).toMatch(/Victoire/)
+  })
+
+  it.each(ENGINE_LEVELS)('pays a win by the level beaten: $label', ({ id }) => {
+    completeDailyChallenges()
+    store().recordBattle({ outcome: 'win', byCheckmate: false, levelId: id })
+    expect(store().xp).toBe(XP_REWARDS.battleWin[id])
   })
 
   it('pays a loss less than a win', () => {
@@ -62,6 +75,7 @@ describe('useProgressionStore', () => {
   })
 
   it('keeps the best hunt score and totals the captures', () => {
+    completeDailyChallenges()
     store().recordHunt({ score: 250, captures: 6, champion: 'q' })
     store().recordHunt({ score: 120, captures: 4, champion: 'q' })
 
@@ -80,6 +94,7 @@ describe('useProgressionStore', () => {
   })
 
   it('ignores a coach analysis with no accuracy but still pays the XP', () => {
+    completeDailyChallenges()
     store().recordCoachAnalysis({ battleAccuracy: null })
     expect(store().stats.battleAccuracy).toBeNull()
     expect(store().xp).toBe(XP_REWARDS.coachGameAnalysed)
@@ -171,6 +186,129 @@ describe('useProgressionStore', () => {
     store().acknowledgeBadges()
     expect(store().pendingBadges).toEqual([])
     expect(store().unlockedBadges).toEqual(['first-mate'])
+  })
+})
+
+describe('the puzzle mode beyond the series', () => {
+  beforeEach(() => {
+    window.localStorage.clear()
+    store().reset()
+  })
+
+  it('ranks a Rush run and pays it by the puzzle', () => {
+    const run = { score: 11, at: '2026-12-25T10:00:00.000Z' }
+    store().recordRush(run)
+    expect(store().puzzleProgress.rushRuns).toEqual([run])
+    expect(store().xp).toBe(rushXp(11))
+    expect(store().activities[0]).toMatchObject({
+      kind: 'puzzle',
+      label: 'Rush terminé : 11 puzzles',
+      xp: rushXp(11),
+    })
+  })
+
+  it('leaves no trace of a run that solved nothing', () => {
+    store().recordRush({ score: 0, at: '2026-12-25T10:00:00.000Z' })
+    expect(store().puzzleProgress.rushRuns).toEqual([])
+    expect(store().activities).toEqual([])
+  })
+
+  it('pays an endgame the first time it is mastered, and never again', () => {
+    store().recordEndgame('lucena')
+    store().recordEndgame('lucena')
+    expect(store().puzzleProgress.endgamesMastered).toEqual(['lucena'])
+    expect(store().xp).toBe(XP_REWARDS.endgameMastered)
+    expect(store().activities).toHaveLength(1)
+  })
+
+  it('pays a mistake got right, and only reschedules one missed', () => {
+    const mistake = {
+      id: 'm1',
+      fen: '7k/8/6K1/8/8/8/8/Q7 w - - 0 1',
+      best: 'a1a8',
+      bestEval: { cp: 300, mate: null },
+      played: 'Qa2',
+      createdAt: '2026-12-20T10:00:00.000Z',
+      due: '2026-12-25',
+      streak: 0,
+    }
+    store().setPuzzleProgress((progress) => ({ ...progress, mistakes: [mistake] }))
+    store().recordMistakeReview({ id: 'm1', solved: false, day: '2026-12-25' })
+    expect(store().xp).toBe(0)
+    expect(store().activities).toEqual([])
+    expect(store().puzzleProgress.mistakes[0]?.due).toBe('2026-12-26')
+
+    store().recordMistakeReview({ id: 'm1', solved: true, day: '2026-12-26' })
+    expect(store().xp).toBe(XP_REWARDS.mistakeSolved)
+    expect(store().puzzleProgress.mistakes[0]?.streak).toBe(1)
+
+    // Already reviewed, as when another device did it first: not due any more.
+    store().recordMistakeReview({ id: 'm1', solved: true, day: '2026-12-26' })
+    expect(store().xp).toBe(XP_REWARDS.mistakeSolved)
+    expect(store().puzzleProgress.mistakes[0]?.streak).toBe(1)
+  })
+})
+
+describe('the daily challenges', () => {
+  /** Moves the clock to a day whose draw holds every one of `ids`. */
+  const onADayOffering = (...ids: ChallengeId[]) => {
+    for (let day = 1; day <= 365; day += 1) {
+      const noon = new Date(2027, 0, day, 12)
+      const offered = dailyChallenges(dayKey(noon)).map((challenge) => challenge.id)
+      if (ids.every((id) => offered.includes(id))) return vi.setSystemTime(noon)
+    }
+    throw new Error(`no day offers ${ids.join(' and ')}`)
+  }
+  const paid = () => store().activities.filter((line) => line.label === 'Défi du jour réussi')
+
+  beforeEach(() => {
+    vi.useFakeTimers({ toFake: ['Date'] })
+    window.localStorage.clear()
+    store().reset()
+  })
+  afterEach(() => vi.useRealTimers())
+
+  it('pays a challenge on the action that completes it, and only then', () => {
+    onADayOffering('puzzles-3')
+    const solve = () => store().recordPuzzle({ flawless: false, streak: 1 })
+    solve()
+    solve()
+    expect(paid()).toHaveLength(0)
+    solve()
+    expect(paid()).toHaveLength(1)
+    expect(store().xp).toBe(3 * XP_REWARDS.puzzleSolved + XP_REWARDS.challengeDone)
+    solve()
+    expect(paid()).toHaveLength(1)
+    expect(store().xp).toBe(4 * XP_REWARDS.puzzleSolved + XP_REWARDS.challengeDone)
+  })
+
+  it('pays each of two challenges one round completes', () => {
+    onADayOffering('hunt-150', 'hunt-captures-15')
+    store().recordHunt({ score: 200, captures: 15, champion: 'q' })
+    expect(paid()).toHaveLength(2)
+    expect(paid().every((line) => line.kind === 'hunt')).toBe(true)
+    expect(store().xp).toBe(huntXp(200) + 2 * XP_REWARDS.challengeDone)
+  })
+
+  it('pays nothing for a challenge the day does not offer', () => {
+    onADayOffering('puzzles-3')
+    const offered = dailyChallenges().map((challenge) => challenge.id)
+    expect(offered).not.toContain('puzzles-5')
+    for (let i = 0; i < 5; i += 1) store().recordPuzzle({ flawless: false, streak: 1 })
+    expect(paid()).toHaveLength(1)
+  })
+
+  it('counts nothing carried over from the day before', () => {
+    onADayOffering('puzzles-3')
+    useProgressionStore.setState({
+      daily: { ...emptyCounters('2026-01-01'), puzzlesSolved: 2 },
+    })
+    store().recordPuzzle({ flawless: false, streak: 1 })
+    expect(paid()).toHaveLength(0)
+  })
+
+  it('offers every challenge of the pool on some day, so each can be paid', () => {
+    for (const { id } of CHALLENGE_POOL) expect(() => onADayOffering(id)).not.toThrow()
   })
 })
 
