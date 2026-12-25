@@ -5,9 +5,10 @@ Codex, Cursor, Copilot, Gemini or another. Live at
 [chesstrainer.fr](https://chesstrainer.fr). `CLAUDE.md` imports this file and
 adds only what is specific to Claude Code; everything shared lives here, once.
 
-ChessTrainer is a static React app that runs Stockfish in the browser: an AI
-coach that grades every move, a battle mode with six calibrated levels, puzzles,
-and an arcade mode, the Piece Hunt. Supabase holds accounts, progression and a
+ChessTrainer is a static React app that runs Stockfish in the browser: a coach
+that plays against you and says what each move is worth, a battle mode with six
+calibrated levels, puzzles, and an arcade mode, the Piece Hunt, all in French and
+in American English. [docs/modes.md](docs/modes.md) has the rules of each. Supabase holds accounts, progression and a
 worldwide leaderboard. Every mode works without an account and without a
 backend.
 
@@ -76,23 +77,24 @@ they will be.
 
 ## Where things live
 
-| Path                                            | Contents                                                                                                   |
-| ----------------------------------------------- | ---------------------------------------------------------------------------------------------------------- |
-| `src/features/<domain>/`                        | One folder per mode or page, with its hooks: `coach`, `battle`, `puzzle`, `hunt`, `progression`, `auth`, … |
-| `src/i18n/`, `src/routes.ts`                    | The two languages: `defineMessages`, `useLocale`, and every page's address in each.                        |
-| `src/engine/`                                   | The Stockfish wrapper — the project's only domain class — and `levels.ts`, the difficulty ladder.          |
-| `src/store/`                                    | Zustand stores, persisted and versioned: progression, auth, board preferences.                             |
-| `src/utils/evaluation.ts`                       | Move grading and accuracy. See [docs/move-grading.md](docs/move-grading.md).                               |
-| `src/utils/describeBoard.ts`                    | What the boards say to a screen reader. See [docs/accessibility.md](docs/accessibility.md).                |
-| `src/components/`                               | `Board/` (chessground and the keyboard field), `UI/`, `Layout/`.                                           |
-| `src/lib/design-tokens.ts`                      | Every colour, size and duration. See [docs/design-system.md](docs/design-system.md).                       |
-| `src/seo.ts`                                    | Page titles and which pages are indexable; the sitemap and `llms.txt` are generated from it.               |
-| `src/entry-server.tsx`, `scripts/prerender.mjs` | The prerendered home page. See [docs/rendering.md](docs/rendering.md).                                     |
-| `supabase/migrations/`                          | The whole schema, policies and score validation. Append-only.                                              |
-| `supabase/tests/`                               | The policy tests, written from the attacker's side.                                                        |
-| `scripts/`                                      | Build steps, CI gates, the deployed-site check, Stockfish vendoring, the puzzle import, level calibration. |
-| `public/stockfish/`                             | Stockfish 18 `lite-single`, vendored from a pinned release. Never edit by hand.                            |
-| `e2e/`                                          | Playwright smoke tests, the CSP checks, the type-scale check.                                              |
+| Path                                            | Contents                                                                                                      |
+| ----------------------------------------------- | ------------------------------------------------------------------------------------------------------------- |
+| `src/features/<domain>/`                        | One folder per mode or page, with its hooks: `coach`, `battle`, `puzzle`, `hunt`, `auth`, `share`, `theme`, … |
+| `src/i18n/`, `src/routes.ts`                    | The two languages: `defineMessages`, `useLocale`, and every page's address in each.                           |
+| `src/engine/`                                   | The Stockfish wrapper — the project's only domain class — and `levels.ts`, the difficulty ladder.             |
+| `src/store/`                                    | Zustand stores, persisted and versioned: progression, auth, board preferences, unfinished games.              |
+| `src/utils/evaluation.ts`                       | Move grading and accuracy. See [docs/move-grading.md](docs/move-grading.md).                                  |
+| `src/utils/describeBoard.ts`                    | What the boards say to a screen reader. See [docs/accessibility.md](docs/accessibility.md).                   |
+| `src/test/`                                     | Guards on files that are not code: headers, CI, email templates, documentation links.                         |
+| `src/components/`                               | `Board/` (chessground and the keyboard field), `UI/`, `Layout/`.                                              |
+| `src/lib/design-tokens.ts`                      | Every colour, size and duration. See [docs/design-system.md](docs/design-system.md).                          |
+| `src/seo.ts`                                    | Page titles and which pages are indexable; the sitemap and `llms.txt` are generated from it.                  |
+| `src/entry-server.tsx`, `scripts/prerender.mjs` | The prerendered home page. See [docs/rendering.md](docs/rendering.md).                                        |
+| `supabase/migrations/`                          | The whole schema, policies and score validation. Append-only.                                                 |
+| `supabase/tests/`                               | The policy tests, written from the attacker's side.                                                           |
+| `scripts/`                                      | Build steps, CI gates, the deployed-site check, Stockfish vendoring, the puzzle import, level calibration.    |
+| `public/stockfish/`                             | Stockfish 18 `lite-single`, vendored from a pinned release. Never edit by hand.                               |
+| `e2e/`                                          | Playwright smoke tests, the CSP checks, the type-scale check.                                                 |
 
 The `@/` import alias points to `src/`. [docs/architecture.md](docs/architecture.md)
 has the diagrams of the engine, the modes, the stores and the data model.
@@ -108,6 +110,7 @@ agents and kept next to the code they govern.
 | `supabase/migrations/**`           | [.claude/rules/migrations.md](.claude/rules/migrations.md) |
 | any test file                      | [.claude/rules/testing.md](.claude/rules/testing.md)       |
 | a component, a colour, a font size | [docs/design-system.md](docs/design-system.md)             |
+| a phrase, a page, an email         | [docs/languages.md](docs/languages.md)                     |
 
 The short version of each:
 
@@ -153,7 +156,8 @@ The short version of each:
   decides the language. Nothing the player reads is written inline: it goes in
   the feature's `messages.ts`, a `defineMessages({ fr, en })` set read with
   `useMessages`, which fails to compile when one language lacks a phrase. A
-  store keeps codes, never sentences, and the page says them. No address is
+  store keeps codes, never sentences, and the page says them; the activity feed is
+  the one exception, and `activityText.ts` says why. No address is
   written either: links go through `usePaths()`, and a new page is added to
   `ROUTES` and `PATHS.en` in `src/routes.ts`, to `INDEXABLE` and `TITLES` in
   `src/seo.ts` and to `PAGES` in `App.tsx`. Each feature has an
@@ -162,7 +166,7 @@ The short version of each:
   the French does. The legal pages keep one whole text per language, and the
   French one binds; a change to one is a change to both. The auth emails are
   bilingual in `supabase/templates/` and pasted into the Supabase dashboard by
-  hand.
+  hand. [docs/languages.md](docs/languages.md) walks through each of these.
 - **Tests read nothing from the developer's `.env`.** `vite.config.ts` pins
   `VITE_SUPABASE_URL`, `VITE_SUPABASE_ANON_KEY` and `VITE_SITE_URL` empty under
   Vitest; anything a test asserts about must come
@@ -249,39 +253,38 @@ the screen it was for, whatever address Supabase drops it at; `robots.txt` and
 `sitemap.xml` generated from the route table; per-route titles and `noindex`.
 
 **The newsprint redesign, shipped in 2.5.0 (22 October 2026):** direction A,
-"Chronique", merged as one stack of four pull requests (#123, #124, #128,
-#130). Paper, ink and one red, the rubric; Newsreader; rules instead of boxes;
-moves in figurine notation. The boards are chessground drawn as a printed
-diagram, the dark squares hatched or, on the player's choice, plain; every board
-the player plays on takes a move typed in French notation. The rules are in
+"Chronique". Paper, ink and one red, the rubric; Newsreader; rules instead of
+boxes; moves in figurine notation; boards drawn as a printed diagram, with a field
+that takes a typed move. The rules are in
 [docs/design-system.md](docs/design-system.md).
 
-**Built after 2.5.0, live with the next release:** every board is said in
-words to a screen reader — the position as its description, each move in a
-live region, and in the Piece Hunt the danger, again on each square it follows
-the champion to. No square can be visited one by one; the keyboard field is how
-a move is made. Also `llms.txt`, a 404 for `/.well-known/`, and a fix for the
-Piece Hunt refilling the board onto the champion's square.
+**Shipped in 2.6.0 and 2.7.0 (29 October and 13 November 2026):** every board said
+in words to a screen reader, profile photos checked before they are published
+([docs/moderation.md](docs/moderation.md)), `llms.txt`, and the two lowest levels
+weakened below Stockfish's floor. 2.7.0 is the version in production until v3.
 
-**Built for v3, live with it:** the whole site in American English under
-`/en/`, with translated slugs, a language switch in the footer, a one-time
-suggestion for a reader whose browser asks for the other language, hreflang
-between the two versions, and the English home page prerendered. The two settings
-it needs outside the repository were made in Supabase in December 2026: the
-bilingual auth email templates, and the English pages among the Redirect URLs
-(see [docs/releasing.md](docs/releasing.md)).
+**Built for v3, merged and not yet released:**
 
-**The coach plays, built in December 2026 and not yet released:** testers took
-the Coach for a game against an AI and never understood they were to move both
-sides. An opponent now answers, at a level of the ladder, and the coach says
-what each move is worth in a sentence, built from the engine's lines without
-generative AI. A mistake holds the game until it is taken back or played on.
-Moving both sides is free analysis. See
-[docs/move-grading.md](docs/move-grading.md).
+- **The site in American English** under `/en/`, with a language switch and a
+  one-time suggestion ([docs/languages.md](docs/languages.md)). Its two settings
+  outside the repository, the email templates and the English Redirect URLs, are
+  made.
+- **The coach plays.** Testers took the Coach for a game against an AI and never
+  understood they were to move both sides. An opponent now answers, and the coach
+  says what each move is worth in a sentence, without generative AI
+  ([docs/move-grading.md](docs/move-grading.md)). It also names the opening,
+  replays the position before a mistake, and imports a game from Lichess.
+- **Puzzles** beyond the daily series: an expert band, Puzzle Rush, endgames
+  against the engine, and the player's own mistakes.
+- **A battle played blindfold**, an unfinished game kept on the device, an evening
+  edition of the page, any coach position shared as an image, and a feedback link.
 
-**An unfinished game is kept, not yet released either:** on the device, one for
-the battle and one for the coach, dropped when the person at the browser
-changes. See [docs/architecture.md](docs/architecture.md).
+[docs/modes.md](docs/modes.md) describes the modes as v3 plays them. The migrations
+v3 needs already run in production, ahead of the client.
+
+**What surrounds the site, hardened in December 2026:** `npm run db:backup`
+([docs/backups.md](docs/backups.md)), three more required checks on `main`, and a
+Site check that reads production against the release it serves rather than `main`.
 
 **Search Console:** the domain property is verified by DNS, the sitemap is
 submitted, and indexing has been requested for the home page. Nothing more to do
@@ -293,8 +296,8 @@ OVH panel also lists an empty "redirect" email offer for the domain; it is not
 where the mail lives.) Since 24 December 2026 Supabase sends the auth mail
 through that mailbox too, over OVH's SMTP, instead of its built-in service. So
 DMARC on this domain governs the auth mail, and a changed mailbox password stops
-it until Supabase has the new one. A real password reset arrived that day; its
-SPF, DKIM and DMARC results have not been read. DMARC has been at `p=reject`
+it until Supabase has the new one. A real password reset arrived that day, with
+SPF, DKIM and DMARC all `PASS`. DMARC has been at `p=reject`
 since 5 September 2026, after a week of aggregate reports came back clean with
 no legitimate sender failing.
 
