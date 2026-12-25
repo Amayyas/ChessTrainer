@@ -82,8 +82,9 @@ export default function BattlePage() {
       outcome: result.outcome,
       byCheckmate: game.status.reason === 'checkmate',
       levelId: level.id,
+      blindfold: isBlindfold,
     })
-  }, [phase, result, game.status.reason, level.id, recordBattle, isResumed])
+  }, [phase, result, game.status.reason, level.id, recordBattle, isResumed, isBlindfold])
 
   const stalled = !battle.isThinking && battle.isEngineStalled && phase === 'playing'
   const playerLabel = t.you[playerColor]

@@ -26,6 +26,8 @@ export default function ProfilePage() {
   const t = useMessages(PROFILE_MESSAGES)
   const xp = useProgressionStore((state) => state.xp)
   const stats = useProgressionStore((state) => state.stats)
+  const huntScores = useProgressionStore((state) => state.huntScores)
+  const puzzleProgress = useProgressionStore((state) => state.puzzleProgress)
   const unlocked = useProgressionStore((state) => state.unlockedBadges)
   const accuracyHistory = useProgressionStore((state) => state.accuracyHistory)
   const isReady = useAuthStore((state) => state.isReady)
@@ -93,7 +95,7 @@ export default function ProfilePage() {
         <DoubleRule />
         <AccuracyHistoryPanel entries={accuracyHistory} />
         <DoubleRule />
-        <BadgeAlbum stats={stats} unlocked={unlocked} />
+        <BadgeAlbum source={{ stats, huntScores, puzzleProgress }} unlocked={unlocked} />
       </div>
     </div>
   )

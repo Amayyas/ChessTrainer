@@ -23,6 +23,7 @@ import { PROGRESSION_MESSAGES } from '@/features/progression/messages'
 import LocaleProvider from '@/i18n/LocaleProvider'
 import { LOCALES } from '@/i18n/locale'
 import { useAuthStore } from '@/store/useAuthStore'
+import { EMPTY_PROGRESS } from '@/features/puzzle/progress'
 import { EMPTY_STATS, useProgressionStore } from '@/store/useProgressionStore'
 import { frenchIn } from '@/test/frenchIn'
 
@@ -136,7 +137,14 @@ describe.each(LOCALES)('Progression, the dashboard and the leaderboard, in %s', 
   it('says the badges: earned, begun and not begun', () => {
     const t = PROGRESSION_MESSAGES[locale].album
     const { container } = renderIn(
-      <BadgeAlbum stats={{ ...EMPTY_STATS, gamesWon: 1, puzzlesSolved: 40 }} unlocked={[]} />,
+      <BadgeAlbum
+        source={{
+          stats: { ...EMPTY_STATS, gamesWon: 1, puzzlesSolved: 40 },
+          huntScores: {},
+          puzzleProgress: EMPTY_PROGRESS,
+        }}
+        unlocked={[]}
+      />,
     )
     for (const words of [t.earned, t.nearest]) expect(screen.getByText(words)).toBeInTheDocument()
     expect(screen.getAllByText(t.toEarn)).not.toHaveLength(0)

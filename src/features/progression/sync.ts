@@ -1,3 +1,4 @@
+import { ENGINE_LEVELS } from '@/engine/levels'
 import type { BattleOutcome } from '@/features/battle/useBattleGame'
 import type { HuntScoreEntry, Scoreboard } from '@/features/hunt/scoring'
 import { emptyCounters, type DailyCounters } from '@/features/progression/challenges'
@@ -36,8 +37,13 @@ function normaliseStats(stats: unknown): ProgressionStats {
   const merged: ProgressionStats = { ...EMPTY_STATS }
   for (const key of Object.keys(EMPTY_STATS) as (keyof ProgressionStats)[]) {
     const value = (stats as Record<string, unknown>)[key]
-    // battleAccuracy is the one nullable field; every other stat is a count.
-    if (key === 'battleAccuracy') {
+    // levelsBeaten is a list of known levels, each once, and battleAccuracy the
+    // one nullable field; every other stat is a count.
+    if (key === 'levelsBeaten') {
+      merged.levelsBeaten = ENGINE_LEVELS.map((level) => level.id).filter(
+        (id) => Array.isArray(value) && value.includes(id),
+      )
+    } else if (key === 'battleAccuracy') {
       if (typeof value === 'number') merged.battleAccuracy = value
     } else if (typeof value === 'number' && Number.isFinite(value)) {
       merged[key] = value

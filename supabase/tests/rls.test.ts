@@ -2,6 +2,7 @@ import { randomUUID } from 'node:crypto'
 import { Client } from 'pg'
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it } from 'vitest'
 import { USERNAME_ACCENTED_LETTERS } from '../../src/lib/username'
+import { ENGINE_LEVELS } from '@/engine/levels'
 import { SCOREBOARD_SIZE } from '@/features/hunt/scoring'
 import { HISTORY_LIMIT, MAX_LEVEL_LENGTH } from '@/features/progression/accuracyHistory'
 import { BADGES } from '@/features/progression/badges'
@@ -759,6 +760,10 @@ function largestHonestSnapshot(): ProgressionSnapshot {
       huntCaptures: big,
       checkmatesDelivered: big,
       bestPuzzleStreak: big,
+      gamesAnalysed: big,
+      mistakesSolved: big,
+      blindfoldWins: big,
+      levelsBeaten: ENGINE_LEVELS.map((level) => level.id),
     },
     unlockedBadges: BADGES.map((badge) => badge.id),
     huntScores: Object.fromEntries(

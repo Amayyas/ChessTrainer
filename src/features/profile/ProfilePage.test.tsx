@@ -87,6 +87,12 @@ describe('ProfilePage', () => {
     expect(screen.getByText('34 parties, 56 % gagnées')).toBeInTheDocument()
   })
 
+  it('counts the reviewed games as the badges below do', () => {
+    useProgressionStore.setState({ stats: { ...EMPTY_STATS, gamesAnalysed: 10 } })
+    show()
+    expect(screen.getByText('10 parties analysées')).toBeInTheDocument()
+  })
+
   it('gives the hunt’s best round as a record, not as a total', () => {
     useProgressionStore.setState({
       stats: { ...EMPTY_STATS, bestHuntScore: 340, huntCaptures: 120 },

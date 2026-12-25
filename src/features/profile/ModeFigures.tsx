@@ -1,5 +1,6 @@
 import { LAYOUT_MESSAGES } from '@/components/Layout/messages'
 import { PROFILE_MESSAGES } from '@/features/profile/messages'
+import { gamesAnalysed } from '@/features/progression/badges'
 import { MODE_GLYPHS } from '@/features/progression/modeGlyphs'
 import { useLocale, useMessages } from '@/i18n/locale'
 import type { ActivityKind, ProgressionStats } from '@/store/useProgressionStore'
@@ -24,7 +25,7 @@ export default function ModeFigures({ stats }: { stats: ProgressionStats }) {
     {
       mode: 'coach',
       figure: battleAccuracy === null ? '—' : t.accuracy(formatPercent(battleAccuracy, locale)),
-      detail: t.reviewed(stats.battleAccuracySamples),
+      detail: t.reviewed(gamesAnalysed(stats)),
     },
     {
       mode: 'puzzle',

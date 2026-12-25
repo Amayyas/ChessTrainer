@@ -1,9 +1,15 @@
 import { LAYOUT_MESSAGES } from '@/components/Layout/messages'
 import Gauge from '@/components/UI/Gauge'
-import { BADGES, isEarned, nearestBadge, type Badge } from '@/features/progression/badges'
+import {
+  BADGES,
+  isEarned,
+  nearestBadge,
+  type Badge,
+  type BadgeSource,
+} from '@/features/progression/badges'
 import { PROGRESSION_MESSAGES } from '@/features/progression/messages'
 import { useLocale, useMessages } from '@/i18n/locale'
-import type { ActivityKind, ProgressionStats } from '@/store/useProgressionStore'
+import type { ActivityKind } from '@/store/useProgressionStore'
 import { cn } from '@/utils/cn'
 import { formatPercent } from '@/utils/format'
 
@@ -31,7 +37,7 @@ function Progress({ badge, value, wide }: { badge: Badge; value: number; wide?: 
   const name = useMessages(PROGRESSION_MESSAGES).badges[badge.id].label
   const say = (count: number) => (badge.unit ? formatPercent(count, locale) : String(count))
   return (
-    <span className="mt-1 flex flex-wrap items-center gap-x-2.5">
+    <span className="mt-1 flex flex-wrap items-center gap-x-2.5 gap-y-1">
       <Gauge
         value={value / badge.target}
         label={name}
@@ -50,18 +56,18 @@ function Progress({ badge, value, wide }: { badge: Badge; value: number; wide?: 
  * list, told apart by two shades of grey.
  */
 export default function BadgeAlbum({
-  stats,
+  source,
   unlocked,
 }: {
-  stats: ProgressionStats
+  source: BadgeSource
   unlocked: readonly string[]
 }) {
   const { album: t, badges: text } = useMessages(PROGRESSION_MESSAGES)
   const sections = useMessages(LAYOUT_MESSAGES).sections
   // Earned once is earned for good, though an average can fall back; and one
-  // the stats have just earned is granted at the next event, but shown now.
-  const isDone = (badge: Badge) => unlocked.includes(badge.id) || isEarned(badge, stats)
-  const nearest = nearestBadge(stats, isDone)
+  // just earned, or added since, is granted at the next event, but shown now.
+  const isDone = (badge: Badge) => unlocked.includes(badge.id) || isEarned(badge, source)
+  const nearest = nearestBadge(source, isDone)
 
   return (
     <section aria-labelledby="t-badges">
@@ -82,7 +88,7 @@ export default function BadgeAlbum({
             <p className="font-semibold">{text[nearest.id].label}</p>
             <p className="text-caption text-ink-soft">{text[nearest.id].description}</p>
           </div>
-          <Progress badge={nearest} value={nearest.valueOf(stats) ?? 0} wide />
+          <Progress badge={nearest} value={nearest.valueOf(source) ?? 0} wide />
         </div>
       )}
 
@@ -105,7 +111,7 @@ export default function BadgeAlbum({
             <ul className="grid grid-cols-2 gap-x-5 gap-y-7 sm:gap-x-7 md:grid-cols-3">
               {badges.map((badge) => {
                 const earned = isDone(badge)
-                const value = badge.valueOf(stats)
+                const value = badge.valueOf(source)
                 return (
                   <li key={badge.id} className="flex flex-col gap-3 sm:flex-row sm:gap-3.5">
                     <Seal badge={badge} earned={earned} />

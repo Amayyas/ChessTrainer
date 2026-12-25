@@ -189,6 +189,70 @@ describe('useProgressionStore', () => {
   })
 })
 
+describe('the counters the badges read', () => {
+  beforeEach(() => {
+    window.localStorage.clear()
+    store().reset()
+  })
+
+  it('keeps each level beaten once, and only when it is won', () => {
+    store().recordBattle({ outcome: 'win', byCheckmate: false, levelId: 3 })
+    store().recordBattle({ outcome: 'win', byCheckmate: false, levelId: 3 })
+    store().recordBattle({ outcome: 'draw', byCheckmate: false, levelId: 4 })
+    store().recordBattle({ outcome: 'loss', byCheckmate: true, levelId: 5 })
+    expect(store().stats.levelsBeaten).toEqual([3])
+  })
+
+  it('counts a game won blindfold, and not one lost', () => {
+    store().recordBattle({ outcome: 'win', byCheckmate: false, levelId: 1 })
+    store().recordBattle({ outcome: 'loss', byCheckmate: false, levelId: 1, blindfold: true })
+    expect(store().stats.blindfoldWins).toBe(0)
+    store().recordBattle({ outcome: 'win', byCheckmate: false, levelId: 1, blindfold: true })
+    expect(store().stats.blindfoldWins).toBe(1)
+  })
+
+  it('counts every review, on top of the battles reviewed before they were all counted', () => {
+    useProgressionStore.setState({ stats: { ...EMPTY_STATS, battleAccuracySamples: 20 } })
+    store().recordCoachAnalysis({ battleAccuracy: null })
+    expect(store().stats.gamesAnalysed).toBe(21)
+    store().recordCoachAnalysis({ battleAccuracy: 70, battle: review('2026-12-25T10:00:00.000Z') })
+    expect(store().stats.gamesAnalysed).toBe(22)
+  })
+
+  it('grants a badge read from the Hunt’s rounds or the puzzle progress as soon as they move', () => {
+    const playedAt = '2026-12-25T10:00:00.000Z'
+    for (const champion of ['q', 'r', 'b', 'n'] as const) {
+      expect(store().pendingBadges).not.toContain('champions')
+      store().setHuntScores((board) => ({
+        ...board,
+        [champion]: [{ champion, score: 0, captures: 0, playedAt }],
+      }))
+    }
+    expect(store().pendingBadges).toEqual(['champions'])
+
+    store().setPuzzleProgress((progress) => ({
+      ...progress,
+      rushRuns: [{ score: 15, at: playedAt }],
+    }))
+    expect(store().unlockedBadges).toEqual(['champions', 'rush-15'])
+  })
+
+  it('counts a streak extended by a puzzle solved again, which pays nothing', () => {
+    store().setPuzzleProgress((progress) => ({ ...progress, bestStreak: 7 }))
+    expect(store().stats.bestPuzzleStreak).toBe(7)
+    expect(store().pendingBadges).toEqual(['streak-7'])
+    // A later, shorter streak takes nothing back.
+    store().setPuzzleProgress((progress) => ({ ...progress, bestStreak: 0 }))
+    expect(store().stats.bestPuzzleStreak).toBe(7)
+  })
+
+  it('keeps a level beaten on either side of a sign-in', () => {
+    store().recordBattle({ outcome: 'win', byCheckmate: false, levelId: 3 })
+    store().hydrate({ ...blank(), stats: { ...EMPTY_STATS, levelsBeaten: [1, 2] } })
+    expect(store().stats.levelsBeaten).toEqual([1, 2, 3])
+  })
+})
+
 describe('the puzzle mode beyond the series', () => {
   beforeEach(() => {
     window.localStorage.clear()
@@ -237,10 +301,13 @@ describe('the puzzle mode beyond the series', () => {
     expect(store().xp).toBe(0)
     expect(store().activities).toEqual([])
     expect(store().puzzleProgress.mistakes[0]?.due).toBe('2026-12-26')
+    expect(store().stats.mistakesSolved).toBe(0)
 
     store().recordMistakeReview({ id: 'm1', solved: true, day: '2026-12-26' })
     expect(store().xp).toBe(XP_REWARDS.mistakeSolved)
     expect(store().puzzleProgress.mistakes[0]?.streak).toBe(1)
+
+    expect(store().stats.mistakesSolved).toBe(1)
 
     // Already reviewed, as when another device did it first: not due any more.
     store().recordMistakeReview({ id: 'm1', solved: true, day: '2026-12-26' })
@@ -445,6 +512,48 @@ describe('persisted storage migration', () => {
     expect(store().unlockedBadges).toEqual([])
     expect(store().activities).toEqual([])
     expect(store().ownerId).toBeNull()
+  })
+
+  it('gives an older record the counters it lacks, and does not announce its old badges', async () => {
+    const { gamesAnalysed, mistakesSolved, blindfoldWins, levelsBeaten, ...older } = EMPTY_STATS
+    void [gamesAnalysed, mistakesSolved, blindfoldWins, levelsBeaten]
+    for (const version of [3, 7]) {
+      window.localStorage.setItem(
+        'chesstrainer.progression',
+        JSON.stringify({
+          state: {
+            ownerId: null,
+            xp: 838,
+            stats: { ...older, gamesPlayed: 30, gamesWon: 12, checkmatesDelivered: 4 },
+            daily: emptyCounters(),
+            activities: [],
+            unlockedBadges: ['first-win', 'first-mate', 'veteran'],
+            pendingBadges: ['first-win', 'first-mate', 'veteran'],
+            huntScores: {},
+            puzzleProgress: EMPTY_PROGRESS,
+          },
+          version,
+        }),
+      )
+      await useProgressionStore.persist.rehydrate()
+      expect(store().xp).toBe(838)
+      expect(store().pendingBadges).toEqual([])
+      expect(store().unlockedBadges).toEqual(['first-win', 'first-mate', 'veteran'])
+
+      completeDailyChallenges()
+      store().recordBattle({ outcome: 'win', byCheckmate: false, levelId: 1, blindfold: true })
+      store().recordCoachAnalysis({ battleAccuracy: null })
+      expect(store().stats).toEqual({
+        ...EMPTY_STATS,
+        gamesPlayed: 31,
+        gamesWon: 13,
+        checkmatesDelivered: 4,
+        gamesAnalysed: 1,
+        blindfoldWins: 1,
+        levelsBeaten: [1],
+      })
+      expect(store().pendingBadges).toEqual(['blindfold', 'first-review'])
+    }
   })
 
   it('keeps a record that already carries its owner', async () => {
