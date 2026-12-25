@@ -278,7 +278,8 @@ weakened below Stockfish's floor. 2.7.0 is the version in production until v3.
   against the engine, and the player's own mistakes.
 - **The profile redrawn**: the player first, the settings on a page of their own,
   accuracy a bar a game, badges by mode and announced when earned, and experience
-  for every mode and by the level beaten.
+  for every mode and by the level beaten. Every other page is set the same way,
+  from shared pieces ([docs/design-system.md](docs/design-system.md)).
 - **A battle played blindfold**, an unfinished game kept on the device, an evening
   edition of the page, any coach position shared as an image, and a feedback link.
 
