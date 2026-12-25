@@ -19,6 +19,8 @@ export type EndgameGoal = 'mate' | 'promote' | 'hold'
 
 export interface Endgame {
   id: string
+  /** Its figurine in the list. */
+  glyph: string
   title: string
   goal: EndgameGoal
   /** The starting position. The player takes the side to move. */
@@ -30,6 +32,7 @@ export interface Endgame {
 export const ENDGAMES: readonly Endgame[] = [
   {
     id: 'mat-dame',
+    glyph: '♛',
     title: 'Le mat avec la dame',
     goal: 'mate',
     fen: '8/8/8/4k3/8/8/8/3QK3 w - - 0 1',
@@ -38,6 +41,7 @@ export const ENDGAMES: readonly Endgame[] = [
   },
   {
     id: 'mat-escalier',
+    glyph: '♜',
     title: 'Le mat de l’escalier',
     goal: 'mate',
     fen: '8/8/8/4k3/8/8/8/R3K2R w - - 0 1',
@@ -46,6 +50,7 @@ export const ENDGAMES: readonly Endgame[] = [
   },
   {
     id: 'mat-tour',
+    glyph: '♖',
     title: 'Le mat avec la tour',
     goal: 'mate',
     fen: '8/8/8/4k3/8/8/8/R3K3 w - - 0 1',
@@ -54,6 +59,7 @@ export const ENDGAMES: readonly Endgame[] = [
   },
   {
     id: 'pion-roi-devant',
+    glyph: '♟',
     title: 'Roi et pion : le roi devant',
     goal: 'promote',
     fen: '4k3/8/4K3/4P3/8/8/8/8 w - - 0 1',
@@ -62,6 +68,7 @@ export const ENDGAMES: readonly Endgame[] = [
   },
   {
     id: 'opposition',
+    glyph: '♚',
     title: 'Roi et pion : la défense par l’opposition',
     goal: 'hold',
     fen: '3k4/8/8/3K4/3P4/8/8/8 b - - 0 1',
@@ -70,6 +77,7 @@ export const ENDGAMES: readonly Endgame[] = [
   },
   {
     id: 'lucena',
+    glyph: '♙',
     title: 'La position de Lucena',
     goal: 'promote',
     fen: '1K1k4/1P6/8/8/8/8/r7/2R5 w - - 0 1',
@@ -78,6 +86,7 @@ export const ENDGAMES: readonly Endgame[] = [
   },
   {
     id: 'philidor',
+    glyph: '♔',
     title: 'La défense Philidor',
     goal: 'hold',
     fen: '4k3/8/r7/4PK2/8/8/8/1R6 b - - 0 1',

@@ -1,3 +1,4 @@
+import { BOARD_COLUMN } from '@/components/Board/playLayout'
 import { BoardControls, ChessBoard, MoveInput } from '@/components/Board'
 import { PUZZLE_MESSAGES } from '@/features/puzzle/messages'
 import type { PuzzleRunner } from '@/features/puzzle/usePuzzleRunner'
@@ -23,7 +24,7 @@ export default function PuzzleBoardColumn({
 }: PuzzleBoardColumnProps) {
   const t = useMessages(PUZZLE_MESSAGES)
   return (
-    <div className="mx-auto w-full max-w-[600px] self-start lg:pr-12">
+    <div className={BOARD_COLUMN}>
       {/* The frame answers the move: ink for a right one, the rubric for a
             wrong one. Said in words too, for a screen reader, which the frame
             alone never told. */}

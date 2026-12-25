@@ -1,7 +1,8 @@
 import { Chess } from 'chess.js'
 import { useState } from 'react'
+import { BOARD_COLUMN, PANEL, PLAY_GRID } from '@/components/Board/playLayout'
 import { BoardControls, ChessBoard, MoveInput } from '@/components/Board'
-import { Box, Button, PageHeader, Tag } from '@/components/UI'
+import { Box, Button, Tag } from '@/components/UI'
 import Notation from '@/components/UI/Notation'
 import { isPlayable } from '@/features/puzzle/collectMistakes'
 import { duePuzzles, type MistakePuzzle } from '@/features/puzzle/mistakes'
@@ -9,6 +10,8 @@ import { dayKey } from '@/features/puzzle/progress'
 import { useMistakeSession } from '@/features/puzzle/useMistakeSession'
 import { useProgressionStore } from '@/store/useProgressionStore'
 import type { Square } from '@/utils/chess'
+import PuzzleHeader from '@/features/puzzle/PuzzleHeader'
+import SideBox from '@/features/puzzle/SideBox'
 import { PUZZLE_MESSAGES } from '@/features/puzzle/messages'
 import { useLocale, useMessages } from '@/i18n/locale'
 import { formatDate } from '@/utils/format'
@@ -51,8 +54,8 @@ function MistakeBoard({ puzzle, onNext }: { puzzle: MistakePuzzle; onNext: () =>
   const bestSan = sanOf(puzzle.fen, puzzle.best)
 
   return (
-    <div className="grid gap-y-8 lg:grid-cols-[minmax(0,1fr)_minmax(0,25rem)]">
-      <div className="mx-auto w-full max-w-[600px] self-start lg:pr-12">
+    <div className={PLAY_GRID}>
+      <div className={BOARD_COLUMN}>
         <ChessBoard
           fen={session.fen}
           turn={side}
@@ -76,15 +79,15 @@ function MistakeBoard({ puzzle, onNext }: { puzzle: MistakePuzzle; onNext: () =>
         </BoardControls>
       </div>
 
-      <div className="flex flex-col gap-[22px] lg:border-l lg:border-ink/30 lg:pl-11">
-        <div>
+      <div className={PANEL}>
+        <SideBox side={side}>
           <h2 className={PANEL_HEAD}>{t.heading}</h2>
           <p className="mt-1 text-body">
             {t.playedBefore(numberIn(puzzle.fen))}
             <Notation san={puzzle.played} />
             {t.playedAfter}
           </p>
-        </div>
+        </SideBox>
 
         <div role="status" className="flex flex-col items-start gap-2">
           {session.status === 'checking' && (
@@ -141,8 +144,8 @@ export default function MistakesView() {
     const next = [...mistakes].sort((a, b) => a.due.localeCompare(b.due))[0]
     return (
       <div>
-        <PageHeader title={text.title} subtitle={subtitle} />
-        <Box className="mx-auto max-w-xl">
+        <PuzzleHeader subtitle={subtitle} />
+        <Box className="max-w-xl">
           <p className="text-body">
             {mistakes.length === 0
               ? t.empty
@@ -155,7 +158,7 @@ export default function MistakesView() {
 
   return (
     <div>
-      <PageHeader title={text.title} subtitle={subtitle} />
+      <PuzzleHeader subtitle={subtitle} />
       <MistakeBoard
         key={shown.id}
         puzzle={shown}

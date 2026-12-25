@@ -1,10 +1,13 @@
-import { Box, Button, PageHeader, Tag } from '@/components/UI'
+import { PANEL, PANEL_BESIDE, PLAY_GRID } from '@/components/Board/playLayout'
+import { Button, Tag } from '@/components/UI'
 import BoxScore from '@/components/UI/BoxScore'
 import PuzzleBoardColumn from '@/features/puzzle/PuzzleBoardColumn'
 import type { RushRun } from '@/features/puzzle/progress'
 import { RUSH_DURATION_MS, RUSH_MAX_STRIKES } from '@/features/puzzle/rushSet'
 import { difficultyOf } from '@/features/puzzle/types'
 import { useRushSession } from '@/features/puzzle/useRushSession'
+import PuzzleHeader from '@/features/puzzle/PuzzleHeader'
+import SideBox from '@/features/puzzle/SideBox'
 import { PUZZLE_MESSAGES } from '@/features/puzzle/messages'
 import { useLocale, useMessages } from '@/i18n/locale'
 import { cn } from '@/utils/cn'
@@ -70,15 +73,19 @@ export default function RushView() {
   if (rush.phase === 'ready' || !rush.puzzle) {
     return (
       <div>
-        <PageHeader title={text.title} subtitle={t.readySubtitle} />
-        <Box className="mx-auto flex max-w-xl flex-col gap-5">
-          {/* The rules, read from the constants that enforce them. */}
-          <p className="text-body">{t.rules(RUSH_DURATION_MS / 60_000, RUSH_MAX_STRIKES)}</p>
-          <Ranking runs={rush.ranking} current={null} />
-          <Button size="lg" fullWidth onClick={rush.start}>
-            {t.start}
-          </Button>
-        </Box>
+        <PuzzleHeader subtitle={t.readySubtitle} />
+        <div className={PLAY_GRID}>
+          <div className="flex flex-col items-start gap-6 lg:pr-12">
+            {/* The rules, read from the constants that enforce them. */}
+            <p className="text-lead">{t.rules(RUSH_DURATION_MS / 60_000, RUSH_MAX_STRIKES)}</p>
+            <Button size="lg" className="max-sm:w-full" onClick={rush.start}>
+              {t.start}
+            </Button>
+          </div>
+          <div className={PANEL_BESIDE}>
+            <Ranking runs={rush.ranking} current={null} />
+          </div>
+        </div>
       </div>
     )
   }
@@ -87,32 +94,37 @@ export default function RushView() {
     const outOfStrikes = rush.strikes >= RUSH_MAX_STRIKES
     return (
       <div>
-        <PageHeader title={text.title} subtitle={t.overSubtitle} />
-        <Box className="mx-auto flex max-w-xl flex-col gap-5">
-          <div>
-            <h2 className={PANEL_HEAD}>{t.summary}</h2>
-            <p className="mt-1 text-body italic">
-              {outOfStrikes ? t.outOfStrikes(RUSH_MAX_STRIKES) : t.timeUp}
-            </p>
-          </div>
-          <BoxScore
-            phoneColumns={3}
-            figures={[
-              { label: text.solved, value: rush.solved },
-              { label: t.record, value: Math.max(best, rush.solved) },
-              { label: text.errors, value: `${rush.strikes}/${RUSH_MAX_STRIKES}` },
-            ]}
-          />
-          {rush.isNewBest && (
+        <PuzzleHeader subtitle={t.overSubtitle} />
+        <div className={PLAY_GRID}>
+          <div className="flex flex-col items-start gap-6 lg:pr-12">
             <div>
-              <Tag tone="ink">{t.newRecord}</Tag>
+              <h2 className={PANEL_HEAD}>{t.summary}</h2>
+              <p className="mt-1 text-body italic">
+                {outOfStrikes ? t.outOfStrikes(RUSH_MAX_STRIKES) : t.timeUp}
+              </p>
             </div>
-          )}
-          <Ranking runs={rush.ranking} current={rush.lastRun} />
-          <Button size="lg" fullWidth onClick={rush.start}>
-            {t.again}
-          </Button>
-        </Box>
+            <BoxScore
+              className="w-full"
+              phoneColumns={3}
+              figures={[
+                { label: text.solved, value: rush.solved },
+                { label: t.record, value: Math.max(best, rush.solved) },
+                { label: text.errors, value: `${rush.strikes}/${RUSH_MAX_STRIKES}` },
+              ]}
+            />
+            {rush.isNewBest && (
+              <div>
+                <Tag tone="ink">{t.newRecord}</Tag>
+              </div>
+            )}
+            <Button size="lg" className="max-sm:w-full" onClick={rush.start}>
+              {t.again}
+            </Button>
+          </div>
+          <div className={PANEL_BESIDE}>
+            <Ranking runs={rush.ranking} current={rush.lastRun} />
+          </div>
+        </div>
       </div>
     )
   }
@@ -120,14 +132,14 @@ export default function RushView() {
   const puzzle = rush.puzzle
   return (
     <div>
-      <PageHeader title={text.title} subtitle={t.runSubtitle(rush.solved)} />
-      <div className="grid gap-y-8 lg:grid-cols-[minmax(0,1fr)_minmax(0,25rem)]">
+      <PuzzleHeader subtitle={t.runSubtitle(rush.solved)} />
+      <div className={PLAY_GRID}>
         <PuzzleBoardColumn
           runner={rush}
           interactive={!rush.isSolved && !rush.isPaused}
           idleMessage={t.nextIdle}
         />
-        <div className="flex flex-col gap-[22px] lg:border-l lg:border-ink/30 lg:pl-11">
+        <div className={PANEL}>
           <BoxScore
             phoneColumns={3}
             figures={[
@@ -136,11 +148,13 @@ export default function RushView() {
               { label: text.errors, value: `${rush.strikes}/${RUSH_MAX_STRIKES}` },
             ]}
           />
-          <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
-            <Tag>{text.difficulties[difficultyOf(puzzle.rating)]}</Tag>
-            <Tag>{puzzle.rating} Elo</Tag>
-          </div>
-          <p className="text-body italic">{text.toPlay(rush.solverColor)}</p>
+          <SideBox side={rush.solverColor}>
+            <p className="text-body font-semibold">{text.toPlay(rush.solverColor)}</p>
+            <div className="mt-1 flex flex-wrap items-center gap-x-4 gap-y-1">
+              <Tag>{text.difficulties[difficultyOf(puzzle.rating)]}</Tag>
+              <Tag>{puzzle.rating} Elo</Tag>
+            </div>
+          </SideBox>
           {best > 0 && <p className="text-caption italic text-ink-soft">{t.yourRecord(best)}</p>}
         </div>
       </div>
