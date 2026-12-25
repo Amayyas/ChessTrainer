@@ -42,6 +42,15 @@ export const PROGRESSION_MESSAGES = defineMessages({
         description: 'Tenir 80 % de précision sur au moins trois parties analysées.',
       },
     } satisfies Record<BadgeId, BadgeText>,
+    album: {
+      heading: 'Badges',
+      count: (earned: number, total: number) =>
+        `${earned} ${earned > 1 ? 'obtenus' : 'obtenu'} sur ${total}`,
+      inMode: (earned: number, total: number) => `${earned} sur ${total}`,
+      nearest: 'Le plus proche',
+      earned: 'Obtenu',
+      toEarn: 'À obtenir',
+    },
     challenges: {
       'puzzles-3': 'Résoudre 3 puzzles',
       'battle-win': "Gagner une partie contre l'IA",
@@ -98,6 +107,14 @@ export const PROGRESSION_MESSAGES = defineMessages({
         label: 'Precision',
         description: 'Hold 80% accuracy over at least three reviewed games.',
       },
+    },
+    album: {
+      heading: 'Badges',
+      count: (earned: number, total: number) => `${earned} earned of ${total}`,
+      inMode: (earned: number, total: number) => `${earned} of ${total}`,
+      nearest: 'The nearest',
+      earned: 'Earned',
+      toEarn: 'To earn',
     },
     challenges: {
       'puzzles-3': 'Solve 3 puzzles',

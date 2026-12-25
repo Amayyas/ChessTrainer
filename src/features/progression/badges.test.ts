@@ -1,5 +1,11 @@
 import { describe, expect, it } from 'vitest'
-import { BADGES, badgeById, earnedBadgeIds } from '@/features/progression/badges'
+import {
+  BADGES,
+  badgeById,
+  earnedBadgeIds,
+  isEarned,
+  nearestBadge,
+} from '@/features/progression/badges'
 import { EMPTY_STATS, type ProgressionStats } from '@/store/useProgressionStore'
 
 const stats = (overrides: Partial<ProgressionStats> = {}): ProgressionStats => ({
@@ -52,5 +58,34 @@ describe('badge conditions', () => {
     expect(earnedBadgeIds(stats({ battleAccuracy: 95, battleAccuracySamples: 3 }))).toContain(
       'precision',
     )
+  })
+})
+
+describe('nearestBadge', () => {
+  const nearest = (overrides: Partial<ProgressionStats>) => {
+    const now = stats(overrides)
+    return nearestBadge(now, (badge) => isEarned(badge, now))?.id ?? null
+  }
+
+  it('is the badge furthest along, not the one with the largest count', () => {
+    expect(nearest({ puzzlesSolved: 40, bestPuzzleStreak: 5 })).toBe('streak-7')
+  })
+
+  it('passes over a badge already earned', () => {
+    expect(nearest({ puzzlesSolved: 40, bestPuzzleStreak: 7 })).toBe('puzzles-100')
+  })
+
+  it('takes the first in the list on a tie', () => {
+    expect(nearest({ puzzlesSolved: 20, huntCaptures: 10 })).toBe('puzzles-100')
+  })
+
+  it('leaves out an average, which is held and not counted up', () => {
+    expect(nearest({ battleAccuracy: 79, battleAccuracySamples: 5, huntCaptures: 1 })).toBe(
+      'hunter',
+    )
+  })
+
+  it('is nothing before a badge is begun', () => {
+    expect(nearest({})).toBeNull()
   })
 })
