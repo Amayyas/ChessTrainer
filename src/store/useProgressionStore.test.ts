@@ -3,7 +3,7 @@ import { XP_REWARDS, huntXp } from '@/features/progression/levels'
 import { emptyCounters } from '@/features/progression/challenges'
 import { EMPTY_PROGRESS, dayKey } from '@/features/puzzle/progress'
 import { EMPTY_STATS, useProgressionStore } from '@/store/useProgressionStore'
-import { getLevel } from '@/engine/levels'
+import { ENGINE_LEVELS, getLevel } from '@/engine/levels'
 
 const store = () => useProgressionStore.getState()
 
@@ -37,9 +37,14 @@ describe('useProgressionStore', () => {
   it('awards XP for a win and records the checkmate', () => {
     store().recordBattle({ outcome: 'win', byCheckmate: true, levelId: 1 })
 
-    expect(store().xp).toBe(XP_REWARDS.battleWin)
+    expect(store().xp).toBe(XP_REWARDS.battleWin[1])
     expect(store().stats).toMatchObject({ gamesPlayed: 1, gamesWon: 1, checkmatesDelivered: 1 })
     expect(store().activities[0]?.label).toMatch(/Victoire/)
+  })
+
+  it.each(ENGINE_LEVELS)('pays a win by the level beaten: $label', ({ id }) => {
+    store().recordBattle({ outcome: 'win', byCheckmate: false, levelId: id })
+    expect(store().xp).toBe(XP_REWARDS.battleWin[id])
   })
 
   it('pays a loss less than a win', () => {

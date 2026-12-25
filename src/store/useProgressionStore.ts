@@ -294,7 +294,7 @@ export const useProgressionStore = create<ProgressionState>()(
           const levelLabel = getLevel(levelId).label
           const xp =
             outcome === 'win'
-              ? XP_REWARDS.battleWin
+              ? XP_REWARDS.battleWin[levelId]
               : outcome === 'draw'
                 ? XP_REWARDS.battleDraw
                 : XP_REWARDS.battleLoss

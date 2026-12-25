@@ -1,6 +1,8 @@
 import { describe, expect, it } from 'vitest'
+import { ENGINE_LEVELS } from '@/engine/levels'
 import {
   MAX_LEVEL,
+  XP_REWARDS,
   huntXp,
   levelFromXp,
   totalXpForLevel,
@@ -48,6 +50,14 @@ describe('levelFromXp', () => {
     for (let level = 2; level < MAX_LEVEL; level += 1) {
       expect(xpForNextLevel(level)).toBeGreaterThan(xpForNextLevel(level - 1))
     }
+  })
+})
+
+describe('a win', () => {
+  it('pays more at every level up the ladder, and always more than a draw', () => {
+    const pay = ENGINE_LEVELS.map(({ id }) => XP_REWARDS.battleWin[id])
+    expect(pay[0]).toBeGreaterThan(XP_REWARDS.battleDraw)
+    for (let i = 1; i < pay.length; i += 1) expect(pay[i]).toBeGreaterThan(pay[i - 1]!)
   })
 })
 

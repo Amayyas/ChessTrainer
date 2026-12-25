@@ -1,3 +1,5 @@
+import type { LevelId } from '@/engine/levels'
+
 /**
  * Experience and levels: XP is earned in every mode and
  * feeds a 1–30 ladder.
@@ -60,8 +62,8 @@ export function levelFromXp(totalXp: number): LevelProgress {
 
 /** XP awarded by each mode, so the rewards stay comparable across the app. */
 export const XP_REWARDS = {
-  /** Finishing a game against the engine. */
-  battleWin: 60,
+  /** Beating the engine, by the level beaten: one price for all made the weakest pay best. */
+  battleWin: { 1: 40, 2: 50, 3: 60, 4: 80, 5: 100, 6: 130 } satisfies Record<LevelId, number>,
   battleDraw: 30,
   battleLoss: 15,
   /** Solving a puzzle, before the flawless bonus. */
