@@ -7,9 +7,9 @@ import type { ReactNode } from 'react'
  */
 export function Section({ title, children }: { title: string; children: ReactNode }) {
   return (
-    <section className="border-t border-ink/30 pb-8 pt-5 first-of-type:border-t-0 first-of-type:pt-0">
-      <h2 className="mb-3 text-heading font-semibold">{title}</h2>
-      <div className="flex flex-col gap-3 text-pretty leading-relaxed">{children}</div>
+    <section className="grid gap-x-10 gap-y-3 border-t border-ink/30 py-7 first-of-type:border-t-0 first-of-type:pt-0 lg:grid-cols-[17rem_minmax(0,1fr)]">
+      <h2 className="text-heading font-semibold">{title}</h2>
+      <div className="flex max-w-3xl flex-col gap-3 text-pretty leading-relaxed">{children}</div>
     </section>
   )
 }

@@ -16,7 +16,7 @@ import { brand } from '@/lib/design-tokens'
 export default function LegalPage() {
   const Body = BODY[useLocale()]
   return (
-    <div className="mx-auto max-w-3xl">
+    <div>
       <Body />
     </div>
   )

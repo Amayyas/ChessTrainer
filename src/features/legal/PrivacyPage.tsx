@@ -19,7 +19,7 @@ import { PATHS } from '@/routes'
 export default function PrivacyPage() {
   const Body = BODY[useLocale()]
   return (
-    <div className="mx-auto max-w-3xl">
+    <div>
       <Body />
     </div>
   )
