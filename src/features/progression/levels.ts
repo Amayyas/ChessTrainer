@@ -85,6 +85,8 @@ export const XP_REWARDS = {
   endgameMastered: 40,
   /** Getting one of your own mistakes right at its review. */
   mistakeSolved: 10,
+  /** Completing one of the day's challenges, on top of what the play itself pays. */
+  challengeDone: 20,
   /** Reviewing a finished game in the coach. */
   coachGameAnalysed: 25,
 } as const

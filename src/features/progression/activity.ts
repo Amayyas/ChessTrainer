@@ -36,6 +36,7 @@ export function sayActivity(stored: string, locale: Locale): string {
   if (stored === fr.flawlessPuzzle) return t.flawlessPuzzle
   if (stored === fr.endgame) return t.endgame
   if (stored === fr.mistake) return t.mistake
+  if (stored === fr.challenge) return t.challenge
   if (stored === fr.puzzle) return t.puzzle
   if (stored === fr.coach) return t.coach
   return stored

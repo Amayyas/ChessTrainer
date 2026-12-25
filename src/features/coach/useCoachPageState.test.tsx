@@ -9,6 +9,7 @@ import { useCoachPageState } from '@/features/coach/useCoachPageState'
 import { XP_REWARDS } from '@/features/progression/levels'
 import { handOverSavedGames, useSavedCoachGame } from '@/store/savedGames'
 import { useProgressionStore } from '@/store/useProgressionStore'
+import { completeDailyChallenges } from '@/test/completeDailyChallenges'
 import type { Square } from '@/utils/chess'
 import type { MoveQuality } from '@/utils/evaluation'
 
@@ -186,6 +187,7 @@ describe('useCoachPageState', () => {
   })
 
   it('records a finished game once, with the reviewed side’s accuracy', async () => {
+    completeDailyChallenges()
     const { result, rerender } = renderHook(() => useCoachPageState(), {
       wrapper: withRouter({
         pgn: foolsMatePgn,
@@ -516,6 +518,7 @@ describe('useCoachPageState', () => {
     it.each([false, true])(
       'makes puzzles of the player’s mistakes only (left for free analysis: %s)',
       async (leaves) => {
+        completeDailyChallenges()
         insightAt = (fen) => ({
           eval: { cp: 20, mate: null },
           bestMove: fen.split(' ')[1] === 'b' ? { from: 'd7', to: 'd5' } : { from: 'e2', to: 'e4' },

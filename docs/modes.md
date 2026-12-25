@@ -142,7 +142,8 @@ Experience and statistics go through the `record…` functions of
   from the statistics each time one moves, so no mode grants them by hand.
 - **The daily challenges** ([`challenges.ts`](../src/features/progression/challenges.ts))
   are `DAILY_CHALLENGE_COUNT` of `CHALLENGE_POOL`, the same for every player on a given
-  day, read from counters that start again at midnight.
+  day, read from counters that start again at midnight. The action that completes one is
+  paid for it, once, on top of its own experience.
 
 ## What follows the account
 

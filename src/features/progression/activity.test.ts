@@ -50,6 +50,7 @@ describe('sayActivity', () => {
       fr.rush(11),
       fr.endgame,
       fr.mistake,
+      fr.challenge,
       fr.coach,
     ]
     for (const line of lines) {

@@ -5,7 +5,7 @@ import Gauge from '@/components/UI/Gauge'
 import ModeGrid from '@/features/home/ModeGrid'
 import LevelBar from '@/features/progression/LevelBar'
 import { challengeProgress } from '@/features/progression/challenges'
-import { levelFromXp } from '@/features/progression/levels'
+import { XP_REWARDS, levelFromXp } from '@/features/progression/levels'
 import { MODE_GLYPHS } from '@/features/progression/modeGlyphs'
 import { useProgressionStore } from '@/store/useProgressionStore'
 import { formatPercent } from '@/utils/format'
@@ -73,7 +73,7 @@ export default function HomePage() {
                       {challengeText[challenge.id]}
                     </span>
                     <span className="shrink-0 text-caption tabular-nums lining-nums text-ink-soft">
-                      {done} / {challenge.target}
+                      {done} / {challenge.target} · +{XP_REWARDS.challengeDone} XP
                     </span>
                   </div>
                   <Gauge value={done / challenge.target} label={challengeText[challenge.id]} />

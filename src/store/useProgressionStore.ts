@@ -11,6 +11,7 @@ import {
   type AccuracyEntry,
 } from '@/features/progression/accuracyHistory'
 import {
+  challengeProgress,
   countersForToday,
   emptyCounters,
   mergeCounters,
@@ -270,6 +271,13 @@ export const useProgressionStore = create<ProgressionState>()(
           const stats = updateStats(state.stats)
           // A new calendar day wipes the counters the challenges read.
           const base = countersForToday(state.daily)
+          const daily = updateDaily(base)
+          // A challenge is paid by the action that completes it. Counters only
+          // rise within a day, so it cannot be completed, or paid, twice.
+          const done = (counters: DailyCounters) =>
+            challengeProgress(counters).filter((row) => row.isComplete).length
+          const challengesDone = done(daily) - done(base)
+          const at = new Date().toISOString()
 
           // Badges are granted here rather than by each mode, so a stat can
           // never move without its badges being reconsidered.
@@ -277,11 +285,18 @@ export const useProgressionStore = create<ProgressionState>()(
           const fresh = earned.filter((id) => !state.unlockedBadges.includes(id))
 
           return {
-            xp: state.xp + xp,
+            xp: state.xp + xp + challengesDone * XP_REWARDS.challengeDone,
             stats,
-            daily: updateDaily(base),
+            daily,
             activities: [
-              { ...activity, id: activityId(), xp, at: new Date().toISOString() },
+              ...Array.from({ length: challengesDone }, () => ({
+                kind: activity.kind,
+                label: ACTIVITY_TEXT.fr.challenge,
+                id: activityId(),
+                xp: XP_REWARDS.challengeDone,
+                at,
+              })),
+              { ...activity, id: activityId(), xp, at },
               ...state.activities,
             ].slice(0, ACTIVITY_LIMIT),
             unlockedBadges: fresh.length
