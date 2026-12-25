@@ -1,3 +1,4 @@
+import { readFileSync } from 'node:fs'
 import { render, screen } from '@testing-library/react'
 import type { ComponentType } from 'react'
 import { MemoryRouter } from 'react-router-dom'
@@ -60,4 +61,13 @@ it.each(LOCALES)('names in %s every company that receives player data', (locale)
   for (const processor of ['Supabase', 'OVHcloud', 'OpenAI', 'Sentry']) {
     expect(container).toHaveTextContent(processor)
   }
+})
+
+it('promises to keep a backup for as long as the script does', () => {
+  const days = /^KEEP_DAYS=(\d+)$/m.exec(readFileSync('scripts/db-backup.sh', 'utf8'))?.[1]
+  expect(days).toBeDefined()
+  const { container: french } = renderIn(PrivacyPage, 'fr')
+  expect(french).toHaveTextContent(`${days} jours au plus`)
+  const { container: english } = renderIn(PrivacyPage, 'en')
+  expect(english).toHaveTextContent(`${days} days at most`)
 })

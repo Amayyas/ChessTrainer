@@ -179,6 +179,7 @@ The [`docs/`](docs/) folder goes further than this page:
 | [testing.md](docs/testing.md)             | The test layers and how to prove a test can fail                        |
 | [releasing.md](docs/releasing.md)         | From merge to release, the deploy budget, and when a release goes wrong |
 | [moderation.md](docs/moderation.md)       | Profile photos: how one is checked, reported, and reviewed              |
+| [backups.md](docs/backups.md)             | Backing up the database, and getting players back from a copy           |
 
 Coding agents start from [AGENTS.md](AGENTS.md).
 
