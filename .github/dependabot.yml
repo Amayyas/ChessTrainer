@@ -5,7 +5,7 @@
 #    they are taken deliberately rather than opened automatically — the move to
 #    Node 22 is what unblocks the ones that were held back.
 #  - Minor and patch updates are grouped into a single weekly PR per ecosystem,
-#    so the strict CI (five checks, tests, bundle budget) vets them together
+#    so the required checks vet them together
 #    rather than one noisy PR at a time.
 version: 2
 updates:
