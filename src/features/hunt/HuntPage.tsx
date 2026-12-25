@@ -1,8 +1,16 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { Link } from 'react-router-dom'
+import {
+  BOARD_COLUMN,
+  PANEL,
+  PANEL_BESIDE,
+  PANEL_PART,
+  PLAY_GRID,
+} from '@/components/Board/playLayout'
 import BoardControls from '@/components/Board/BoardControls'
-import { Box, Button, PageHeader, Tag } from '@/components/UI'
+import { Button, PageHeader, Tag } from '@/components/UI'
 import Alert from '@/components/UI/Alert'
+import Seal from '@/components/UI/Seal'
 import BoxScore from '@/components/UI/BoxScore'
 import { INLINE_LINK } from '@/components/UI/link'
 import HuntBoard from '@/features/hunt/HuntBoard'
@@ -147,36 +155,40 @@ export default function HuntPage() {
   if (game.phase === 'setup') {
     return (
       <div>
-        <PageHeader title={t.title} subtitle={t.setupSubtitle(ROUND_MS / 1000, STARTING_LIVES)} />
-        <Box className="mx-auto flex max-w-2xl flex-col gap-4">
-          <h2 className={PANEL_HEAD}>{t.chooseChampion}</h2>
-          <div className="grid gap-2.5 sm:grid-cols-2">
-            {CHAMPIONS.map((champion) => (
-              <button
-                key={champion}
-                type="button"
-                onClick={() => startRound(champion)}
-                className="flex items-start gap-3.5 border border-ink/30 p-3 text-left transition-colors hover:border-ink"
+        <PageHeader
+          glyph="♟"
+          title={t.title}
+          subtitle={t.setupSubtitle(ROUND_MS / 1000, STARTING_LIVES)}
+        />
+        <h2 className={cn(PANEL_HEAD, 'mb-5')}>{t.chooseChampion}</h2>
+        <div className="grid gap-x-7 gap-y-6 sm:grid-cols-2 lg:grid-cols-4">
+          {CHAMPIONS.map((champion) => (
+            <button
+              key={champion}
+              type="button"
+              onClick={() => startRound(champion)}
+              className="group flex items-start gap-3.5 border-t border-ink pt-4 text-left lg:flex-col"
+            >
+              <Seal
+                tone="plain"
+                className="transition-colors group-hover:border-ink group-hover:bg-ink group-hover:text-paper lg:size-24 lg:pt-3 lg:text-[3.75rem]"
               >
-                <span
-                  aria-hidden="true"
-                  className="w-10 shrink-0 text-center font-figurine text-[2.25rem] leading-none"
-                >
-                  {GLYPHS[champion]}
+                {GLYPHS[champion]}
+              </Seal>
+              <span>
+                <span className="block text-heading font-semibold">
+                  {t.champions[champion].name}
                 </span>
-                <span>
-                  <span className="block text-heading font-semibold">
-                    {t.champions[champion].name}
-                  </span>
-                  <span className="block text-caption">{t.champions[champion].moves}</span>
-                  <span className="mt-1 block text-caption italic text-ink-soft">
-                    {t.record(personalBest(scoreboard, champion))}
-                  </span>
+                <span className="block text-caption text-ink-soft">
+                  {t.champions[champion].moves}
                 </span>
-              </button>
-            ))}
-          </div>
-        </Box>
+                <span className="mt-1 block text-caption font-semibold">
+                  {t.record(personalBest(scoreboard, champion))}
+                </span>
+              </span>
+            </button>
+          ))}
+        </div>
       </div>
     )
   }
@@ -189,44 +201,54 @@ export default function HuntPage() {
     const displayedBest = Math.max(previousBest, game.score)
     return (
       <div>
-        <PageHeader title={t.title} subtitle={t.overSubtitle} />
-        <Box className="mx-auto flex max-w-xl flex-col gap-4">
-          <BoxScore
-            figures={[
-              { label: t.score, value: String(game.score) },
-              { label: t.captures, value: String(game.captures) },
-              { label: t.best, value: String(displayedBest) },
-            ]}
-          />
+        <PageHeader glyph="♟" title={t.title} subtitle={t.overSubtitle} />
+        <div className={PLAY_GRID}>
+          <div className="flex flex-col gap-6 lg:pr-12">
+            <BoxScore
+              phoneColumns={3}
+              figures={[
+                { label: t.score, value: String(game.score) },
+                { label: t.captures, value: String(game.captures) },
+                { label: t.best, value: String(displayedBest) },
+              ]}
+            />
 
-          <p className="text-body italic">
-            {t.encouragements[encouragement(game.score, previousBest, game.captures)]}
-          </p>
-
-          {filing === 'failed' && (
-            <>
-              <Alert>{t.sendFailed}</Alert>
-              <div>
-                <Button variant="secondary" size="sm" onClick={submitScore}>
-                  {t.retrySend}
-                </Button>
-              </div>
-            </>
-          )}
-
-          {unfiled && <Alert>{t.unfiled}</Alert>}
-
-          {!session && game.score > 0 && (
-            <p className="text-caption">
-              {t.guestBefore}
-              <Link to={paths.register} className={INLINE_LINK}>
-                {t.guestLink}
-              </Link>
-              {t.guestAfter}
+            <p className="text-body italic">
+              {t.encouragements[encouragement(game.score, previousBest, game.captures)]}
             </p>
-          )}
 
-          <div>
+            {filing === 'failed' && (
+              <>
+                <Alert>{t.sendFailed}</Alert>
+                <div>
+                  <Button variant="secondary" size="sm" onClick={submitScore}>
+                    {t.retrySend}
+                  </Button>
+                </div>
+              </>
+            )}
+
+            {unfiled && <Alert>{t.unfiled}</Alert>}
+
+            {!session && game.score > 0 && (
+              <p className="text-caption">
+                {t.guestBefore}
+                <Link to={paths.register} className={INLINE_LINK}>
+                  {t.guestLink}
+                </Link>
+                {t.guestAfter}
+              </p>
+            )}
+
+            <div className="flex flex-wrap gap-2.5">
+              <Button onClick={() => startRound(champion)}>{t.playAgain}</Button>
+              <Button variant="secondary" onClick={game.reset}>
+                {t.changePiece}
+              </Button>
+            </div>
+          </div>
+
+          <div className={PANEL_BESIDE}>
             <h2 className={cn(PANEL_HEAD, 'mb-2')}>{t.bestScores(t.champions[champion].name)}</h2>
             {rows.length === 0 ? (
               <p className="text-caption italic text-ink-soft">{t.noScore}</p>
@@ -248,14 +270,7 @@ export default function HuntPage() {
               </ol>
             )}
           </div>
-
-          <div className="flex flex-wrap gap-2.5">
-            <Button onClick={() => startRound(champion)}>{t.playAgain}</Button>
-            <Button variant="secondary" onClick={game.reset}>
-              {t.changePiece}
-            </Button>
-          </div>
-        </Box>
+        </div>
       </div>
     )
   }
@@ -266,6 +281,7 @@ export default function HuntPage() {
   return (
     <div>
       <PageHeader
+        glyph="♟"
         title={t.title}
         subtitle={t.playSubtitle(t.champions[champion].name)}
         actions={
@@ -277,8 +293,8 @@ export default function HuntPage() {
         }
       />
 
-      <div className="grid gap-y-8 lg:grid-cols-[minmax(0,1fr)_minmax(0,25rem)]">
-        <div className="mx-auto w-full max-w-[600px] self-start lg:pr-12">
+      <div className={PLAY_GRID}>
+        <div className={BOARD_COLUMN}>
           <HuntBoard
             champion={champion}
             championSquare={game.championSquare}
@@ -296,7 +312,7 @@ export default function HuntPage() {
           </BoardControls>
         </div>
 
-        <div className="flex flex-col gap-[22px] lg:border-l lg:border-ink/30 lg:pl-11">
+        <div className={PANEL}>
           <BoxScore
             figures={[
               { label: t.time, value: t.seconds(seconds), urgent: seconds <= 10 },
@@ -306,7 +322,7 @@ export default function HuntPage() {
             ]}
           />
 
-          <div className="flex items-baseline justify-between">
+          <div className={cn(PANEL_PART, 'flex items-baseline justify-between')}>
             <span className={PANEL_HEAD}>{t.lives}</span>
             <span aria-label={t.livesLeft(game.lives)} className="text-heading">
               {'♥'.repeat(Math.max(0, game.lives))}
@@ -316,7 +332,7 @@ export default function HuntPage() {
             </span>
           </div>
 
-          <p className="text-caption italic text-ink-soft">{t.howTo}</p>
+          <p className={cn(PANEL_PART, 'text-caption italic text-ink-soft')}>{t.howTo}</p>
 
           <div>
             <Button variant="quiet" size="sm" onClick={game.reset}>
