@@ -20,7 +20,7 @@ import type { UsePracticeSession } from '@/features/puzzle/usePracticeSession'
 import type { UsePuzzleSession } from '@/features/puzzle/usePuzzleSession'
 import type { UseRushSession } from '@/features/puzzle/useRushSession'
 import LocaleProvider from '@/i18n/LocaleProvider'
-import { LOCALES } from '@/i18n/locale'
+import { LOCALES, type Locale } from '@/i18n/locale'
 import { useProgressionStore } from '@/store/useProgressionStore'
 import { frenchIn } from '@/test/frenchIn'
 
@@ -300,4 +300,22 @@ describe.each(LOCALES)('Puzzles, in %s', (locale) => {
       check(panel())
     },
   )
+})
+
+// English counts zero in the plural, French in the singular: "0 days", "0 jour".
+it('counts in the plural of each language', () => {
+  const counted = (locale: Locale, count: number) => {
+    const t = PUZZLE_MESSAGES[locale]
+    return [
+      t.streak(count),
+      t.scoreLine(100, '1 s', count),
+      t.rush.puzzles(count),
+      t.rush.runSubtitle(count),
+      t.rush.yourRecord(count),
+    ].map((line) => /\b(jour|erreur|puzzle|day|error)(s?)\b/.exec(line)?.[2])
+  }
+  const singular = Array(5).fill('')
+  const plural = Array(5).fill('s')
+  expect([0, 1, 2].map((count) => counted('en', count))).toEqual([plural, singular, plural])
+  expect([0, 1, 2].map((count) => counted('fr', count))).toEqual([singular, singular, plural])
 })
