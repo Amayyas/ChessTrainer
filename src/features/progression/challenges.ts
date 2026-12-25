@@ -1,4 +1,5 @@
 import { dayKey } from '@/features/puzzle/progress'
+import type { ActivityKind } from '@/store/useProgressionStore'
 
 /** Counters that reset every calendar day, feeding the daily challenges. */
 export interface DailyCounters {
@@ -56,6 +57,8 @@ export type ChallengeId =
 /** A daily challenge; what it asks for is said in messages.ts. */
 export interface Challenge {
   id: ChallengeId
+  /** The mode it is met in. */
+  mode: ActivityKind
   target: number
   /** Reads how far the day has got. */
   progressOf: (counters: DailyCounters) => number
@@ -65,31 +68,37 @@ export interface Challenge {
 export const CHALLENGE_POOL: readonly Challenge[] = [
   {
     id: 'puzzles-3',
+    mode: 'puzzle',
     target: 3,
     progressOf: (counters) => counters.puzzlesSolved,
   },
   {
     id: 'battle-win',
+    mode: 'battle',
     target: 1,
     progressOf: (counters) => counters.battleWins,
   },
   {
     id: 'hunt-150',
+    mode: 'hunt',
     target: 150,
     progressOf: (counters) => counters.huntScore,
   },
   {
     id: 'hunt-captures-15',
+    mode: 'hunt',
     target: 15,
     progressOf: (counters) => counters.huntCaptures,
   },
   {
     id: 'coach-analysis',
+    mode: 'coach',
     target: 1,
     progressOf: (counters) => counters.coachAnalyses,
   },
   {
     id: 'puzzles-5',
+    mode: 'puzzle',
     target: 5,
     progressOf: (counters) => counters.puzzlesSolved,
   },

@@ -60,13 +60,12 @@ describe('BoxScore', () => {
 
   it('is the only place a box score is written', () => {
     // Five hand-written copies each picked their own figure size, padding and
-    // way of ruling the columns. A figure over its name, as a description
-    // list turned upside down, is now this component's alone.
+    // way of ruling the columns. Figures and their names, as a description
+    // list, are now this component's alone.
     const handWritten = sources(resolve('src'))
       .filter((path) => !path.endsWith('BoxScore.tsx'))
       .filter((path) => {
-        const source = readFileSync(path, 'utf8')
-        return source.includes('<dt') && source.includes('flex-col-reverse')
+        return readFileSync(path, 'utf8').includes('<dt')
       })
     expect(handWritten).toEqual([])
   })
