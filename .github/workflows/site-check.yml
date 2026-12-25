@@ -9,6 +9,12 @@
 # docs/releasing.md). The schedule catches what no deploy causes: a setting
 # changed in the Netlify UI, a certificate, the domain.
 #
+# Production is the latest release, not main, so it is checked with the script
+# and the netlify.toml of that release's tag. Checked with main's, it was red
+# from the first unreleased header change until the next release, and an alert
+# that is always red reports nothing. Any other address, a deploy preview, is
+# checked with the branch the run was started from.
+#
 # Each run makes 19 requests and downloads about 215 KB, most of it the bundle
 # the cache check fetches — roughly 1 Netlify credit a month at this rate. That
 # is 0.7 measured when the schedule was turned on, plus the eight requests of
@@ -33,9 +39,26 @@ jobs:
   check:
     name: Check the deployed site
     runs-on: ubuntu-latest
+    env:
+      BASE_URL: ${{ inputs.base-url || 'https://chesstrainer.fr' }}
     steps:
+      # An empty ref would check out the branch without a word, hence the test.
+      - name: Find the code this address should be serving
+        id: expected
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          ref="$GITHUB_SHA"
+          if [ "${BASE_URL%/}" = https://chesstrainer.fr ]; then
+            ref=$(gh release view --repo "$GITHUB_REPOSITORY" --json tagName --jq .tagName)
+          fi
+          test -n "$ref"
+          echo "Checking $BASE_URL against $ref"
+          echo "ref=$ref" >> "$GITHUB_OUTPUT"
+
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
         with:
+          ref: ${{ steps.expected.outputs.ref }}
           persist-credentials: false
 
       # The script imports src/routes.ts, so it needs Node's type stripping:
@@ -45,6 +68,4 @@ jobs:
           node-version-file: .nvmrc
 
       - name: check-deployed
-        env:
-          BASE_URL: ${{ inputs.base-url || 'https://chesstrainer.fr' }}
         run: node scripts/check-deployed.mjs "$BASE_URL"

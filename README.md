@@ -333,9 +333,8 @@ Run `npm run ci` before every commit: it is the same sequence as the remote CI.
 ## Continuous integration
 
 [`.github/workflows/ci.yml`](.github/workflows/ci.yml) runs on every pull
-request and every push to `main`. The `main` branch is protected, and five of
-these jobs are required to pass before a merge: **Quality**, **Unit tests**,
-**Build & bundle budget**, **Database policies** and **Lighthouse**.
+request and every push to `main`. The `main` branch is protected: every job in
+the table below must pass before a merge, and so must **CodeQL**.
 
 Required checks are matched **by name**. Renaming one of those jobs does not
 weaken the gate, it jams it: the old name never reports again and every pull
@@ -346,12 +345,14 @@ request stays blocked until the protection is updated to match.
 | Quality (Node 22 and 24) | `format:check`, `lint`, `typecheck`                                              |
 | Unit tests               | Vitest + coverage, published as an artifact                                      |
 | Build & bundle budget    | dependency audit (`scripts/audit-gate.mjs`), production build, size-budget check |
-| Database policies        | Row Level Security and the score RPCs, on a real Postgres                        |
+| Database policies        | Row Level Security, the score RPCs and the backup, on a real Postgres            |
 | Lighthouse               | Performance & accessibility audit, 3 runs, report artifact                       |
+| Browser smoke            | Playwright against the production build, in guest mode                           |
+| Lint scripts & workflows | shellcheck on the shell scripts, actionlint on the workflows                     |
 
 [`codeql.yml`](.github/workflows/codeql.yml) runs separately, on the same
 triggers plus a weekly pass — new rules ship regularly, and code that was clean
-last month can stop being so untouched. It is not a required check.
+last month can stop being so untouched. It is a required check too.
 
 It reads the app's TypeScript. The database is where this project's real
 security lives — the Row Level Security policies and the score validation — and

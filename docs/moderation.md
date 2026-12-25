@@ -116,7 +116,4 @@ function is deployed, every upload fails with `failed` and nothing else is
 affected.
 
 The release also changes `img-src` in the Content-Security-Policy so the site
-may load images from Supabase Storage. Between the merge and the release, the
-scheduled Site check compares production with `main`'s `netlify.toml` and
-reports a CSP difference. That is expected, as with any CSP change, and clears
-once the release deploys.
+may load images from Supabase Storage.
