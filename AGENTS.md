@@ -261,9 +261,9 @@ that takes a typed move. The rules are in
 **Shipped in 2.6.0 and 2.7.0 (29 October and 13 November 2026):** every board said
 in words to a screen reader, profile photos checked before they are published
 ([docs/moderation.md](docs/moderation.md)), `llms.txt`, and the two lowest levels
-weakened below Stockfish's floor. 2.7.0 is the version in production until v3.
+weakened below Stockfish's floor.
 
-**Built for v3, merged and not yet released:**
+**Shipped in 3.0.0 (28 December 2026):**
 
 - **The site in American English** under `/en/`, with a language switch and a
   one-time suggestion ([docs/languages.md](docs/languages.md)). Its two settings
@@ -283,8 +283,7 @@ weakened below Stockfish's floor. 2.7.0 is the version in production until v3.
 - **A battle played blindfold**, an unfinished game kept on the device, an evening
   edition of the page, any coach position shared as an image, and a feedback link.
 
-[docs/modes.md](docs/modes.md) describes the modes as v3 plays them. The migrations
-v3 needs already run in production, ahead of the client.
+[docs/modes.md](docs/modes.md) describes the modes as they are played now.
 
 **What surrounds the site, hardened in December 2026:** `npm run db:backup`
 ([docs/backups.md](docs/backups.md)), three more required checks on `main`, and a
