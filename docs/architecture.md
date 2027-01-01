@@ -549,7 +549,8 @@ shape of one means raising its version and reading the old shape in `migrate`.
 ## 4. Data model
 
 Every table is protected by Row Level Security. A SQL trigger creates the profile
-on sign-up, so an account can never exist without one.
+on sign-up, so an account can never exist without one. Another,
+`user_metadata_size_bounded`, limits the size of the account's metadata.
 
 `progression` carries the whole of a player's personal progress, including the
 hunt board and everything about puzzles as JSON documents. Those two used to sit
