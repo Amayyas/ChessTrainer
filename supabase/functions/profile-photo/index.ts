@@ -6,7 +6,8 @@
 // DELETE no body:     the caller's photo removed, the piece shown again.
 //
 // Secrets: OPENAI_API_KEY, set with `supabase secrets set`. SUPABASE_URL and
-// SUPABASE_SERVICE_ROLE_KEY are provided by the platform.
+// SUPABASE_SECRET_KEYS, a JSON object of the secret keys by name, are provided
+// by the platform.
 
 import { createClient, type SupabaseClient } from 'npm:@supabase/supabase-js@2.117.3'
 import {
@@ -138,7 +139,7 @@ Deno.serve(async (request) => {
 
   const admin = createClient(
     Deno.env.get('SUPABASE_URL')!,
-    Deno.env.get('SUPABASE_SERVICE_ROLE_KEY')!,
+    JSON.parse(Deno.env.get('SUPABASE_SECRET_KEYS')!)['default'],
     { auth: { persistSession: false, autoRefreshToken: false } },
   )
 

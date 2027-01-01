@@ -10,7 +10,7 @@ import { MAX_PHOTO_BYTES, statusFor } from './rules'
  */
 
 const PROJECT = 'https://project.supabase.test'
-const ADMIN_KEY = 'legacy-service-role-key'
+const ADMIN_KEY = 'sb_secret_default'
 const PLAYER = '11111111-1111-4111-8111-111111111111'
 const TOKEN = 'the-player-token'
 
@@ -108,7 +108,10 @@ beforeEach(() => {
   calls.length = 0
   env.clear()
   env.set('SUPABASE_URL', PROJECT)
-  env.set('SUPABASE_SERVICE_ROLE_KEY', ADMIN_KEY)
+  // Supabase hands a function every secret key by name, and the legacy one until
+  // it is retired.
+  env.set('SUPABASE_SECRET_KEYS', JSON.stringify({ other: 'sb_secret_other', default: ADMIN_KEY }))
+  env.set('SUPABASE_SERVICE_ROLE_KEY', 'legacy-service-role-key')
   env.set('OPENAI_API_KEY', 'openai-key')
   answers = {
     [USER]: { body: { id: PLAYER, aud: 'authenticated' } },
@@ -148,7 +151,7 @@ describe('who is asking', () => {
 })
 
 describe('the key it works under', () => {
-  it("is the project's admin key, on every request to the project", async () => {
+  it("is the project's default secret key, on every request to the project", async () => {
     await ask('POST', jpeg())
     await ask('DELETE')
     const toProject = calls.filter((call) => call.url.origin === PROJECT)
