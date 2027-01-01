@@ -237,6 +237,9 @@ export default defineConfig(({ mode, isSsrBuild }) => {
       // The Edge Functions' decisions too: the code that runs on Deno is kept
       // to wiring, and what it decides lives beside it in plain TypeScript.
       include: ['src/**/*.{test,spec}.{ts,tsx}', 'supabase/functions/**/*.test.ts'],
+      // Deno's way of naming a package, which Node cannot resolve: a function's
+      // test gets the copy the app installs.
+      alias: [{ find: /^npm:(@[^/]+\/[^@]+)@.+$/, replacement: '$1' }],
       coverage: {
         provider: 'v8',
         reporter: ['text-summary', 'lcov'],
