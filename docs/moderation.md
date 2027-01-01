@@ -23,7 +23,7 @@ crop to a centred square,
 
 - **No client can write a photo.** `profiles.photo_path` has no grant for
   `anon` or `authenticated`, and no policy on `storage.objects` lets a client
-  upload. The function, holding the service role key, is the only way in. The
+  upload. The function, holding the project's secret key, is the only way in. The
   three functions it calls are executable by `service_role` alone.
 - **The browser re-encodes every photo.** A canvas holds pixels and nothing
   else, so the camera's metadata, location included, never leaves the device.
@@ -36,7 +36,8 @@ crop to a centred square,
 
 The function's decisions are in
 [`supabase/functions/profile-photo/rules.ts`](../supabase/functions/profile-photo/rules.ts),
-tested by Vitest. The Deno entry point beside it is wiring only.
+and the Deno entry point beside it makes the requests. Vitest tests both, the
+second with the real Supabase library and a fake network.
 
 ## What the automatic check does not see
 
@@ -108,6 +109,11 @@ npx supabase db push --remote                         # the migration
 npx supabase secrets set OPENAI_API_KEY=sk-...        # once
 npx supabase functions deploy profile-photo
 ```
+
+The function reads the secret key named `default` from `SUPABASE_SECRET_KEYS`,
+which Supabase provides. Check that it is there, under **Edge Functions >
+Secrets**, before deploying: without it every request fails, and so does deleting
+an account.
 
 The order matters. The leaderboard's query names `profiles.photo_path`: on a
 database without that migration the leaderboard cannot load at all, since

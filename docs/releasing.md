@@ -143,6 +143,10 @@ nothing.
 Roll back to the previous deploy in the Netlify UI: it is free and needs no
 build. Then fix forward, in a new release.
 
+**Never go back to 3.0.0 or an earlier deploy.** The Supabase key is written into
+each bundle at build time, and those carry the legacy `anon` key. Once the legacy
+keys are disabled, sign-in, sync and the leaderboard fail there.
+
 If the enforced CSP is what broke a mode, the comment above the headers in
 `netlify.toml` gives the stopgap: rename the key to
 `Content-Security-Policy-Report-Only` and release, which keeps the policy
@@ -168,7 +172,8 @@ repository is being worked on.
   `VITE_SUPABASE_ANON_KEY`, `VITE_SITE_URL`, `VITE_SENTRY_DSN`,
   `SENTRY_AUTH_TOKEN`), the build hook, Force HTTPS, and the domain. The `VITE_`
   ones are written into the bundle at build time, so changing one means
-  rebuilding — which is a deploy.
+  rebuilding — which is a deploy. `VITE_SUPABASE_ANON_KEY` holds the
+  **publishable** key, whatever its name says.
 - **Supabase:** the Site URL and the Redirect URLs, matched exactly — a deployed
   address missing from them fails every sign-in. Each page an email or Google
   sends a player back to is listed in both languages: the profile and the new
@@ -187,4 +192,4 @@ repository is being worked on.
   messages an hour, and on this project's plan it locks the templates.
 - **GitHub:** branch protection on `main` and its required checks, matched by
   name; the `RELEASE_PLEASE_TOKEN`, `SUPABASE_URL` and `SUPABASE_ANON_KEY`
-  secrets.
+  secrets. `SUPABASE_ANON_KEY` holds the publishable key too.
