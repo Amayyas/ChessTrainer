@@ -1,5 +1,13 @@
 # Changelog
 
+## [3.0.1](https://github.com/Amayyas/ChessTrainer/compare/v3.0.0...v3.0.1) (2027-01-01)
+
+
+### Bug Fixes
+
+* **functions:** move profile-photo to Supabase's new API keys ([7158743](https://github.com/Amayyas/ChessTrainer/commit/715874308eb87768bcef87e9e7860b2492cf7aba))
+* **functions:** read Supabase's new secret key in profile-photo ([30bcd94](https://github.com/Amayyas/ChessTrainer/commit/30bcd94e05b004473a0c29084117d3a457b21429))
+
 ## [3.0.0](https://github.com/Amayyas/ChessTrainer/compare/v2.7.0...v3.0.0) (2026-12-27)
 
 
