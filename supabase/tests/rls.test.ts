@@ -1,7 +1,7 @@
 import { randomUUID } from 'node:crypto'
 import { Client } from 'pg'
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it } from 'vitest'
-import { USERNAME_ACCENTED_LETTERS } from '../../src/lib/username'
+import { USERNAME_ACCENTED_LETTERS, USERNAME_MAX_LENGTH } from '../../src/lib/username'
 import { ENGINE_LEVELS } from '@/engine/levels'
 import { SCOREBOARD_SIZE } from '@/features/hunt/scoring'
 import { HISTORY_LIMIT, MAX_LEVEL_LENGTH } from '@/features/progression/accuracyHistory'
@@ -884,6 +884,74 @@ describe('the size of a progression row', () => {
       }),
     )
     expect(error.message).toMatch(/progression_size/)
+  })
+})
+
+describe('the size of the account metadata', () => {
+  // Written by the auth server, which connects as its own role: no policy or
+  // grant applies, so these run as the owner and not as a player.
+  const LIMIT = 16 * 1024
+
+  const signUp = (metadata: object) =>
+    db.query('insert into auth.users (email, raw_user_meta_data) values ($1, $2)', [
+      `${randomUUID()}@example.test`,
+      metadata,
+    ])
+
+  /** Adds keys to what is stored, as the auth server does. */
+  const addMetadata = (metadata: object) =>
+    db.query(
+      'update auth.users set raw_user_meta_data = raw_user_meta_data || $2::jsonb where id = $1',
+      [alice, metadata],
+    )
+
+  const stored = async (): Promise<unknown> => {
+    const { rows } = await db.query('select raw_user_meta_data from auth.users where id = $1', [
+      alice,
+    ])
+    return rows[0].raw_user_meta_data
+  }
+
+  it('refuses an oversized document at sign-up', async () => {
+    const error = await refused(() => signUp({ note: 'x'.repeat(LIMIT) }))
+    expect(error.message).toMatch(/metadata is too large/)
+  })
+
+  it('keeps what is stored when an update would take it past the limit', async () => {
+    const half = { first: 'x'.repeat(LIMIT / 2) }
+    await addMetadata(half)
+    await addMetadata({ second: 'x'.repeat(LIMIT / 2) })
+    await addMetadata({ third: 'x'.repeat(LIMIT) })
+    expect(await stored()).toEqual(half)
+  })
+
+  it('lets a Google sign-in through on an account near the limit', async () => {
+    // The auth server adds Google's document to the stored one, then may
+    // replace the whole. An error on the first write would end the sign-in.
+    const google = { full_name: 'x'.repeat(200), email_verified: true }
+    await addMetadata({ note: 'x'.repeat(LIMIT - 100) })
+    await addMetadata(google)
+    await db.query('update auth.users set raw_user_meta_data = $2 where id = $1', [alice, google])
+    expect(await stored()).toEqual(google)
+  })
+
+  it('accepts what the sign-up form and Google send', async () => {
+    const picture = `https://lh3.googleusercontent.com/a/${'x'.repeat(200)}=s96-c`
+    await signUp({ username: 'é'.repeat(USERNAME_MAX_LENGTH), avatar_piece: 'q' })
+    await signUp({
+      iss: 'https://accounts.google.com',
+      sub: '1'.repeat(21),
+      name: 'x'.repeat(200),
+      full_name: 'x'.repeat(200),
+      email: `${'x'.repeat(60)}@example.test`,
+      picture,
+      avatar_url: picture,
+      provider_id: '1'.repeat(21),
+      email_verified: true,
+      phone_verified: false,
+    })
+    const { rows } = await db.query('select id from auth.users')
+    expect(rows).toHaveLength(4)
   })
 })
 
