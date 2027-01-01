@@ -5,11 +5,12 @@ project's own rules, on top of the usual web vulnerabilities.
 
 ## Trust boundary
 
-- The client is not trusted. The Supabase URL, the anon key and every other
-  `VITE_*` variable ship in the bundle and are public by design: do not report
-  them as leaked secrets. Do report a real secret given a `VITE_` name.
-- `SUPABASE_SERVICE_ROLE_KEY` and `OPENAI_API_KEY` belong in
-  `supabase/functions/` only, read from the environment. Report either one
+- The client is not trusted. The Supabase URL, the publishable key and every
+  other `VITE_*` variable ship in the bundle and are public by design: do not
+  report them as leaked secrets. Do report a real secret given a `VITE_` name.
+- `SUPABASE_SECRET_KEYS`, `OPENAI_API_KEY` and the legacy
+  `SUPABASE_SERVICE_ROLE_KEY`, which works until it is disabled, belong in
+  `supabase/functions/` only, read from the environment. Report any of them
   anywhere in `src/`, and any secret written as a literal.
 - Scores reach `public.scores` only through `submit_hunt_score`, which checks
   them on the server. Report a direct insert grant or policy on that table, and

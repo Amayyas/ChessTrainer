@@ -148,8 +148,9 @@ home page does not download several megabytes of engine.
 
 ### The server does not trust the client
 
-The Supabase anon key ships in the browser bundle, as it is meant to. Anything
-the client merely _asserts_ is therefore worthless, which shapes two decisions:
+The Supabase publishable key ships in the browser bundle, as it is meant to.
+Anything the client merely _asserts_ is therefore worthless, which shapes two
+decisions:
 
 - **Row Level Security on every table**, with column-level grants where a
   player may edit part of a row but not all of it — you can change your
@@ -250,17 +251,20 @@ leaderboard need the steps below.
 
 1. Sign in on [supabase.com](https://supabase.com) and create a new project.
    Note the database password somewhere safe; it is shown only once.
-2. Open **Project Settings > API** and copy **Project URL** and the **anon
-   public** key.
+2. Open **Connect** at the top of the project and copy its URL, then
+   **Settings > API Keys** and copy the **publishable** key (`sb_publishable_…`).
+   Supabase is retiring the legacy `anon` and `service_role` keys: do not start
+   with those.
 3. Copy `.env.example` to `.env.local` and paste both values:
 
    ```bash
    cp .env.example .env.local
    ```
 
-   The anon key is meant to be public — it is shipped in the browser bundle,
-   and Row Level Security is what actually protects the data. Never put the
-   `service_role` key in this file.
+   The variable is still called `VITE_SUPABASE_ANON_KEY`; its value is the
+   publishable key. That key is meant to be public — it is shipped in the browser
+   bundle, and Row Level Security is what actually protects the data. Never put a
+   secret key (`sb_secret_…`) in this file.
 
 ### 2. Create the tables
 
@@ -274,10 +278,13 @@ it has applied and later runs only what is new:
 
 ```bash
 npx supabase link --project-ref <your-project-ref>
-npx supabase db push
+npx supabase db push --remote
 ```
 
-Without it, open **SQL Editor** in the dashboard and run each file in
+`--remote` means the linked project. Without it, version 3 of the CLI applies the
+migrations to the local database and leaves the project as it was.
+
+Without the CLI, open **SQL Editor** in the dashboard and run each file in
 `supabase/migrations/` once, in filename order (they are timestamped, so
 alphabetical is chronological). Keep note of the last one you ran: several fail
 when run a second time, on a constraint or a column that is already there. Pick
@@ -338,6 +345,10 @@ the player's files first, and stops there when it does not answer.
 npx supabase functions deploy profile-photo
 ```
 
+It works under the project's secret key named `default`, which Supabase hands it
+in `SUPABASE_SECRET_KEYS`; there is nothing to copy. An older project may have to
+create its new keys first, in **Settings > API Keys**.
+
 Uploading a photo also takes an OpenAI key, which checks each one before anyone
 sees it. Without the key every upload is refused and players keep their avatar
 piece. See [moderation.md](docs/moderation.md#deploying).
@@ -349,7 +360,7 @@ port 5173, and the `/profile` callback in the allow-list.
 
 ```bash
 npx supabase start   # applies supabase/migrations automatically
-npx supabase status  # prints the local URL and anon key for .env.local
+npx supabase status  # prints the local URL and publishable key for .env.local
 ```
 
 For local Google sign-in, put the same credentials in `supabase/.env` (git
