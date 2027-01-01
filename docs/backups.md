@@ -56,7 +56,7 @@ hand. Production is not touched.
 The project is gone, or beyond repair:
 
 1. Create a Supabase project in the EU, on the same major version of Postgres.
-2. Apply the migrations: `supabase link`, then `supabase db push`.
+2. Apply the migrations: `supabase link`, then `supabase db push --remote`.
 3. Fill it. The script refuses a project that already has a player.
 
    ```bash

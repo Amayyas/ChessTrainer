@@ -274,10 +274,13 @@ it has applied and later runs only what is new:
 
 ```bash
 npx supabase link --project-ref <your-project-ref>
-npx supabase db push
+npx supabase db push --remote
 ```
 
-Without it, open **SQL Editor** in the dashboard and run each file in
+`--remote` means the linked project. Without it, version 3 of the CLI applies the
+migrations to the local database and leaves the project as it was.
+
+Without the CLI, open **SQL Editor** in the dashboard and run each file in
 `supabase/migrations/` once, in filename order (they are timestamped, so
 alphabetical is chronological). Keep note of the last one you ran: several fail
 when run a second time, on a constraint or a column that is already there. Pick

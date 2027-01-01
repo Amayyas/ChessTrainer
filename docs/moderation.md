@@ -104,7 +104,7 @@ The function and its migrations go to production separately from the Netlify
 release. A change to them goes **before** the release that relies on it:
 
 ```bash
-npx supabase db push                                  # the migration
+npx supabase db push --remote                         # the migration
 npx supabase secrets set OPENAI_API_KEY=sk-...        # once
 npx supabase functions deploy profile-photo
 ```
