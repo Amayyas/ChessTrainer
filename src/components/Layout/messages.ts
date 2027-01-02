@@ -36,6 +36,7 @@ export const LAYOUT_MESSAGES = defineMessages({
     // The brand's own words, which the social preview image is drawn from too.
     promise: brand.promise,
     signIn: 'Se connecter',
+    sessionEnded: 'Votre session est terminée. Reconnectez-vous pour garder vos derniers gains.',
     myProfile: 'Mon profil',
     footer: 'Pied de page',
     feedback: 'Donner mon avis',
@@ -69,6 +70,7 @@ export const LAYOUT_MESSAGES = defineMessages({
     moreDescription: 'Profile, leaderboard and every section',
     promise: 'Free, no account required',
     signIn: 'Sign in',
+    sessionEnded: 'Your session has ended. Sign in again to keep your latest progress.',
     myProfile: 'My profile',
     footer: 'Footer',
     feedback: 'Give feedback',
