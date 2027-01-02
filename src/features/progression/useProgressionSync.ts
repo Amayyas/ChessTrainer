@@ -226,9 +226,10 @@ export function useProgressionSync(): void {
     // always ends on the newest snapshot, never an older one that finished late.
     let writing = false
     let writeAgain = false
-    // The fingerprint of the last copy sent. An answer can be lost after the row
-    // was written: without this, that row would pass for another device's.
-    let sent: string | null = null
+    // The fingerprints of the copies sent without an answer. The row may have
+    // been written all the same: without these, it would pass for another
+    // device's.
+    const unanswered = new Set<string>()
     // When the row was last read or written from here.
     let lastExchange = 0
 
@@ -249,7 +250,7 @@ export function useProgressionSync(): void {
           const key = snapshotKey(snapshot)
           if (key === syncedKey.current) break
           const fingerprint = syncFingerprint(snapshot)
-          sent = fingerprint
+          unanswered.add(fingerprint)
           const { error } = await client
             .from('progression')
             .upsert(snapshotToRow(userId, snapshot), { onConflict: 'user_id' })
@@ -265,6 +266,7 @@ export function useProgressionSync(): void {
             break
           }
           syncedKey.current = key
+          unanswered.clear()
           lastExchange = Date.now()
           useProgressionStore.getState().markSynced(fingerprint)
         } while (writeAgain)
@@ -286,6 +288,7 @@ export function useProgressionSync(): void {
     let reading = 0
     const pull = async () => {
       const current = ++reading
+      const knownBefore = useProgressionStore.getState().syncedFingerprint
       // The first request after sign-in can outrun the token; awaiting the
       // session first makes sure it is attached.
       await client.auth.getSession()
@@ -302,6 +305,12 @@ export function useProgressionSync(): void {
         return
       }
       attempt = 0
+      // Another tab has saved since this was asked for: the answer may be from
+      // before that, and would pass for news from another device.
+      if (useProgressionStore.getState().syncedFingerprint !== knownBefore) {
+        readAgain()
+        return
+      }
       lastExchange = Date.now()
 
       if (data) {
@@ -310,7 +319,7 @@ export function useProgressionSync(): void {
         const store = useProgressionStore.getState()
         const fingerprint = syncFingerprint(currentSnapshot())
         const isOwnCopy =
-          pulledFingerprint === store.syncedFingerprint || pulledFingerprint === sent
+          pulledFingerprint === store.syncedFingerprint || unanswered.has(pulledFingerprint)
         if (!isOwnCopy || fingerprint === pulledFingerprint) {
           store.hydrate(snapshot)
           store.markSynced(pulledFingerprint)

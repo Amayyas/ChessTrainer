@@ -291,6 +291,34 @@ describe('a server that stops answering for a while', () => {
   })
 })
 
+describe('a connection that comes and goes', () => {
+  it('knows its own save again after a later one never left', async () => {
+    const page = await open(new Device().signIn())
+    const fetchWhen = (reaches: boolean) =>
+      vi.stubGlobal('fetch', async (...request: Parameters<typeof answer>) => {
+        if (request[1]?.method !== 'POST') return answer(...request)
+        if (reaches) await answer(...request)
+        throw new TypeError('Failed to fetch')
+      })
+    fetchWhen(true)
+    await page.gain()
+    await page.wait(2 * SECOND)
+    expect(server.row?.xp).toBe(page.xp())
+
+    fetchWhen(false)
+    await page.gain()
+    await page.wait(2 * SECOND)
+    const earned = page.xp()
+    expect(server.row?.xp).toBeLessThan(earned)
+
+    vi.stubGlobal('fetch', answer)
+    await tell(page, window, new Event('online'))
+    await page.wait(2 * SECOND)
+    expect(page.xp()).toBe(earned)
+    expect(server.row?.xp).toBe(earned)
+  })
+})
+
 describe('two devices', () => {
   /** A page left open on the computer while the player goes on with the phone. */
   async function phonePlaysMeanwhile() {
@@ -357,6 +385,34 @@ describe('two tabs', () => {
     await first.gain()
     await tell(second, document, new Event('visibilitychange'))
     expect(second.xp()).toBe(first.xp())
+  })
+
+  it('keep a gain saved by one while the other was reading the row', async () => {
+    const device = new Device().signIn()
+    const first = await open(device)
+    await first.gain()
+    const earned = first.xp()
+
+    // The second tab opens before that is saved: the row it is sent is the one
+    // from before the save, and arrives after it.
+    const before = server.row
+    let release = () => {}
+    const held = new Promise<void>((resolve) => (release = resolve))
+    vi.stubGlobal('fetch', async (...request: Parameters<typeof answer>) => {
+      const url = String(request[0])
+      if (request[1]?.method === 'POST' || !url.includes('/progression')) return answer(...request)
+      await held
+      return json(before ? [before] : [])
+    })
+    const second = await open(device)
+    await first.wait(2 * SECOND)
+    expect(server.row?.xp).toBe(earned)
+    vi.stubGlobal('fetch', answer)
+    await tell(second, window, written())
+    release()
+    await second.wait(5 * SECOND)
+    expect(second.xp()).toBe(earned)
+    expect(server.row?.xp).toBe(earned)
   })
 
   it('leave what a full storage refused on the page that holds it', async () => {
