@@ -316,16 +316,18 @@ describe('useProgressionSync — network', () => {
     useAuthStore.setState({ session: player })
 
     render(<Harness />)
-    await advance(LONG_AFTER)
-    const attempts = net.pull.mock.calls.length
-    expect(attempts).toBeGreaterThan(1)
-
     gain()
-    await advance(LONG_AFTER)
-
+    await advance(10 * LONG_AFTER)
     expect(net.upsert).not.toHaveBeenCalled()
-    // The retry is bounded: the session gives up and stays read-only.
-    expect(net.pull).toHaveBeenCalledTimes(attempts)
+
+    // Nor does it give up, though it asks no more than once a minute by then.
+    const attempts = net.pull.mock.calls.length
+    await advance(5 * LONG_AFTER)
+    expect(net.pull).toHaveBeenCalledTimes(attempts + 5)
+
+    net.pull.mockResolvedValue(ok(serverRow(500)))
+    await advance(LONG_AFTER)
+    expect(useProgressionStore.getState().xp).toBe(500)
   })
 
   it('holds every write until the baseline row has been read', async () => {
@@ -387,6 +389,47 @@ describe('useProgressionSync — network', () => {
     const latestXp = useProgressionStore.getState().xp
     expect(latestXp).toBeGreaterThan(firstXp)
     expect(writtenXp()).toEqual([firstXp, latestXp])
+  })
+
+  it('does not read the row while a write is on the wire', async () => {
+    // Read before the write lands and heard after it, the older row would pass
+    // for another device's and take the gain back.
+    const row = serverRow(500)
+    net.pull.mockResolvedValue(ok(row))
+    useAuthStore.setState({ session: player })
+    render(<Harness />)
+    await advance()
+
+    const write = deferred<QueryResult>()
+    net.upsert.mockReturnValueOnce(write.promise)
+    gain()
+    await advance(2_000)
+    const earned = useProgressionStore.getState().xp
+    const read = deferred<QueryResult>()
+    net.pull.mockReturnValue(read.promise)
+    act(() => void window.dispatchEvent(new Event('online')))
+    await advance()
+
+    write.resolve(ok(null))
+    await advance()
+    read.resolve(ok(row))
+    await advance()
+    expect(useProgressionStore.getState().xp).toBe(earned)
+  })
+
+  it('listens only to the last read it started', async () => {
+    const slow = deferred<QueryResult>()
+    net.pull.mockReturnValueOnce(slow.promise).mockResolvedValue(ok(serverRow(800)))
+    useAuthStore.setState({ session: player })
+    render(<Harness />)
+    await advance()
+    act(() => void window.dispatchEvent(new Event('online')))
+    await advance()
+    expect(useProgressionStore.getState().xp).toBe(800)
+
+    slow.resolve(ok(serverRow(500)))
+    await advance(LONG_AFTER)
+    expect(useProgressionStore.getState().xp).toBe(800)
   })
 
   it('reports a rejected write and still counts the snapshot as unsent', async () => {

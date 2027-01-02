@@ -13,9 +13,10 @@ import { type ProgressionSnapshot, useProgressionStore } from '@/store/useProgre
 
 /** Debounce so a burst of gains in one session becomes a single write. */
 const WRITE_DELAY_MS = 1_000
-/** A pull that fails is retried a few times before the session gives up. */
-const MAX_PULL_ATTEMPTS = 4
+/** After a failed read, doubled by each one that follows, up to the longest wait. */
 const PULL_RETRY_MS = 500
+/** The longest wait between two tries: an outage is never given up on. */
+const MAX_RETRY_MS = 60_000
 
 function currentSnapshot(): ProgressionSnapshot {
   const {
@@ -64,6 +65,11 @@ function currentSnapshot(): ProgressionSnapshot {
  * write was rejected, the player was offline — and it is pushed rather than
  * read over. When the row has moved on, another device wrote it, and the row
  * wins as before.
+ *
+ * An outage is waited out, however long. A failed read is tried again less and
+ * less often, a failed write after a minute, and both as soon as the browser
+ * says the network is back. Each try starts with the read: nobody knows what
+ * another device wrote meanwhile.
  *
  * Two devices playing at the very same second still resolve last-write-wins
  * on the whole row, which is the same trade-off as "server is the source
@@ -127,13 +133,21 @@ export function useProgressionSync(): void {
     // Writes wait for the baseline, so a local change can never land on the
     // server before we know whether the account already has a row.
     let ready = false
+    // The one thing planned next: a write, or another try.
     let timer: ReturnType<typeof setTimeout> | undefined
+    const plan = (run: () => void, delay: number) => {
+      clearTimeout(timer)
+      timer = setTimeout(run, delay)
+    }
 
     // Serialise writes: one upsert in flight at a time, and if the store moved
     // while it ran, loop once more reading the store afresh. The server then
     // always ends on the newest snapshot, never an older one that finished late.
     let writing = false
     let writeAgain = false
+    // The fingerprint of the last copy sent. An answer can be lost after the row
+    // was written: without this, that row would pass for another device's.
+    let sent: string | null = null
 
     const write = async () => {
       if (writing) {
@@ -147,6 +161,8 @@ export function useProgressionSync(): void {
           const snapshot = currentSnapshot()
           const key = snapshotKey(snapshot)
           if (key === syncedKey.current) break
+          const fingerprint = syncFingerprint(snapshot)
+          sent = fingerprint
           const { error } = await client
             .from('progression')
             .upsert(snapshotToRow(userId, snapshot), { onConflict: 'user_id' })
@@ -156,12 +172,13 @@ export function useProgressionSync(): void {
             // while the app keeps looking fine — which is exactly how a column
             // missing from the database went unnoticed until the profile and
             // the leaderboard disagreed. The key is left as it was, so the next
-            // change retries.
+            // change retries, or this does when there is none.
             console.error('[progression] save failed:', error.message)
+            plan(readAgain, MAX_RETRY_MS)
             break
           }
           syncedKey.current = key
-          useProgressionStore.getState().markSynced(syncFingerprint(snapshot))
+          useProgressionStore.getState().markSynced(fingerprint)
         } while (writeAgain)
       } finally {
         writing = false
@@ -170,15 +187,17 @@ export function useProgressionSync(): void {
 
     const scheduleWrite = () => {
       if (!active || !ready) return
-      clearTimeout(timer)
-      timer = setTimeout(() => void write(), WRITE_DELAY_MS)
+      plan(() => void write(), WRITE_DELAY_MS)
     }
 
-    // Pull, with a bounded retry: writes stay blocked until the row is read
+    // Pull, and keep trying: writes stay blocked until the row is read
     // (hydrate) or confirmed absent (seed). A failed pull must never enable
     // writes, or an unhydrated local snapshot could overwrite the server row.
     let attempt = 0
+    // Counts the reads, so that only the last one started is listened to.
+    let reading = 0
     const pull = async () => {
+      const current = ++reading
       // The first request after sign-in can outrun the token; awaiting the
       // session first makes sure it is attached.
       await client.auth.getSession()
@@ -187,23 +206,21 @@ export function useProgressionSync(): void {
         .select('*')
         .eq('user_id', userId)
         .maybeSingle()
-      if (!active) return
+      if (!active || current !== reading) return
 
       if (error) {
+        plan(readAgain, Math.min(PULL_RETRY_MS * 2 ** attempt, MAX_RETRY_MS))
         attempt += 1
-        // Give up after a few tries and stay read-only, which is safe — the
-        // next sign-in tries again — rather than risk overwriting the server.
-        if (attempt >= MAX_PULL_ATTEMPTS) return
-        timer = setTimeout(() => void pull(), PULL_RETRY_MS * attempt)
         return
       }
+      attempt = 0
 
       if (data) {
         const snapshot = rowToSnapshot(data as ProgressionRow)
         const pulledFingerprint = rowFingerprint(data as ProgressionRow)
         const store = useProgressionStore.getState()
         const unsent =
-          store.syncedFingerprint === pulledFingerprint &&
+          (pulledFingerprint === store.syncedFingerprint || pulledFingerprint === sent) &&
           syncFingerprint(currentSnapshot()) !== pulledFingerprint
         if (!unsent) {
           store.hydrate(snapshot)
@@ -226,12 +243,22 @@ export function useProgressionSync(): void {
     }
     void pull()
 
+    function readAgain() {
+      // A write on the wire leaves the row known, or plans the next try itself.
+      if (writing) return
+      clearTimeout(timer)
+      ready = false
+      void pull()
+    }
+
     const unsubscribe = useProgressionStore.subscribe(scheduleWrite)
+    window.addEventListener('online', readAgain)
 
     return () => {
       active = false
       clearTimeout(timer)
       unsubscribe()
+      window.removeEventListener('online', readAgain)
     }
   }, [isReady, userId])
 }

@@ -119,6 +119,12 @@ async function open(device: Device) {
   }
 }
 
+/** Tells the page something the browser would, and lets it act on it. */
+async function tell(page: { wait: () => Promise<void> }, target: EventTarget, event: Event) {
+  target.dispatchEvent(event)
+  await page.wait()
+}
+
 const SECOND = 1_000
 const MINUTE = 60 * SECOND
 
@@ -193,5 +199,65 @@ describe('a page opened with an expired key', () => {
     expect(page.xp()).toBe(0)
     expect(page.owner()).toBeNull()
     expect(page.battle.getState().game).toBeNull()
+  })
+})
+
+describe('a server that stops answering for a while', () => {
+  it.each(['the browser says the network is back', 'nothing says so'])(
+    'saves what was earned after it was down at the opening, when %s',
+    async (how) => {
+      const device = new Device().signIn()
+      const before = await open(device)
+      await before.gain()
+      await before.wait(2 * SECOND)
+      before.close()
+
+      server.rest = 'down'
+      const page = await open(device)
+      await page.wait(5 * MINUTE)
+      await page.gain()
+      await page.wait(MINUTE)
+      expect(server.row?.xp).toBe(before.xp())
+
+      server.rest = 200
+      if (how === 'nothing says so') await page.wait(2 * MINUTE)
+      else await tell(page, window, new Event('online'))
+      expect(page.xp()).toBeGreaterThan(before.xp())
+      expect(server.row?.xp).toBe(page.xp())
+    },
+  )
+
+  it('saves a gain it refused, without waiting for another one', async () => {
+    const page = await open(new Device().signIn())
+    server.rest = 503
+    await page.gain()
+    await page.wait(MINUTE)
+    expect(server.row?.xp).toBe(0)
+
+    server.rest = 200
+    await page.wait(2 * MINUTE)
+    expect(server.row?.xp).toBe(page.xp())
+    expect(page.xp()).toBeGreaterThan(0)
+  })
+
+  it('does not take its own save, whose answer was lost, for another device’s', async () => {
+    const page = await open(new Device().signIn())
+    vi.stubGlobal('fetch', async (...request: Parameters<typeof answer>) => {
+      const response = await answer(...request)
+      if (request[1]?.method === 'POST') throw new TypeError('Failed to fetch')
+      return response
+    })
+    await page.gain()
+    await page.wait(2 * SECOND)
+    const landed = page.xp()
+    expect(server.row?.xp).toBe(landed)
+
+    // Earned on top of a row this page does not know it wrote.
+    await page.gain()
+    vi.stubGlobal('fetch', answer)
+    await tell(page, window, new Event('online'))
+    await page.wait(2 * MINUTE)
+    expect(page.xp()).toBeGreaterThan(landed)
+    expect(server.row?.xp).toBe(page.xp())
   })
 })
