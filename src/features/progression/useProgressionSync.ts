@@ -260,7 +260,9 @@ export function useProgressionSync(): void {
             // while the app keeps looking fine — which is exactly how a column
             // missing from the database went unnoticed until the profile and
             // the leaderboard disagreed. The key is left as it was, so the next
-            // change retries, or this does when there is none.
+            // change retries, or this does when there is none. Both read the row
+            // first, as after a long silence: another device may have written it.
+            lastExchange = 0
             console.error('[progression] save failed:', error.message)
             plan(readAgain, MAX_RETRY_MS)
             break

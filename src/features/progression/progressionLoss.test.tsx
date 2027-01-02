@@ -347,6 +347,26 @@ describe('two devices', () => {
     expect(server.row?.xp).toBe(computer.xp())
   })
 
+  it('reads what the other one saved before the gain that follows a refused save', async () => {
+    const computer = await open(new Device().signIn())
+    server.rest = 503
+    await computer.gain()
+    await computer.wait(2 * SECOND)
+
+    server.rest = 200
+    const phone = await open(new Device().signIn())
+    for (let puzzle = 0; puzzle < 3; puzzle++) await phone.gain()
+    await phone.wait(2 * SECOND)
+    phone.close()
+    expect(server.row?.xp).toBe(phone.xp())
+
+    // Within the minute the computer waits before it tries again.
+    await computer.gain()
+    await computer.wait(2 * SECOND)
+    expect(server.row?.xp).toBe(phone.xp())
+    expect(computer.xp()).toBe(phone.xp())
+  })
+
   it('never writes over it from a page that stayed in view', async () => {
     // Nothing tells this page that time has passed: no event is fired.
     const { computer, phoneXp } = await phonePlaysMeanwhile()
