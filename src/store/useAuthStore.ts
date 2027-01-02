@@ -52,7 +52,7 @@ interface AuthState {
   updatePassword: (password: string) => Promise<boolean>
   /**
    * True only between a recovery link opening a session and the new password
-   * being set.
+   * being set, or the account changing.
    *
    * Presence of a session is not enough to authorise the reset screen: everyone
    * already signed in has one, so gating on that alone would give every visitor
@@ -145,6 +145,7 @@ function depart() {
     session: null,
     profile: null,
     departures: state.departures + 1,
+    isRecovering: false,
   }))
 }
 
@@ -234,8 +235,9 @@ export const useAuthStore = create<AuthState>()((set, get) => ({
       // under the new session — briefly on a switch, indefinitely on an error.
       const previous = get().session?.user.id ?? null
       const next = session?.user.id ?? null
-      if (previous !== next) set({ session, profile: null })
-      else set({ session })
+      if (previous !== next) {
+        set({ session, profile: null, isRecovering: event === 'PASSWORD_RECOVERY' })
+      } else set({ session })
       void loadProfile(session)
     })
 
