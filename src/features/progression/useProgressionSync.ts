@@ -321,7 +321,7 @@ export function useProgressionSync(): void {
         const isOwnCopy =
           pulledFingerprint === store.syncedFingerprint || unanswered.has(pulledFingerprint)
         if (!isOwnCopy || fingerprint === pulledFingerprint) {
-          store.hydrate(snapshot)
+          store.hydrate(snapshot, fingerprint !== store.syncedFingerprint)
           store.markSynced(pulledFingerprint)
         }
         // Either way the row holds this snapshot, and the write below sends

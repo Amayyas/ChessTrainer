@@ -7,6 +7,7 @@ import { useProgressionSync } from '@/features/progression/useProgressionSync'
 import { useAuthStore } from '@/store/useAuthStore'
 import { useSavedBattle, useSavedCoachGame } from '@/store/savedGames'
 import { type ProgressionSnapshot, useProgressionStore } from '@/store/useProgressionStore'
+import type { MistakePuzzle } from '@/features/puzzle/mistakes'
 import { completeDailyChallenges } from '@/test/completeDailyChallenges'
 
 type QueryResult = { data: unknown; error: { message: string } | null }
@@ -466,6 +467,48 @@ describe('useProgressionSync — network', () => {
     await advance(LONG_AFTER)
     expect(useProgressionStore.getState().xp).toBe(520)
     expect(net.upsert).not.toHaveBeenCalled()
+  })
+
+  it('lets a mistake learnt on another device go, unless this one has news of its own', async () => {
+    const mistake: MistakePuzzle = {
+      id: 'position',
+      fen: '4k3/8/8/8/8/8/8/4K3 w - - 0 1',
+      best: 'e1e2',
+      bestEval: { cp: 0, mate: null },
+      played: 'Kd1',
+      createdAt: '2027-01-01T10:00:00Z',
+      due: '2027-01-02',
+      streak: 0,
+    }
+    const learnt = serverRow(600)
+    useProgressionStore
+      .getState()
+      .setPuzzleProgress((progress) => ({ ...progress, mistakes: [mistake] }))
+    net.pull.mockResolvedValue(ok(serverRow(500)))
+    useAuthStore.setState({ session: player })
+    render(<Harness />)
+    await advance()
+    const mistakes = () => useProgressionStore.getState().puzzleProgress.mistakes
+    expect(mistakes()).toHaveLength(1)
+
+    net.pull.mockResolvedValue(ok(learnt))
+    act(() => void window.dispatchEvent(new Event('online')))
+    await advance(LONG_AFTER)
+    expect(useProgressionStore.getState().xp).toBe(600)
+    expect(mistakes()).toEqual([])
+    expect(net.upsert).not.toHaveBeenCalled()
+
+    // The control: collected here and never sent, it is kept and sent.
+    act(() =>
+      useProgressionStore
+        .getState()
+        .setPuzzleProgress((progress) => ({ ...progress, mistakes: [mistake] })),
+    )
+    net.pull.mockResolvedValue(ok({ ...learnt, xp: 700 }))
+    act(() => void window.dispatchEvent(new Event('online')))
+    await advance(LONG_AFTER)
+    expect(mistakes()).toHaveLength(1)
+    expect(writtenXp()).toEqual([700])
   })
 
   it('reports a rejected write and still counts the snapshot as unsent', async () => {
