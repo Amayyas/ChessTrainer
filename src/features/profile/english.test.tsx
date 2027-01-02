@@ -64,6 +64,14 @@ describe.each(LOCALES)('The profile, in %s', (locale) => {
     check(container)
   })
 
+  it('says that a username is a placeholder', () => {
+    const id = '750d54aa-0000-4000-8000-000000000000'
+    useAuthStore.setState({ profile: { ...PLAYER, id, username: 'joueur750d54' } })
+    const { container } = renderIn(<ProfilePage />)
+    expect(screen.getByText(t.placeholderUsername)).toBeInTheDocument()
+    check(container)
+  })
+
   it('says the settings, the deletion asked for and refused', () => {
     const { container } = renderIn(<SettingsPage />)
     expect(screen.getByRole('heading', { level: 1 })).toHaveTextContent(t.settings.title)

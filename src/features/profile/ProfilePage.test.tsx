@@ -1,7 +1,8 @@
 import type { Session } from '@supabase/supabase-js'
-import { render, screen, within } from '@testing-library/react'
+import { act, render, screen, within } from '@testing-library/react'
 import { MemoryRouter } from 'react-router-dom'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { PROFILE_MESSAGES } from '@/features/profile/messages'
 import ProfilePage from '@/features/profile/ProfilePage'
 import { BADGES_HASH } from '@/features/progression/badges'
 import { MAX_LEVEL, totalXpForLevel } from '@/features/progression/levels'
@@ -49,6 +50,20 @@ describe('ProfilePage', () => {
     expect(screen.getByRole('heading', { level: 1, name: 'player' })).toBeInTheDocument()
     expect(screen.queryByRole('textbox')).toBeNull()
     expect(screen.queryByRole('button')).toBeNull()
+  })
+
+  it('suggests choosing a username until the player has one', () => {
+    const suggestion = PROFILE_MESSAGES.fr.placeholderUsername
+    const id = '750d54aa-0000-4000-8000-000000000000'
+    const named = (username: string) =>
+      useAuthStore.setState((state) => ({ profile: { ...state.profile!, id, username } }))
+
+    named('joueur750d54')
+    show()
+    expect(screen.getByText(suggestion)).toBeInTheDocument()
+
+    act(() => named('joueur750d55'))
+    expect(screen.queryByText(suggestion)).toBeNull()
   })
 
   it.each(LOCALES)('leads to the settings in %s', (locale) => {
