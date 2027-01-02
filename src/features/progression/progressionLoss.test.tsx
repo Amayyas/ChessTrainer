@@ -89,9 +89,18 @@ const turn = globalThis.setImmediate
 const STEP_MS = 250
 
 /** One page load: its own copy of every module, on the device's storage. */
-async function open(device: Device) {
+async function open(device: Device | null) {
   vi.resetModules()
   vi.stubGlobal('localStorage', device)
+  if (!device) {
+    // Blocked, the very name throws. Undone with the other stubs.
+    Object.defineProperty(globalThis, 'localStorage', {
+      configurable: true,
+      get: () => {
+        throw new DOMException('blocked', 'SecurityError')
+      },
+    })
+  }
   const { act, render } = await import('@testing-library/react')
   const react = await import('react')
   const { useAuthStore } = await import('@/store/useAuthStore')
@@ -350,6 +359,27 @@ describe('two tabs', () => {
     expect(second.xp()).toBe(first.xp())
   })
 
+  it('leave what a full storage refused on the page that holds it', async () => {
+    const device = new Device()
+    const page = await open(device)
+    await page.gain()
+    const full = device.setItem
+    device.setItem = () => {
+      throw new DOMException('full', 'QuotaExceededError')
+    }
+    expect(() => page.gain()).toThrow('full')
+    device.setItem = full
+    const earned = page.xp()
+
+    const visibility = vi.spyOn(document, 'visibilityState', 'get')
+    for (const state of ['hidden', 'visible'] as const) {
+      visibility.mockReturnValue(state)
+      await tell(page, document, new Event('visibilitychange'))
+    }
+    expect(page.xp()).toBe(earned)
+    expect(stored(device).xp).toBeLessThan(earned)
+  })
+
   // Taken by this tab, the record another one leaves would be sent as this
   // account's: an empty one would erase it, another player's would replace it.
   it.each([
@@ -406,4 +436,20 @@ describe('two tabs', () => {
       expect(server.row?.xp).toBeGreaterThan(0)
     },
   )
+})
+
+it.each([
+  ['in a browser that lets the site store nothing', () => null],
+  [
+    'over a record that cannot be read',
+    () => {
+      const device = new Device()
+      device.setItem(PROGRESSION_KEY, '{')
+      return device
+    },
+  ],
+])('plays on %s', async (_, device) => {
+  const page = await open(device())
+  await page.gain()
+  expect(page.xp()).toBeGreaterThan(0)
 })

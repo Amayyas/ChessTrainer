@@ -1,5 +1,4 @@
 import { useEffect, useLayoutEffect, useRef } from 'react'
-import type { StorageValue } from 'zustand/middleware'
 import {
   rowToSnapshot,
   snapshotKey,
@@ -11,6 +10,7 @@ import { type ProgressionRow, supabase } from '@/lib/supabase'
 import { useAuthStore } from '@/store/useAuthStore'
 import { handOverSavedGames } from '@/store/savedGames'
 import {
+  PROGRESSION_KEY,
   type ProgressionSnapshot,
   type ProgressionState,
   useProgressionStore,
@@ -48,6 +48,15 @@ function currentSnapshot(): ProgressionSnapshot {
   }
 }
 
+/** The record every tab shares, as text; null where the browser stores nothing. */
+function storedRecord(): string | null {
+  try {
+    return localStorage.getItem(PROGRESSION_KEY)
+  } catch {
+    return null
+  }
+}
+
 /** True while the store takes another tab's copy, which that tab sends itself. */
 let isFollowing = false
 
@@ -64,16 +73,15 @@ let isFollowing = false
  * on screen for the next person.
  */
 function followOtherTab() {
-  const { storage, name } = useProgressionStore.persist.getOptions()
-  let stored
+  let stored: Pick<ProgressionState, 'ownerId' | 'syncedFingerprint'>
   try {
-    stored = storage?.getItem(name!) as StorageValue<ProgressionState> | null | undefined
+    stored = (JSON.parse(storedRecord() ?? '') as { state: typeof stored }).state
+    if (!stored) return
   } catch {
-    // Unreadable: there is nothing to take, and the next change replaces it.
+    // Not one this page can read: the next change replaces it.
+    return
   }
-  if (!stored) return
-
-  const { ownerId, syncedFingerprint } = stored.state
+  const { ownerId, syncedFingerprint } = stored
   const isOurs =
     ownerId === null
       ? useAuthStore.getState().session === null
@@ -170,11 +178,15 @@ export function useProgressionSync(): void {
   // others did before it reads the row.
   useEffect(() => {
     const onStorage = (event: StorageEvent) => {
-      if (event.key === useProgressionStore.persist.getOptions().name) followOtherTab()
+      if (event.key === PROGRESSION_KEY) followOtherTab()
     }
-    // A tab the browser had put to sleep may have missed the event.
+    // A tab the browser had put to sleep may have missed the event. Only a
+    // record that changed meanwhile is taken: when the storage is full, the one
+    // there is older than what this page holds.
+    let left = storedRecord()
     const onVisibility = () => {
-      if (document.visibilityState === 'visible') followOtherTab()
+      if (document.visibilityState === 'hidden') left = storedRecord()
+      else if (storedRecord() !== left) followOtherTab()
     }
     window.addEventListener('storage', onStorage)
     document.addEventListener('visibilitychange', onVisibility)
@@ -296,10 +308,10 @@ export function useProgressionSync(): void {
         const snapshot = rowToSnapshot(data as ProgressionRow)
         const pulledFingerprint = rowFingerprint(data as ProgressionRow)
         const store = useProgressionStore.getState()
-        const unsent =
-          (pulledFingerprint === store.syncedFingerprint || pulledFingerprint === sent) &&
-          syncFingerprint(currentSnapshot()) !== pulledFingerprint
-        if (!unsent) {
+        const fingerprint = syncFingerprint(currentSnapshot())
+        const isOwnCopy =
+          pulledFingerprint === store.syncedFingerprint || pulledFingerprint === sent
+        if (!isOwnCopy || fingerprint === pulledFingerprint) {
           store.hydrate(snapshot)
           store.markSynced(pulledFingerprint)
         }

@@ -279,6 +279,9 @@ function activityId(): string {
   return `${Date.now().toString(36)}-${activitySeq}`
 }
 
+/** Where the browser keeps it, for every tab. */
+export const PROGRESSION_KEY = 'chesstrainer.progression'
+
 /**
  * Global progression. This is the first genuinely global,
  * persistent state in the app — XP is fed by all four modes and read by the
@@ -602,7 +605,7 @@ export const useProgressionStore = create<ProgressionState>()(
       }
     },
     {
-      name: 'chesstrainer.progression',
+      name: PROGRESSION_KEY,
       version: 8,
       migrate: (stored, version) => {
         let persisted = stored
