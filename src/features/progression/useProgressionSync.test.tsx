@@ -432,6 +432,26 @@ describe('useProgressionSync — network', () => {
     expect(useProgressionStore.getState().xp).toBe(800)
   })
 
+  it('reads the row again when the page comes into view, not when it leaves it', async () => {
+    // A read holds back the writes: started on the way out, it would keep the
+    // last gain from leaving before the page is closed.
+    net.pull.mockResolvedValue(ok(serverRow(500)))
+    useAuthStore.setState({ session: player })
+    render(<Harness />)
+    await advance()
+    const visibility = vi.spyOn(document, 'visibilityState', 'get')
+
+    visibility.mockReturnValue('hidden')
+    act(() => void document.dispatchEvent(new Event('visibilitychange')))
+    await advance()
+    expect(net.pull).toHaveBeenCalledTimes(1)
+
+    visibility.mockReturnValue('visible')
+    act(() => void document.dispatchEvent(new Event('visibilitychange')))
+    await advance()
+    expect(net.pull).toHaveBeenCalledTimes(2)
+  })
+
   it('reports a rejected write and still counts the snapshot as unsent', async () => {
     const consoleError = vi.spyOn(console, 'error').mockImplementation(() => {})
     net.pull.mockResolvedValue(ok(serverRow(500)))

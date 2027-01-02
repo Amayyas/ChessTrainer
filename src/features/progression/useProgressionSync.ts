@@ -17,6 +17,8 @@ const WRITE_DELAY_MS = 1_000
 const PULL_RETRY_MS = 500
 /** The longest wait between two tries: an outage is never given up on. */
 const MAX_RETRY_MS = 60_000
+/** How long the row is taken to be as this page last saw it. */
+const STALE_MS = 5 * 60_000
 
 function currentSnapshot(): ProgressionSnapshot {
   const {
@@ -51,12 +53,14 @@ function currentSnapshot(): ProgressionSnapshot {
  * sign-in — on any device — replaces the local copy. While signed in, every
  * change is written back, debounced into one request.
  *
- * A write sends the whole snapshot, so it must never send a stale one. Two
+ * A write sends the whole snapshot, so it must never send a stale one. Three
  * guards ensure that: writes stay disabled until the baseline row has actually
- * been read (a failed pull is retried, never assumed empty), and at most one
- * upsert is ever in flight, with a re-run that always reads the latest state —
+ * been read (a failed pull is retried, never assumed empty); at most one
+ * upsert is ever in flight, with a re-run that always reads the latest state,
  * so the server converges on the newest snapshot and an older one cannot land
- * last.
+ * last; and the row is read again whenever another device may have written it —
+ * when the page comes back into view, and before a write that follows a long
+ * silence, for the page that never left it.
  *
  * Nor may a read replace a newer snapshot. The store keeps, across page loads,
  * the fingerprint of the copy the row last matched. When the pull finds the
@@ -148,10 +152,16 @@ export function useProgressionSync(): void {
     // The fingerprint of the last copy sent. An answer can be lost after the row
     // was written: without this, that row would pass for another device's.
     let sent: string | null = null
+    // When the row was last read or written from here.
+    let lastExchange = 0
 
     const write = async () => {
       if (writing) {
         writeAgain = true
+        return
+      }
+      if (Date.now() - lastExchange > STALE_MS) {
+        readAgain()
         return
       }
       writing = true
@@ -178,6 +188,7 @@ export function useProgressionSync(): void {
             break
           }
           syncedKey.current = key
+          lastExchange = Date.now()
           useProgressionStore.getState().markSynced(fingerprint)
         } while (writeAgain)
       } finally {
@@ -214,6 +225,7 @@ export function useProgressionSync(): void {
         return
       }
       attempt = 0
+      lastExchange = Date.now()
 
       if (data) {
         const snapshot = rowToSnapshot(data as ProgressionRow)
@@ -251,14 +263,20 @@ export function useProgressionSync(): void {
       void pull()
     }
 
+    const readInView = () => {
+      if (document.visibilityState === 'visible') readAgain()
+    }
+
     const unsubscribe = useProgressionStore.subscribe(scheduleWrite)
     window.addEventListener('online', readAgain)
+    document.addEventListener('visibilitychange', readInView)
 
     return () => {
       active = false
       clearTimeout(timer)
       unsubscribe()
       window.removeEventListener('online', readAgain)
+      document.removeEventListener('visibilitychange', readInView)
     }
   }, [isReady, userId])
 }

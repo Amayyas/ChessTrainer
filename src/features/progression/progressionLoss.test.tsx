@@ -261,3 +261,41 @@ describe('a server that stops answering for a while', () => {
     expect(server.row?.xp).toBe(page.xp())
   })
 })
+
+describe('two devices', () => {
+  /** A page left open on the computer while the player goes on with the phone. */
+  async function phonePlaysMeanwhile() {
+    const computer = await open(new Device().signIn())
+    await computer.gain()
+    await computer.wait(2 * SECOND)
+
+    const phone = await open(new Device().signIn())
+    expect(phone.xp()).toBe(computer.xp())
+    for (let puzzle = 0; puzzle < 3; puzzle++) await phone.gain()
+    await phone.wait(2 * SECOND)
+    phone.close()
+    expect(server.row?.xp).toBe(phone.xp())
+    await computer.wait(10 * MINUTE)
+    return { computer, phoneXp: phone.xp() }
+  }
+
+  it('reads what the other one saved when the player comes back to the page', async () => {
+    const { computer, phoneXp } = await phonePlaysMeanwhile()
+    await tell(computer, document, new Event('visibilitychange'))
+    expect(computer.xp()).toBe(phoneXp)
+
+    await computer.gain()
+    await computer.wait(2 * SECOND)
+    expect(computer.xp()).toBeGreaterThan(phoneXp)
+    expect(server.row?.xp).toBe(computer.xp())
+  })
+
+  it('never writes over it from a page that stayed in view', async () => {
+    // Nothing tells this page that time has passed: no event is fired.
+    const { computer, phoneXp } = await phonePlaysMeanwhile()
+    await computer.gain()
+    await computer.wait(2 * SECOND)
+    expect(server.row?.xp).toBe(phoneXp)
+    expect(computer.xp()).toBe(phoneXp)
+  })
+})
