@@ -14,6 +14,7 @@ import { levelFromXp } from '@/features/progression/levels'
 import { useLocale, useMessages } from '@/i18n/locale'
 import { usePaths } from '@/i18n/paths'
 import { isSupabaseConfigured } from '@/lib/supabase'
+import { isPlaceholderUsername } from '@/lib/username'
 import { useAuthStore } from '@/store/useAuthStore'
 import { useProgressionStore } from '@/store/useProgressionStore'
 import { formatDate } from '@/utils/format'
@@ -69,6 +70,9 @@ export default function ProfilePage() {
               <p className="mt-1 text-caption italic text-ink-soft">
                 {t.joined(formatDate(profile.created_at, locale, { dateStyle: 'long' }))}
               </p>
+              {isPlaceholderUsername(profile) && (
+                <p className="mt-1 text-caption">{t.placeholderUsername}</p>
+              )}
             </div>
           </div>
           {settings}
