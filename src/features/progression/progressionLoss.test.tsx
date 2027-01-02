@@ -144,6 +144,7 @@ async function open(device: Device | null) {
     signIn: () =>
       act(() => useAuthStore.getState().signIn({ email: 'a@example.com', password: 'secret' })),
     signOut: () => act(() => useAuthStore.getState().signOut()),
+    deleteAccount: () => act(() => useAuthStore.getState().deleteAccount()),
     /** Signs out without waiting to be told that it is done. */
     leave: () => void useAuthStore.getState().signOut(),
     xp: () => useProgressionStore.getState().xp,
@@ -449,6 +450,32 @@ describe('signing out', () => {
     expect(page.session()).not.toBeNull()
     expect(page.xp()).toBe(earned)
     expect(server.row?.xp).toBe(earned)
+  })
+
+  it.each(
+    (['signing out', 'deleting the account'] as const).flatMap((how) =>
+      (['down', 429, 500, 503] as const).map((auth) => ({ how, auth })),
+    ),
+  )('leaves nothing on the device after $how, when the server answers $auth', async (trial) => {
+    const device = new Device().signIn()
+    const page = await open(device)
+    await page.gain()
+    await page.wait(2 * SECOND)
+
+    server.auth = trial.auth
+    if (trial.how === 'signing out') await page.signOut()
+    else expect(await page.deleteAccount()).toBe(true)
+    await page.wait()
+    expect(device.getItem(SESSION_KEY)).toBeNull()
+
+    // Nor once the server is back, in this page or the next.
+    server.auth = 200
+    await page.wait(2 * MINUTE)
+    expect(page.session()).toBeNull()
+    page.close()
+    const next = await open(device)
+    expect(next.session()).toBeNull()
+    expect(next.xp()).toBe(0)
   })
 })
 
