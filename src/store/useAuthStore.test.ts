@@ -90,6 +90,52 @@ describe('useAuthStore — a server that does not answer', () => {
   })
 })
 
+describe('useAuthStore — a session opened by a recovery link', () => {
+  const other = { user: { id: 'player-2' } } as unknown as Session
+  let emit: (event: string, session: Session | null) => void
+
+  beforeEach(() => {
+    // Stored by the client before it sends the event.
+    api.getSession.mockResolvedValue({ data: { session }, error: null })
+    api.lookup.mockResolvedValue(ok(null))
+    api.onAuthStateChange.mockReturnValue({ data: { subscription: { unsubscribe: vi.fn() } } })
+    useAuthStore.setState({ session: null, profile: null, isRecovering: false })
+    useAuthStore.getState().initialise()
+    emit = api.onAuthStateChange.mock.calls[0]![0] as typeof emit
+    emit('PASSWORD_RECOVERY', session)
+  })
+
+  it('is one until the account changes', () => {
+    expect(useAuthStore.getState().isRecovering).toBe(true)
+    emit('TOKEN_REFRESHED', session)
+    expect(useAuthStore.getState().isRecovering).toBe(true)
+    // A link for another account, opened over this one.
+    emit('PASSWORD_RECOVERY', other)
+    expect(useAuthStore.getState().isRecovering).toBe(true)
+  })
+
+  it('ends when the player signs out', async () => {
+    api.signOut.mockImplementation(async () => {
+      emit('SIGNED_OUT', null)
+      return { error: null }
+    })
+
+    await useAuthStore.getState().signOut()
+
+    expect(useAuthStore.getState().isRecovering).toBe(false)
+  })
+
+  it('ends when another tab signs out', () => {
+    emit('SIGNED_OUT', null)
+    expect(useAuthStore.getState().isRecovering).toBe(false)
+  })
+
+  it('ends when another account signs in', () => {
+    emit('SIGNED_IN', other)
+    expect(useAuthStore.getState().isRecovering).toBe(false)
+  })
+})
+
 describe('useAuthStore — signUp', () => {
   const input = { email: 'new@example.com', password: 'secret123', username: 'newcomer' }
 
