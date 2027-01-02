@@ -40,6 +40,7 @@ interface AuthState {
   signUp: (input: { email: string; password: string; username: string }) => Promise<SignUpOutcome>
   signIn: (input: { email: string; password: string }) => Promise<boolean>
   signInWithGoogle: () => Promise<void>
+  /** Leaves this device. The account's other sessions go on. */
   signOut: () => Promise<void>
   /**
    * Emails a recovery link. Resolves true whether or not the address has an
@@ -134,6 +135,31 @@ async function photoFailure(error: unknown): Promise<PhotoFailure> {
   return 'failed'
 }
 
+/** True from a player asking to leave until the page has let them go. */
+let isLeaving = false
+
+/** Hands the page to a guest, and counts the departure. */
+function depart() {
+  isLeaving = false
+  useAuthStore.setState((state) => ({
+    session: null,
+    profile: null,
+    departures: state.departures + 1,
+  }))
+}
+
+/**
+ * Signs the player out of this device; the client's default is all of them.
+ *
+ * The page lets go on the client's event, not on the server's answer: a player
+ * who signs in again in between would be shown out by the answer.
+ */
+async function leave(client: NonNullable<typeof supabase>) {
+  isLeaving = true
+  await client.auth.signOut({ scope: 'local' })
+  if (isLeaving) depart()
+}
+
 /**
  * Authentication and the signed-in profile. Every action is
  * a no-op when no backend is configured, so guest play is never blocked.
@@ -198,6 +224,7 @@ export const useAuthStore = create<AuthState>()((set, get) => ({
       // Every later event is the client's answer. The initial one only repeats
       // what it found in storage, with no session during an outage.
       if (event !== 'INITIAL_SESSION') set({ isUnreachable: false })
+      if (event === 'SIGNED_OUT' && isLeaving) depart()
       // The only signal that this session came from a recovery link rather than
       // an ordinary sign-in.
       if (event === 'PASSWORD_RECOVERY') set({ isRecovering: true })
@@ -289,8 +316,7 @@ export const useAuthStore = create<AuthState>()((set, get) => ({
 
   signOut: async () => {
     if (!supabase) return
-    await supabase.auth.signOut()
-    set((state) => ({ session: null, profile: null, departures: state.departures + 1 }))
+    await leave(supabase)
   },
 
   deleteAccount: async () => {
@@ -339,8 +365,7 @@ export const useAuthStore = create<AuthState>()((set, get) => ({
         .maybeSingle()
 
       if (!lookupFailed && data === null) {
-        await client.auth.signOut()
-        set((state) => ({ session: null, profile: null, departures: state.departures + 1 }))
+        await leave(client)
         return true
       }
 
@@ -353,8 +378,7 @@ export const useAuthStore = create<AuthState>()((set, get) => ({
     // The account is gone; the session that outlived it would only produce
     // confusing failures, so it goes too. The progression store clears itself
     // when it sees the session disappear.
-    await client.auth.signOut()
-    set((state) => ({ session: null, profile: null, departures: state.departures + 1 }))
+    await leave(client)
     return true
   },
 
