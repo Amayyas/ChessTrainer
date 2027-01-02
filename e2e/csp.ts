@@ -1,4 +1,4 @@
-import { expect, test as base } from '@playwright/test'
+import { expect, test as base, type Page } from '@playwright/test'
 import { DEFAULT_SCRIPT_URL } from '@/engine/stockfishEngine'
 
 /**
@@ -96,16 +96,20 @@ export const test = base.extend<{ cspGuard: void }>({
         },
       )
 
-      page.on('console', (message) => {
+      // On the context, so that a second tab a test opens is watched too.
+      context.on('console', (message) => {
         const text = message.text()
         if (!text.startsWith(MARKER)) return
         violations.add(describe(JSON.parse(text.slice(MARKER.length)) as Violation))
       })
-      page.on('response', (response) => {
+      context.on('response', (response) => {
         if (response.request().resourceType() !== 'document') return
         if (!cspOf(response.headers())) documentsWithoutCsp.push(response.url())
       })
-      page.on('worker', (worker) => started.push(new URL(worker.url()).pathname))
+      const watchWorkers = (tab: Page) =>
+        tab.on('worker', (worker) => started.push(new URL(worker.url()).pathname))
+      watchWorkers(page)
+      context.on('page', watchWorkers)
 
       await use()
 

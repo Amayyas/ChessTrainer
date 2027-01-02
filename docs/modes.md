@@ -164,7 +164,14 @@ Totals come from the server, or a second device would count twice: the experienc
 a guest earned is not added to an account that already has some. Lists are
 merged, or one device would erase what the other had learnt. Progress this device
 made and never managed to send is recognised by its fingerprint and sent, rather
-than read over.
+than read over. When both this device and another one hold something new, the row
+wins: adding the two would risk counting twice.
+
+A session can end without the player asking. The page then keeps what they earn
+but can no longer send it, and a strip at the foot of the screen
+([`SessionNotice.tsx`](../src/components/Layout/SessionNotice.tsx)) asks them to
+sign in again. Reloading first loses it: a device whose session is over is emptied,
+so that nothing is left to the next person.
 
 Every list has a cap in the client, and the server refuses a row over a size the
 largest honest one stays well under (`progression_size_bounded`). **Raising a cap

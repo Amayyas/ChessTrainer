@@ -5,6 +5,7 @@ import Footer from '@/components/Layout/Footer'
 import LanguageSuggestion from '@/components/Layout/LanguageSuggestion'
 import Masthead from '@/components/Layout/Masthead'
 import { PAGE_WIDTH } from '@/components/Layout/pageWidth'
+import SessionNotice from '@/components/Layout/SessionNotice'
 import SkipLink from '@/components/Layout/SkipLink'
 import BadgeNotice from '@/features/progression/BadgeNotice'
 import { usePaths } from '@/i18n/paths'
@@ -62,6 +63,7 @@ export default function AppLayout() {
         {/* Here before it has anything to say: a screen reader announces what
             changes inside a live region, not one that arrives already full. */}
         <div role="status">
+          <SessionNotice />
           <BadgeNotice />
         </div>
         <LanguageSuggestion />

@@ -7,6 +7,7 @@ import { useProgressionSync } from '@/features/progression/useProgressionSync'
 import { useAuthStore } from '@/store/useAuthStore'
 import { useSavedBattle, useSavedCoachGame } from '@/store/savedGames'
 import { type ProgressionSnapshot, useProgressionStore } from '@/store/useProgressionStore'
+import type { MistakePuzzle } from '@/features/puzzle/mistakes'
 import { completeDailyChallenges } from '@/test/completeDailyChallenges'
 
 type QueryResult = { data: unknown; error: { message: string } | null }
@@ -316,16 +317,18 @@ describe('useProgressionSync — network', () => {
     useAuthStore.setState({ session: player })
 
     render(<Harness />)
-    await advance(LONG_AFTER)
-    const attempts = net.pull.mock.calls.length
-    expect(attempts).toBeGreaterThan(1)
-
     gain()
-    await advance(LONG_AFTER)
-
+    await advance(10 * LONG_AFTER)
     expect(net.upsert).not.toHaveBeenCalled()
-    // The retry is bounded: the session gives up and stays read-only.
-    expect(net.pull).toHaveBeenCalledTimes(attempts)
+
+    // Nor does it give up, though it asks no more than once a minute by then.
+    const attempts = net.pull.mock.calls.length
+    await advance(5 * LONG_AFTER)
+    expect(net.pull).toHaveBeenCalledTimes(attempts + 5)
+
+    net.pull.mockResolvedValue(ok(serverRow(500)))
+    await advance(LONG_AFTER)
+    expect(useProgressionStore.getState().xp).toBe(500)
   })
 
   it('holds every write until the baseline row has been read', async () => {
@@ -387,6 +390,125 @@ describe('useProgressionSync — network', () => {
     const latestXp = useProgressionStore.getState().xp
     expect(latestXp).toBeGreaterThan(firstXp)
     expect(writtenXp()).toEqual([firstXp, latestXp])
+  })
+
+  it('does not read the row while a write is on the wire', async () => {
+    // Read before the write lands and heard after it, the older row would pass
+    // for another device's and take the gain back.
+    const row = serverRow(500)
+    net.pull.mockResolvedValue(ok(row))
+    useAuthStore.setState({ session: player })
+    render(<Harness />)
+    await advance()
+
+    const write = deferred<QueryResult>()
+    net.upsert.mockReturnValueOnce(write.promise)
+    gain()
+    await advance(2_000)
+    const earned = useProgressionStore.getState().xp
+    const read = deferred<QueryResult>()
+    net.pull.mockReturnValue(read.promise)
+    act(() => void window.dispatchEvent(new Event('online')))
+    await advance()
+
+    write.resolve(ok(null))
+    await advance()
+    read.resolve(ok(row))
+    await advance()
+    expect(useProgressionStore.getState().xp).toBe(earned)
+  })
+
+  it('listens only to the last read it started', async () => {
+    const slow = deferred<QueryResult>()
+    net.pull.mockReturnValueOnce(slow.promise).mockResolvedValue(ok(serverRow(800)))
+    useAuthStore.setState({ session: player })
+    render(<Harness />)
+    await advance()
+    act(() => void window.dispatchEvent(new Event('online')))
+    await advance()
+    expect(useProgressionStore.getState().xp).toBe(800)
+
+    slow.resolve(ok(serverRow(500)))
+    await advance(LONG_AFTER)
+    expect(useProgressionStore.getState().xp).toBe(800)
+  })
+
+  it('reads the row again when the page comes into view, not when it leaves it', async () => {
+    // A read holds back the writes: started on the way out, it would keep the
+    // last gain from leaving before the page is closed.
+    net.pull.mockResolvedValue(ok(serverRow(500)))
+    useAuthStore.setState({ session: player })
+    render(<Harness />)
+    await advance()
+    const visibility = vi.spyOn(document, 'visibilityState', 'get')
+
+    visibility.mockReturnValue('hidden')
+    act(() => void document.dispatchEvent(new Event('visibilitychange')))
+    await advance()
+    expect(net.pull).toHaveBeenCalledTimes(1)
+
+    visibility.mockReturnValue('visible')
+    act(() => void document.dispatchEvent(new Event('visibilitychange')))
+    await advance()
+    expect(net.pull).toHaveBeenCalledTimes(2)
+  })
+
+  it('leaves it to another tab to send what was earned there', async () => {
+    net.pull.mockResolvedValue(ok(serverRow(500)))
+    useAuthStore.setState({ session: player })
+    render(<Harness />)
+    await advance()
+
+    const { name } = useProgressionStore.persist.getOptions()
+    const record = JSON.parse(localStorage.getItem(name!)!) as { state: { xp: number } }
+    record.state.xp = 520
+    localStorage.setItem(name!, JSON.stringify(record))
+    act(() => void window.dispatchEvent(new StorageEvent('storage', { key: name })))
+    await advance(LONG_AFTER)
+    expect(useProgressionStore.getState().xp).toBe(520)
+    expect(net.upsert).not.toHaveBeenCalled()
+  })
+
+  it('lets a mistake learnt on another device go, unless this one has news of its own', async () => {
+    const mistake: MistakePuzzle = {
+      id: 'position',
+      fen: '4k3/8/8/8/8/8/8/4K3 w - - 0 1',
+      best: 'e1e2',
+      bestEval: { cp: 0, mate: null },
+      played: 'Kd1',
+      createdAt: '2027-01-01T10:00:00Z',
+      due: '2027-01-02',
+      streak: 0,
+    }
+    const learnt = serverRow(600)
+    useProgressionStore
+      .getState()
+      .setPuzzleProgress((progress) => ({ ...progress, mistakes: [mistake] }))
+    net.pull.mockResolvedValue(ok(serverRow(500)))
+    useAuthStore.setState({ session: player })
+    render(<Harness />)
+    await advance()
+    const mistakes = () => useProgressionStore.getState().puzzleProgress.mistakes
+    expect(mistakes()).toHaveLength(1)
+
+    net.pull.mockResolvedValue(ok(learnt))
+    act(() => void window.dispatchEvent(new Event('online')))
+    await advance(LONG_AFTER)
+    expect(useProgressionStore.getState().xp).toBe(600)
+    expect(mistakes()).toEqual([])
+    expect(net.upsert).not.toHaveBeenCalled()
+
+    // The control: collected here and never sent, it is kept and sent.
+    act(() =>
+      useProgressionStore
+        .getState()
+        .setPuzzleProgress((progress) => ({ ...progress, mistakes: [mistake] })),
+    )
+    net.pull.mockResolvedValue(ok({ ...learnt, xp: 700 }))
+    act(() => void window.dispatchEvent(new Event('online')))
+    await advance(LONG_AFTER)
+    expect(mistakes()).toHaveLength(1)
+    expect(writtenXp()).toEqual([700])
   })
 
   it('reports a rejected write and still counts the snapshot as unsent', async () => {

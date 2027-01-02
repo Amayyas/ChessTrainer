@@ -172,6 +172,11 @@ answer, each for a different failure:
    masthead and navigation stay and "Try again" remounts the page. The root
    `ErrorBoundary` is the last resort and offers a full reload.
 
+A page that is never reloaded needs none of these, and keeps the old code for as
+long as it stays open. [`useFreshPage`](../src/hooks/useFreshPage.ts) looks for a
+new version when the player comes back after an hour or more, and loads it where
+nothing is being played, or at the next change of page.
+
 The HTML is revalidated on every load, which is what makes the reload in step 2
 fetch the new fingerprints.
 

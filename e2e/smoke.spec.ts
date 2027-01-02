@@ -207,6 +207,36 @@ test('a game left before its end is found again, in both modes', async ({ page }
   await expect(page.getByText('Partie en cours')).toHaveCount(0)
 })
 
+test('two tabs of a guest keep each other’s progress', async ({ context, page }) => {
+  // Only a browser sends one tab's writes to the other. The badge to close is
+  // what makes the second tab write, and the experience what it must not undo.
+  const key = 'chesstrainer.progression'
+  const read = () => page.evaluate((name) => JSON.parse(localStorage.getItem(name)!), key)
+  await page.goto('/dashboard')
+  await page.evaluate((name) => {
+    const state = { xp: 0, unlockedBadges: ['veteran'], pendingBadges: ['veteran'] }
+    localStorage.setItem(name, JSON.stringify({ state, version: 8 }))
+  }, key)
+  await page.reload()
+  const other = await context.newPage()
+  await other.goto('/dashboard')
+  const notice = /Badge obtenu/
+  await expect(page.getByText(notice)).toBeVisible()
+  await expect(other.getByText(notice)).toBeVisible()
+
+  const record = await read()
+  record.state.xp = 120
+  await page.evaluate(
+    ([name, value]) => localStorage.setItem(name!, value!),
+    [key, JSON.stringify(record)],
+  )
+  await expect(other.getByText('120 XP au total')).toBeVisible()
+  await other.getByRole('status').getByRole('button', { name: 'Fermer' }).click()
+
+  await expect(page.getByText(notice)).toBeHidden()
+  expect((await read()).state).toMatchObject({ xp: 120, pendingBadges: [] })
+})
+
 test('the coach boots the engine and shows the board', async ({ page }) => {
   await page.goto('/coach')
   await expect(page.getByText('Coach prêt')).toBeVisible({ timeout: 30_000 })

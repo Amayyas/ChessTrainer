@@ -1,4 +1,4 @@
-import type { Session } from '@supabase/supabase-js'
+import { AuthRetryableFetchError, type Session } from '@supabase/supabase-js'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import type { Profile } from '@/lib/supabase'
 import { PATHS, ROUTES } from '@/routes'
@@ -10,6 +10,8 @@ type QueryResult = { data: unknown; error: { message: string } | null }
 // the store makes is a mock the test answers. `lookup` is the read of the
 // profile row, `update` the profile write.
 const api = vi.hoisted(() => ({
+  getSession: vi.fn(),
+  onAuthStateChange: vi.fn(),
   signUp: vi.fn(),
   signOut: vi.fn(),
   rpc: vi.fn<(name: string, args?: unknown) => Promise<QueryResult>>(),
@@ -22,7 +24,12 @@ vi.mock('@/lib/supabase', async () => ({
   ...(await vi.importActual<typeof import('@/lib/supabase')>('@/lib/supabase')),
   isSupabaseConfigured: true,
   supabase: {
-    auth: { signUp: api.signUp, signOut: api.signOut },
+    auth: {
+      getSession: api.getSession,
+      onAuthStateChange: api.onAuthStateChange,
+      signUp: api.signUp,
+      signOut: api.signOut,
+    },
     functions: { invoke: (name: string, options: unknown) => api.invoke(name, options) },
     rpc: (name: string, args?: unknown) =>
       args === undefined ? api.rpc(name) : api.rpc(name, args),
@@ -60,6 +67,26 @@ beforeEach(() => {
     departures: 0,
     error: null,
     deleteError: null,
+  })
+})
+
+describe('useAuthStore — a server that does not answer', () => {
+  it('is an outage until the client says what became of the session', async () => {
+    const error = new AuthRetryableFetchError('down', 503)
+    api.getSession.mockResolvedValue({ data: { session: null }, error })
+    api.onAuthStateChange.mockReturnValue({ data: { subscription: { unsubscribe: vi.fn() } } })
+    useAuthStore.setState({ isReady: false, session: null, isUnreachable: false })
+
+    useAuthStore.getState().initialise()
+    await vi.waitFor(() => expect(useAuthStore.getState().isReady).toBe(true))
+    expect(useAuthStore.getState().isUnreachable).toBe(true)
+
+    const emit = api.onAuthStateChange.mock.calls[0]![0] as (event: string, session: null) => void
+    // Sent to every new listener, with what storage gave: nothing, here.
+    emit('INITIAL_SESSION', null)
+    expect(useAuthStore.getState().isUnreachable).toBe(true)
+    emit('SIGNED_OUT', null)
+    expect(useAuthStore.getState().isUnreachable).toBe(false)
   })
 })
 

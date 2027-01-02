@@ -9,13 +9,21 @@ import {
 import { type ProgressionRow, supabase } from '@/lib/supabase'
 import { useAuthStore } from '@/store/useAuthStore'
 import { handOverSavedGames } from '@/store/savedGames'
-import { type ProgressionSnapshot, useProgressionStore } from '@/store/useProgressionStore'
+import {
+  PROGRESSION_KEY,
+  type ProgressionSnapshot,
+  type ProgressionState,
+  useProgressionStore,
+} from '@/store/useProgressionStore'
 
 /** Debounce so a burst of gains in one session becomes a single write. */
 const WRITE_DELAY_MS = 1_000
-/** A pull that fails is retried a few times before the session gives up. */
-const MAX_PULL_ATTEMPTS = 4
+/** After a failed read, doubled by each one that follows, up to the longest wait. */
 const PULL_RETRY_MS = 500
+/** The longest wait between two tries: an outage is never given up on. */
+const MAX_RETRY_MS = 60_000
+/** How long the row is taken to be as this page last saw it. */
+const STALE_MS = 5 * 60_000
 
 function currentSnapshot(): ProgressionSnapshot {
   const {
@@ -40,6 +48,51 @@ function currentSnapshot(): ProgressionSnapshot {
   }
 }
 
+/** The record every tab shares, as text; null where the browser stores nothing. */
+function storedRecord(): string | null {
+  try {
+    return localStorage.getItem(PROGRESSION_KEY)
+  } catch {
+    return null
+  }
+}
+
+/** True while the store takes another tab's copy, which that tab sends itself. */
+let isFollowing = false
+
+/**
+ * Takes the progress another tab has just stored, so that this one does not
+ * write its older copy over it.
+ *
+ * Only the same player's. And for an account, only a copy that has met its row:
+ * a tab that signs out and in again stores an empty one under the same name
+ * until its read is done, and taken here it would be sent as the account's.
+ *
+ * A record that belongs to nobody means the player signed out elsewhere. It is
+ * taken once this tab has lost its session too, which leaves nothing of theirs
+ * on screen for the next person.
+ */
+function followOtherTab() {
+  let stored: Pick<ProgressionState, 'ownerId' | 'syncedFingerprint'>
+  try {
+    stored = (JSON.parse(storedRecord() ?? '') as { state: typeof stored }).state
+    if (!stored) return
+  } catch {
+    // Not one this page can read: the next change replaces it.
+    return
+  }
+  const { ownerId, syncedFingerprint } = stored
+  const isOurs =
+    ownerId === null
+      ? useAuthStore.getState().session === null
+      : ownerId === useProgressionStore.getState().ownerId && syncedFingerprint !== null
+  if (!isOurs) return
+
+  isFollowing = true
+  void useProgressionStore.persist.rehydrate()
+  isFollowing = false
+}
+
 /**
  * Mirrors the progression store to Supabase for a signed-in account, so XP,
  * badges and statistics follow the player across devices.
@@ -50,12 +103,14 @@ function currentSnapshot(): ProgressionSnapshot {
  * sign-in — on any device — replaces the local copy. While signed in, every
  * change is written back, debounced into one request.
  *
- * A write sends the whole snapshot, so it must never send a stale one. Two
+ * A write sends the whole snapshot, so it must never send a stale one. Three
  * guards ensure that: writes stay disabled until the baseline row has actually
- * been read (a failed pull is retried, never assumed empty), and at most one
- * upsert is ever in flight, with a re-run that always reads the latest state —
+ * been read (a failed pull is retried, never assumed empty); at most one
+ * upsert is ever in flight, with a re-run that always reads the latest state,
  * so the server converges on the newest snapshot and an older one cannot land
- * last.
+ * last; and the row is read again whenever another device may have written it —
+ * when the page comes back into view, and before a write that follows a long
+ * silence, for the page that never left it.
  *
  * Nor may a read replace a newer snapshot. The store keeps, across page loads,
  * the fingerprint of the copy the row last matched. When the pull finds the
@@ -64,6 +119,11 @@ function currentSnapshot(): ProgressionSnapshot {
  * write was rejected, the player was offline — and it is pushed rather than
  * read over. When the row has moved on, another device wrote it, and the row
  * wins as before.
+ *
+ * An outage is waited out, however long. A failed read is tried again less and
+ * less often, a failed write after a minute, and both as soon as the browser
+ * says the network is back. Each try starts with the read: nobody knows what
+ * another device wrote meanwhile.
  *
  * Two devices playing at the very same second still resolve last-write-wins
  * on the whole row, which is the same trade-off as "server is the source
@@ -74,6 +134,7 @@ export function useProgressionSync(): void {
   // "no user" only means "not known yet", and clearing then would throw away a
   // returning player's progression on every page load.
   const isReady = useAuthStore((state) => state.isReady)
+  const isUnreachable = useAuthStore((state) => state.isUnreachable)
   const session = useAuthStore((state) => state.session)
   const departures = useAuthStore((state) => state.departures)
   const userId = session?.user.id ?? null
@@ -92,7 +153,9 @@ export function useProgressionSync(): void {
   // switch. Only this transition runs here — the network work stays in the
   // effect below, where it belongs.
   useLayoutEffect(() => {
-    if (!isReady) return
+    // Nor is it known while the server cannot be asked: no session is then an
+    // outage, and the progress kept here is still the player's.
+    if (!isReady || isUnreachable) return
 
     const left = departures !== seenDepartures.current
     seenDepartures.current = departures
@@ -109,7 +172,34 @@ export function useProgressionSync(): void {
     const { ownerId, adoptOwner } = useProgressionStore.getState()
     handOverSavedGames(ownerId, userId)
     adoptOwner(userId)
-  }, [isReady, userId, departures])
+  }, [isReady, isUnreachable, userId, departures])
+
+  // Before the effect below, so that a tab coming back into view knows what the
+  // others did before it reads the row.
+  useEffect(() => {
+    const onStorage = (event: StorageEvent) => {
+      if (event.key === PROGRESSION_KEY) followOtherTab()
+    }
+    // A tab the browser had put to sleep may have missed the event. Only a
+    // record that changed meanwhile is taken: when the storage is full, the one
+    // there is older than what this page holds.
+    let left = storedRecord()
+    const onVisibility = () => {
+      if (document.visibilityState === 'hidden') left = storedRecord()
+      else if (storedRecord() !== left) followOtherTab()
+    }
+    window.addEventListener('storage', onStorage)
+    document.addEventListener('visibilitychange', onVisibility)
+    return () => {
+      window.removeEventListener('storage', onStorage)
+      document.removeEventListener('visibilitychange', onVisibility)
+    }
+  }, [])
+
+  // The record and the end of the session arrive in either order.
+  useEffect(() => {
+    if (userId === null) followOtherTab()
+  }, [userId])
 
   useEffect(() => {
     if (!isReady) return
@@ -124,17 +214,32 @@ export function useProgressionSync(): void {
     // Writes wait for the baseline, so a local change can never land on the
     // server before we know whether the account already has a row.
     let ready = false
+    // The one thing planned next: a write, or another try.
     let timer: ReturnType<typeof setTimeout> | undefined
+    const plan = (run: () => void, delay: number) => {
+      clearTimeout(timer)
+      timer = setTimeout(run, delay)
+    }
 
     // Serialise writes: one upsert in flight at a time, and if the store moved
     // while it ran, loop once more reading the store afresh. The server then
     // always ends on the newest snapshot, never an older one that finished late.
     let writing = false
     let writeAgain = false
+    // The fingerprints of the copies sent without an answer. The row may have
+    // been written all the same: without these, it would pass for another
+    // device's.
+    const unanswered = new Set<string>()
+    // When the row was last read or written from here.
+    let lastExchange = 0
 
     const write = async () => {
       if (writing) {
         writeAgain = true
+        return
+      }
+      if (Date.now() - lastExchange > STALE_MS) {
+        readAgain()
         return
       }
       writing = true
@@ -144,6 +249,8 @@ export function useProgressionSync(): void {
           const snapshot = currentSnapshot()
           const key = snapshotKey(snapshot)
           if (key === syncedKey.current) break
+          const fingerprint = syncFingerprint(snapshot)
+          unanswered.add(fingerprint)
           const { error } = await client
             .from('progression')
             .upsert(snapshotToRow(userId, snapshot), { onConflict: 'user_id' })
@@ -153,12 +260,17 @@ export function useProgressionSync(): void {
             // while the app keeps looking fine — which is exactly how a column
             // missing from the database went unnoticed until the profile and
             // the leaderboard disagreed. The key is left as it was, so the next
-            // change retries.
+            // change retries, or this does when there is none. Both read the row
+            // first, as after a long silence: another device may have written it.
+            lastExchange = 0
             console.error('[progression] save failed:', error.message)
+            plan(readAgain, MAX_RETRY_MS)
             break
           }
           syncedKey.current = key
-          useProgressionStore.getState().markSynced(syncFingerprint(snapshot))
+          unanswered.clear()
+          lastExchange = Date.now()
+          useProgressionStore.getState().markSynced(fingerprint)
         } while (writeAgain)
       } finally {
         writing = false
@@ -166,16 +278,19 @@ export function useProgressionSync(): void {
     }
 
     const scheduleWrite = () => {
-      if (!active || !ready) return
-      clearTimeout(timer)
-      timer = setTimeout(() => void write(), WRITE_DELAY_MS)
+      if (!active || !ready || isFollowing) return
+      plan(() => void write(), WRITE_DELAY_MS)
     }
 
-    // Pull, with a bounded retry: writes stay blocked until the row is read
+    // Pull, and keep trying: writes stay blocked until the row is read
     // (hydrate) or confirmed absent (seed). A failed pull must never enable
     // writes, or an unhydrated local snapshot could overwrite the server row.
     let attempt = 0
+    // Counts the reads, so that only the last one started is listened to.
+    let reading = 0
     const pull = async () => {
+      const current = ++reading
+      const knownBefore = useProgressionStore.getState().syncedFingerprint
       // The first request after sign-in can outrun the token; awaiting the
       // session first makes sure it is attached.
       await client.auth.getSession()
@@ -184,26 +299,31 @@ export function useProgressionSync(): void {
         .select('*')
         .eq('user_id', userId)
         .maybeSingle()
-      if (!active) return
+      if (!active || current !== reading) return
 
       if (error) {
+        plan(readAgain, Math.min(PULL_RETRY_MS * 2 ** attempt, MAX_RETRY_MS))
         attempt += 1
-        // Give up after a few tries and stay read-only, which is safe — the
-        // next sign-in tries again — rather than risk overwriting the server.
-        if (attempt >= MAX_PULL_ATTEMPTS) return
-        timer = setTimeout(() => void pull(), PULL_RETRY_MS * attempt)
         return
       }
+      attempt = 0
+      // Another tab has saved since this was asked for: the answer may be from
+      // before that, and would pass for news from another device.
+      if (useProgressionStore.getState().syncedFingerprint !== knownBefore) {
+        readAgain()
+        return
+      }
+      lastExchange = Date.now()
 
       if (data) {
         const snapshot = rowToSnapshot(data as ProgressionRow)
         const pulledFingerprint = rowFingerprint(data as ProgressionRow)
         const store = useProgressionStore.getState()
-        const unsent =
-          store.syncedFingerprint === pulledFingerprint &&
-          syncFingerprint(currentSnapshot()) !== pulledFingerprint
-        if (!unsent) {
-          store.hydrate(snapshot)
+        const fingerprint = syncFingerprint(currentSnapshot())
+        const isOwnCopy =
+          pulledFingerprint === store.syncedFingerprint || unanswered.has(pulledFingerprint)
+        if (!isOwnCopy || fingerprint === pulledFingerprint) {
+          store.hydrate(snapshot, fingerprint !== store.syncedFingerprint)
           store.markSynced(pulledFingerprint)
         }
         // Either way the row holds this snapshot, and the write below sends
@@ -223,12 +343,28 @@ export function useProgressionSync(): void {
     }
     void pull()
 
+    function readAgain() {
+      // A write on the wire leaves the row known, or plans the next try itself.
+      if (writing) return
+      clearTimeout(timer)
+      ready = false
+      void pull()
+    }
+
+    const readInView = () => {
+      if (document.visibilityState === 'visible') readAgain()
+    }
+
     const unsubscribe = useProgressionStore.subscribe(scheduleWrite)
+    window.addEventListener('online', readAgain)
+    document.addEventListener('visibilitychange', readInView)
 
     return () => {
       active = false
       clearTimeout(timer)
       unsubscribe()
+      window.removeEventListener('online', readAgain)
+      document.removeEventListener('visibilitychange', readInView)
     }
   }, [isReady, userId])
 }

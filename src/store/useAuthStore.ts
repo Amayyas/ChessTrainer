@@ -1,4 +1,4 @@
-import type { Session } from '@supabase/supabase-js'
+import { isAuthRetryableFetchError, type Session } from '@supabase/supabase-js'
 import { create } from 'zustand'
 import type { PhotoFailure } from '@/lib/photo'
 import { isSupabaseConfigured, supabase, type AvatarPiece, type Profile } from '@/lib/supabase'
@@ -10,6 +10,12 @@ interface AuthState {
   /** False until the stored session has been read, so guards do not flash. */
   isReady: boolean
   session: Session | null
+  /**
+   * The stored session could not be renewed because the server did not answer.
+   * `session` is null then too, but the player has not left: nothing of theirs
+   * may be cleared until the client knows, and says so with an event.
+   */
+  isUnreachable: boolean
   /**
    * Counts deliberate departures: signing out, or deleting the account.
    *
@@ -143,6 +149,7 @@ function here() {
 export const useAuthStore = create<AuthState>()((set, get) => ({
   isReady: !isSupabaseConfigured,
   session: null,
+  isUnreachable: false,
   departures: 0,
   profile: null,
   error: null,
@@ -181,13 +188,16 @@ export const useAuthStore = create<AuthState>()((set, get) => ({
       set({ profile: (data as Profile | null) ?? null })
     }
 
-    void client.auth.getSession().then(async ({ data }) => {
-      set({ session: data.session })
+    void client.auth.getSession().then(async ({ data, error }) => {
+      set({ session: data.session, isUnreachable: isAuthRetryableFetchError(error) })
       await loadProfile(data.session)
       set({ isReady: true })
     })
 
     const { data: subscription } = client.auth.onAuthStateChange((event, session) => {
+      // Every later event is the client's answer. The initial one only repeats
+      // what it found in storage, with no session during an outage.
+      if (event !== 'INITIAL_SESSION') set({ isUnreachable: false })
       // The only signal that this session came from a recovery link rather than
       // an ordinary sign-in.
       if (event === 'PASSWORD_RECOVERY') set({ isRecovering: true })

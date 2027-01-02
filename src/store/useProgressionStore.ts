@@ -150,7 +150,7 @@ export interface ProgressionSnapshot {
   activities: Activity[]
 }
 
-interface ProgressionState {
+export interface ProgressionState {
   xp: number
   stats: ProgressionStats
   daily: DailyCounters
@@ -204,8 +204,11 @@ interface ProgressionState {
   }) => void
   unlockBadges: (ids: string[]) => void
   acknowledgeBadges: () => void
-  /** Replaces the synced fields with an account's server copy on sign-in. */
-  hydrate: (snapshot: ProgressionSnapshot) => void
+  /**
+   * Replaces the synced fields with the account's server copy. `hasUnsent` says
+   * whether this device may hold something the server has never had.
+   */
+  hydrate: (snapshot: ProgressionSnapshot, hasUnsent?: boolean) => void
   setHuntScores: (update: (board: Scoreboard) => Scoreboard) => void
   setPuzzleProgress: (update: (progress: PuzzleProgress) => PuzzleProgress) => void
   /** Records the fingerprint of the copy the server now holds. */
@@ -278,6 +281,9 @@ function activityId(): string {
   activitySeq += 1
   return `${Date.now().toString(36)}-${activitySeq}`
 }
+
+/** Where the browser keeps it, for every tab. */
+export const PROGRESSION_KEY = 'chesstrainer.progression'
 
 /**
  * Global progression. This is the first genuinely global,
@@ -512,16 +518,19 @@ export const useProgressionStore = create<ProgressionState>()(
             }
           }),
 
-        hydrate: ({
-          xp,
-          stats,
-          unlockedBadges,
-          huntScores,
-          puzzleProgress,
-          accuracyHistory,
-          daily,
-          activities,
-        }) =>
+        hydrate: (
+          {
+            xp,
+            stats,
+            unlockedBadges,
+            huntScores,
+            puzzleProgress,
+            accuracyHistory,
+            daily,
+            activities,
+          },
+          hasUnsent = true,
+        ) =>
           // The server copy replaces the synced fields outright, rather than
           // being summed in, so signing in on a second device shows the account
           // as it is and never double counts. Badges arriving this way are
@@ -559,8 +568,12 @@ export const useProgressionStore = create<ProgressionState>()(
                 ]),
               ],
               // A mistake collected on either side is kept, at the schedule
-              // reviewed further along.
-              mistakes: mergeMistakes(get().puzzleProgress.mistakes, puzzleProgress.mistakes),
+              // reviewed further along. But one is taken off the list once
+              // learnt, which a merge cannot see: with nothing new here, one the
+              // server no longer has was learnt on another device.
+              mistakes: hasUnsent
+                ? mergeMistakes(get().puzzleProgress.mistakes, puzzleProgress.mistakes)
+                : puzzleProgress.mistakes,
             },
             // Merged, not replaced. The fields above are totals, where the
             // server copy must win or a second device would double count.
@@ -602,7 +615,7 @@ export const useProgressionStore = create<ProgressionState>()(
       }
     },
     {
-      name: 'chesstrainer.progression',
+      name: PROGRESSION_KEY,
       version: 8,
       migrate: (stored, version) => {
         let persisted = stored
