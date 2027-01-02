@@ -376,7 +376,13 @@ out of the diagram are the stores that only keep something on the device:
 evening edition; and the two of `savedGames.ts`, one unfinished game each for the
 battle and the coach.
 `useProgressionSync` bridges the local progression and the account: it pulls the server snapshot on
-sign-in, then writes changes back.
+sign-in, then writes changes back. A write sends the whole row, so the hook reads
+it again whenever another device may have written it: when the page comes back
+into view or the network returns, and before a write that follows a long silence.
+An outage is waited out rather than given up on, and never taken for a sign-out
+(`isUnreachable`): the device is emptied only once the session is known to be
+over. Between two tabs, each takes what the other stores, but only the same
+player's, and for an account only a copy that has met its row.
 
 `ownerId` records whose progression the device currently holds — an account id,
 or `null` for a guest. Without it the store cannot tell its own data from the
@@ -479,6 +485,7 @@ classDiagram
         <<store>>
         +boolean isReady
         +Session session
+        +boolean isUnreachable
         +Profile profile
         +number departures
         +boolean isRecovering
