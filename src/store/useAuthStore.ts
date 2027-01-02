@@ -134,6 +134,16 @@ async function photoFailure(error: unknown): Promise<PhotoFailure> {
   return 'failed'
 }
 
+/** Signs the player out, and hands the page to a guest. */
+async function leave(client: NonNullable<typeof supabase>) {
+  await client.auth.signOut()
+  useAuthStore.setState((state) => ({
+    session: null,
+    profile: null,
+    departures: state.departures + 1,
+  }))
+}
+
 /**
  * Authentication and the signed-in profile. Every action is
  * a no-op when no backend is configured, so guest play is never blocked.
@@ -289,8 +299,7 @@ export const useAuthStore = create<AuthState>()((set, get) => ({
 
   signOut: async () => {
     if (!supabase) return
-    await supabase.auth.signOut()
-    set((state) => ({ session: null, profile: null, departures: state.departures + 1 }))
+    await leave(supabase)
   },
 
   deleteAccount: async () => {
@@ -339,8 +348,7 @@ export const useAuthStore = create<AuthState>()((set, get) => ({
         .maybeSingle()
 
       if (!lookupFailed && data === null) {
-        await client.auth.signOut()
-        set((state) => ({ session: null, profile: null, departures: state.departures + 1 }))
+        await leave(client)
         return true
       }
 
@@ -353,8 +361,7 @@ export const useAuthStore = create<AuthState>()((set, get) => ({
     // The account is gone; the session that outlived it would only produce
     // confusing failures, so it goes too. The progression store clears itself
     // when it sees the session disappear.
-    await client.auth.signOut()
-    set((state) => ({ session: null, profile: null, departures: state.departures + 1 }))
+    await leave(client)
     return true
   },
 
