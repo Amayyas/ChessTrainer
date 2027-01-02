@@ -74,6 +74,7 @@ export function useProgressionSync(): void {
   // "no user" only means "not known yet", and clearing then would throw away a
   // returning player's progression on every page load.
   const isReady = useAuthStore((state) => state.isReady)
+  const isUnreachable = useAuthStore((state) => state.isUnreachable)
   const session = useAuthStore((state) => state.session)
   const departures = useAuthStore((state) => state.departures)
   const userId = session?.user.id ?? null
@@ -92,7 +93,9 @@ export function useProgressionSync(): void {
   // switch. Only this transition runs here — the network work stays in the
   // effect below, where it belongs.
   useLayoutEffect(() => {
-    if (!isReady) return
+    // Nor is it known while the server cannot be asked: no session is then an
+    // outage, and the progress kept here is still the player's.
+    if (!isReady || isUnreachable) return
 
     const left = departures !== seenDepartures.current
     seenDepartures.current = departures
@@ -109,7 +112,7 @@ export function useProgressionSync(): void {
     const { ownerId, adoptOwner } = useProgressionStore.getState()
     handOverSavedGames(ownerId, userId)
     adoptOwner(userId)
-  }, [isReady, userId, departures])
+  }, [isReady, isUnreachable, userId, departures])
 
   useEffect(() => {
     if (!isReady) return

@@ -34,6 +34,21 @@ function readAuthLinkType(): 'recovery' | 'signup' | null {
 
 export const authLinkType = readAuthLinkType()
 
+/**
+ * A refused session renewal the client may misread. It deletes the session on
+ * any answer it does not know for an outage, and among those are 429, too many
+ * requests, and 540, a paused project: the player would be signed out for good
+ * by a server that is only busy. Said as 503, which it knows, it keeps the
+ * session and tries again by itself.
+ */
+const fetchKeepingSession: typeof fetch = async (input, init) => {
+  const response = await fetch(input, init)
+  const isOutage = response.status === 429 || response.status >= 500
+  return isOutage && String(input).includes('grant_type=refresh_token')
+    ? new Response(null, { status: 503 })
+    : response
+}
+
 export const supabase: SupabaseClient<Database> | null = isSupabaseConfigured
   ? createClient<Database>(url!, anonKey!, {
       auth: {
@@ -42,6 +57,7 @@ export const supabase: SupabaseClient<Database> | null = isSupabaseConfigured
         autoRefreshToken: true,
         detectSessionInUrl: true,
       },
+      global: { fetch: fetchKeepingSession },
     })
   : null
 

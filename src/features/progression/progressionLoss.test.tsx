@@ -1,0 +1,197 @@
+import type { Session } from '@supabase/supabase-js'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+
+/**
+ * Progress across outages, devices and tabs, with the real Supabase client and
+ * a fake server behind `fetch`. What the client does with a status is half of
+ * each loss covered here, so a fake client would prove nothing.
+ */
+
+const SESSION_KEY = 'sb-project-auth-token'
+
+/** How one half of the server answers: a status, or no answer at all. */
+type Answer = number | 'down'
+
+/** The one server every device talks to. */
+const server = {
+  auth: 200 as Answer,
+  rest: 200 as Answer,
+  row: null as Record<string, unknown> | null,
+}
+
+const json = (body: unknown, status = 200) =>
+  new Response(JSON.stringify(body), { status, headers: { 'Content-Type': 'application/json' } })
+
+/** A session of the one account, whose access token has `seconds` left. */
+function sessionFor(seconds: number) {
+  const encode = (part: object) => btoa(JSON.stringify(part)).replace(/=+$/, '')
+  const expires_at = Math.floor(Date.now() / 1000) + seconds
+  return {
+    access_token: `${encode({ alg: 'HS256', typ: 'JWT' })}.${encode({ sub: 'player-1', exp: expires_at })}.c2ln`,
+    refresh_token: `refresh-${expires_at}`,
+    token_type: 'bearer',
+    expires_in: seconds,
+    expires_at,
+    user: { id: 'player-1', aud: 'authenticated' },
+  }
+}
+
+async function answer(input: RequestInfo | URL, init?: RequestInit): Promise<Response> {
+  const url = input instanceof Request ? input.url : String(input)
+  const isAuth = url.includes('/auth/v1/')
+  const how = isAuth ? server.auth : server.rest
+  if (how === 'down') throw new TypeError('Failed to fetch')
+  if (how !== 200) return json({ code: 'refresh_token_not_found', message: 'no' }, how)
+  if (isAuth) return json(sessionFor(3600))
+  if (!url.includes('/progression')) return json([])
+  if (init?.method !== 'POST') return json(server.row ? [server.row] : [])
+  server.row = JSON.parse(String(init.body)) as Record<string, unknown>
+  return new Response(null, { status: 201 })
+}
+
+/** A browser's storage: what two tabs share, and two devices do not. */
+class Device implements Storage {
+  private items = new Map<string, string>()
+  get length() {
+    return this.items.size
+  }
+  clear = () => this.items.clear()
+  key = (index: number) => [...this.items.keys()][index] ?? null
+  getItem = (name: string) => this.items.get(name) ?? null
+  setItem = (name: string, value: string) => void this.items.set(name, String(value))
+  removeItem = (name: string) => void this.items.delete(name)
+
+  signIn(seconds = 3600) {
+    this.setItem(SESSION_KEY, JSON.stringify(sessionFor(seconds)))
+    return this
+  }
+}
+
+const turn = globalThis.setImmediate
+const STEP_MS = 250
+
+/** One page load: its own copy of every module, on the device's storage. */
+async function open(device: Device) {
+  vi.resetModules()
+  vi.stubGlobal('localStorage', device)
+  const { act, render } = await import('@testing-library/react')
+  const react = await import('react')
+  const { useAuthStore } = await import('@/store/useAuthStore')
+  const { useProgressionStore } = await import('@/store/useProgressionStore')
+  const { useSavedBattle } = await import('@/store/savedGames')
+  const { useProgressionSync } = await import('@/features/progression/useProgressionSync')
+
+  function Page() {
+    const initialise = useAuthStore((state) => state.initialise)
+    react.useEffect(() => initialise(), [initialise])
+    useProgressionSync()
+    return null
+  }
+  const view = render(react.createElement(Page))
+
+  /**
+   * Small steps, each with a real turn of the event loop and an act of its own:
+   * one long jump would pass before the first request left, and one act around
+   * the whole wait would hold every render back to its end.
+   */
+  const wait = async (ms = STEP_MS) => {
+    for (let waited = 0; waited < ms; waited += STEP_MS) {
+      await act(async () => {
+        await vi.advanceTimersByTimeAsync(STEP_MS)
+        await new Promise<void>((resolve) => turn(resolve))
+      })
+    }
+  }
+  await wait()
+
+  return {
+    wait,
+    battle: useSavedBattle,
+    isReady: () => useAuthStore.getState().isReady,
+    session: (): Session | null => useAuthStore.getState().session,
+    signIn: () =>
+      act(() => useAuthStore.getState().signIn({ email: 'a@example.com', password: 'secret' })),
+    xp: () => useProgressionStore.getState().xp,
+    owner: () => useProgressionStore.getState().ownerId,
+    gain: () =>
+      act(() => useProgressionStore.getState().recordPuzzle({ flawless: false, streak: 1 })),
+    close: () => view.unmount(),
+  }
+}
+
+const SECOND = 1_000
+const MINUTE = 60 * SECOND
+
+beforeEach(() => {
+  vi.useFakeTimers({ now: new Date('2027-01-02T10:00:00Z') })
+  vi.stubEnv('VITE_SUPABASE_URL', 'https://project.supabase.co')
+  vi.stubEnv('VITE_SUPABASE_ANON_KEY', 'anon')
+  vi.stubGlobal('fetch', answer)
+  // Node's would carry one page's session to the next, as tabs do; here each
+  // page hears only of what its test tells it.
+  vi.stubGlobal('BroadcastChannel', undefined)
+  vi.spyOn(console, 'error').mockImplementation(() => {})
+  vi.spyOn(console, 'warn').mockImplementation(() => {})
+  Object.assign(server, { auth: 200, rest: 200, row: null })
+})
+
+afterEach(() => {
+  vi.useRealTimers()
+  vi.unstubAllGlobals()
+  vi.unstubAllEnvs()
+  vi.restoreAllMocks()
+})
+
+describe('a page opened with an expired key', () => {
+  /** A player with progress and an unfinished game comes back an hour later. */
+  async function comeBack(auth: Answer) {
+    const device = new Device().signIn()
+    const before = await open(device)
+    await before.gain()
+    await before.wait(2 * SECOND)
+    before.battle.setState({ game: 'unfinished', ownerId: before.owner() })
+    before.close()
+    expect(server.row?.xp).toBe(before.xp())
+
+    device.signIn(-3600)
+    server.auth = auth
+    const page = await open(device)
+    await page.wait(MINUTE)
+    expect(page.isReady()).toBe(true)
+    expect(page.session()).toBeNull()
+    return { page, earned: before.xp() }
+  }
+
+  it.each<Answer>(['down', 429, 503, 540])(
+    'keeps everything while the server answers %s, and goes on once it is back',
+    async (auth) => {
+      const { page, earned } = await comeBack(auth)
+      expect(page.xp()).toBe(earned)
+      expect(page.battle.getState().game).toBe('unfinished')
+
+      await page.gain()
+      server.auth = 200
+      await page.wait(2 * MINUTE)
+      expect(page.session()).not.toBeNull()
+      expect(page.xp()).toBeGreaterThan(earned)
+      expect(server.row?.xp).toBe(page.xp())
+    },
+  )
+
+  it('empties the device when the session is over', async () => {
+    // The control: the next person here must find nothing of the last one's.
+    const { page } = await comeBack(400)
+    expect(page.xp()).toBe(0)
+    expect(page.owner()).toBeNull()
+    expect(page.battle.getState().game).toBeNull()
+  })
+
+  it('empties it too when the server comes back only to say so', async () => {
+    const { page } = await comeBack(503)
+    server.auth = 400
+    await page.wait(2 * MINUTE)
+    expect(page.xp()).toBe(0)
+    expect(page.owner()).toBeNull()
+    expect(page.battle.getState().game).toBeNull()
+  })
+})
