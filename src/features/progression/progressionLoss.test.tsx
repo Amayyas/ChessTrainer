@@ -7,6 +7,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
  * each loss covered here, so a fake client would prove nothing.
  */
 
+const PROGRESSION_KEY = 'chesstrainer.progression'
 const SESSION_KEY = 'sb-project-auth-token'
 
 /** How one half of the server answers: a status, or no answer at all. */
@@ -67,6 +68,23 @@ class Device implements Storage {
   }
 }
 
+/** Carries a message to the other pages of the browser, as the real one does. */
+class Channel extends EventTarget {
+  static open = new Set<Channel>()
+  constructor() {
+    super()
+    Channel.open.add(this)
+  }
+  postMessage(data: unknown) {
+    for (const other of Channel.open) {
+      if (other !== this) other.dispatchEvent(new MessageEvent('message', { data }))
+    }
+  }
+  close() {
+    Channel.open.delete(this)
+  }
+}
+
 const turn = globalThis.setImmediate
 const STEP_MS = 250
 
@@ -111,6 +129,7 @@ async function open(device: Device) {
     session: (): Session | null => useAuthStore.getState().session,
     signIn: () =>
       act(() => useAuthStore.getState().signIn({ email: 'a@example.com', password: 'secret' })),
+    signOut: () => act(() => useAuthStore.getState().signOut()),
     xp: () => useProgressionStore.getState().xp,
     owner: () => useProgressionStore.getState().ownerId,
     gain: () =>
@@ -146,6 +165,7 @@ afterEach(() => {
   vi.unstubAllGlobals()
   vi.unstubAllEnvs()
   vi.restoreAllMocks()
+  Channel.open.clear()
 })
 
 describe('a page opened with an expired key', () => {
@@ -298,4 +318,92 @@ describe('two devices', () => {
     expect(server.row?.xp).toBe(phoneXp)
     expect(computer.xp()).toBe(phoneXp)
   })
+})
+
+describe('two tabs', () => {
+  const stored = (device: Device) =>
+    (JSON.parse(device.getItem(PROGRESSION_KEY)!) as { state: Record<string, unknown> }).state
+  /** What the browser tells every other tab after one has written. */
+  const written = () => new StorageEvent('storage', { key: PROGRESSION_KEY })
+
+  it('count together for a guest', async () => {
+    const device = new Device()
+    const first = await open(device)
+    const second = await open(device)
+    await first.gain()
+    await tell(second, window, written())
+    expect(second.xp()).toBe(first.xp())
+
+    await second.gain()
+    await tell(first, window, written())
+    expect(stored(device).xp).toBe(second.xp())
+    expect(first.xp()).toBe(second.xp())
+    expect(second.xp()).toBeGreaterThan(0)
+  })
+
+  it('count together when the browser told the one in the background nothing', async () => {
+    const device = new Device()
+    const first = await open(device)
+    const second = await open(device)
+    await first.gain()
+    await tell(second, document, new Event('visibilitychange'))
+    expect(second.xp()).toBe(first.xp())
+  })
+
+  // Taken by this tab, the record another one leaves would be sent as this
+  // account's: an empty one would erase it, another player's would replace it.
+  it.each([
+    ['belongs to nobody, while this tab is still signed in', null, null],
+    ['is not filled yet, after signing out and in again', 'player-1', null],
+    ['belongs to another account', 'player-2', 'synced'],
+  ])('never send a copy that %s', async (_, ownerId, syncedFingerprint) => {
+    const device = new Device().signIn()
+    const page = await open(device)
+    await page.gain()
+    await page.wait(2 * SECOND)
+    const earned = page.xp()
+
+    const record = JSON.parse(device.getItem(PROGRESSION_KEY)!) as { state: object }
+    Object.assign(record.state, { xp: 0, ownerId, syncedFingerprint })
+    device.setItem(PROGRESSION_KEY, JSON.stringify(record))
+    await tell(page, window, written())
+    await page.wait(MINUTE)
+    expect(server.row?.xp).toBe(earned)
+    expect(page.xp()).toBe(earned)
+  })
+
+  it.each(['before', 'after'])(
+    'both let go of the player who signs out in one, told of the record %s the session',
+    async (order) => {
+      vi.stubGlobal('BroadcastChannel', Channel)
+      const device = new Device().signIn()
+      const here = await open(device)
+      await here.gain()
+      await here.wait(2 * SECOND)
+      const there = await open(device)
+      expect(there.xp()).toBeGreaterThan(0)
+
+      if (order === 'after') {
+        await there.signOut()
+        await tell(here, window, written())
+      } else {
+        // The record first: nobody's, but this tab still has its session.
+        const channels = [...Channel.open]
+        Channel.open.clear()
+        await there.signOut()
+        await tell(here, window, written())
+        expect(here.owner()).toBe('player-1')
+        for (const channel of channels) {
+          channel.dispatchEvent(
+            new MessageEvent('message', { data: { event: 'SIGNED_OUT', session: null } }),
+          )
+        }
+        await here.wait()
+      }
+      expect(here.session()).toBeNull()
+      expect(here.owner()).toBeNull()
+      expect(here.xp()).toBe(0)
+      expect(server.row?.xp).toBeGreaterThan(0)
+    },
+  )
 })

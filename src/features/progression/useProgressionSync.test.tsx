@@ -452,6 +452,22 @@ describe('useProgressionSync — network', () => {
     expect(net.pull).toHaveBeenCalledTimes(2)
   })
 
+  it('leaves it to another tab to send what was earned there', async () => {
+    net.pull.mockResolvedValue(ok(serverRow(500)))
+    useAuthStore.setState({ session: player })
+    render(<Harness />)
+    await advance()
+
+    const { name } = useProgressionStore.persist.getOptions()
+    const record = JSON.parse(localStorage.getItem(name!)!) as { state: { xp: number } }
+    record.state.xp = 520
+    localStorage.setItem(name!, JSON.stringify(record))
+    act(() => void window.dispatchEvent(new StorageEvent('storage', { key: name })))
+    await advance(LONG_AFTER)
+    expect(useProgressionStore.getState().xp).toBe(520)
+    expect(net.upsert).not.toHaveBeenCalled()
+  })
+
   it('reports a rejected write and still counts the snapshot as unsent', async () => {
     const consoleError = vi.spyOn(console, 'error').mockImplementation(() => {})
     net.pull.mockResolvedValue(ok(serverRow(500)))

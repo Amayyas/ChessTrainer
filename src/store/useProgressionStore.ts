@@ -150,7 +150,7 @@ export interface ProgressionSnapshot {
   activities: Activity[]
 }
 
-interface ProgressionState {
+export interface ProgressionState {
   xp: number
   stats: ProgressionStats
   daily: DailyCounters

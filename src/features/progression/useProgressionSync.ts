@@ -1,4 +1,5 @@
 import { useEffect, useLayoutEffect, useRef } from 'react'
+import type { StorageValue } from 'zustand/middleware'
 import {
   rowToSnapshot,
   snapshotKey,
@@ -9,7 +10,11 @@ import {
 import { type ProgressionRow, supabase } from '@/lib/supabase'
 import { useAuthStore } from '@/store/useAuthStore'
 import { handOverSavedGames } from '@/store/savedGames'
-import { type ProgressionSnapshot, useProgressionStore } from '@/store/useProgressionStore'
+import {
+  type ProgressionSnapshot,
+  type ProgressionState,
+  useProgressionStore,
+} from '@/store/useProgressionStore'
 
 /** Debounce so a burst of gains in one session becomes a single write. */
 const WRITE_DELAY_MS = 1_000
@@ -41,6 +46,43 @@ function currentSnapshot(): ProgressionSnapshot {
     daily,
     activities,
   }
+}
+
+/** True while the store takes another tab's copy, which that tab sends itself. */
+let isFollowing = false
+
+/**
+ * Takes the progress another tab has just stored, so that this one does not
+ * write its older copy over it.
+ *
+ * Only the same player's. And for an account, only a copy that has met its row:
+ * a tab that signs out and in again stores an empty one under the same name
+ * until its read is done, and taken here it would be sent as the account's.
+ *
+ * A record that belongs to nobody means the player signed out elsewhere. It is
+ * taken once this tab has lost its session too, which leaves nothing of theirs
+ * on screen for the next person.
+ */
+function followOtherTab() {
+  const { storage, name } = useProgressionStore.persist.getOptions()
+  let stored
+  try {
+    stored = storage?.getItem(name!) as StorageValue<ProgressionState> | null | undefined
+  } catch {
+    // Unreadable: there is nothing to take, and the next change replaces it.
+  }
+  if (!stored) return
+
+  const { ownerId, syncedFingerprint } = stored.state
+  const isOurs =
+    ownerId === null
+      ? useAuthStore.getState().session === null
+      : ownerId === useProgressionStore.getState().ownerId && syncedFingerprint !== null
+  if (!isOurs) return
+
+  isFollowing = true
+  void useProgressionStore.persist.rehydrate()
+  isFollowing = false
 }
 
 /**
@@ -124,6 +166,29 @@ export function useProgressionSync(): void {
     adoptOwner(userId)
   }, [isReady, isUnreachable, userId, departures])
 
+  // Before the effect below, so that a tab coming back into view knows what the
+  // others did before it reads the row.
+  useEffect(() => {
+    const onStorage = (event: StorageEvent) => {
+      if (event.key === useProgressionStore.persist.getOptions().name) followOtherTab()
+    }
+    // A tab the browser had put to sleep may have missed the event.
+    const onVisibility = () => {
+      if (document.visibilityState === 'visible') followOtherTab()
+    }
+    window.addEventListener('storage', onStorage)
+    document.addEventListener('visibilitychange', onVisibility)
+    return () => {
+      window.removeEventListener('storage', onStorage)
+      document.removeEventListener('visibilitychange', onVisibility)
+    }
+  }, [])
+
+  // The record and the end of the session arrive in either order.
+  useEffect(() => {
+    if (userId === null) followOtherTab()
+  }, [userId])
+
   useEffect(() => {
     if (!isReady) return
 
@@ -197,7 +262,7 @@ export function useProgressionSync(): void {
     }
 
     const scheduleWrite = () => {
-      if (!active || !ready) return
+      if (!active || !ready || isFollowing) return
       plan(() => void write(), WRITE_DELAY_MS)
     }
 
