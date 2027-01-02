@@ -43,6 +43,11 @@ async function answer(input: RequestInfo | URL, init?: RequestInit): Promise<Res
   const how = isAuth ? server.auth : server.rest
   if (how === 'down') throw new TypeError('Failed to fetch')
   if (how !== 200) return json({ code: 'refresh_token_not_found', message: 'no' }, how)
+  if (url.includes('/logout')) {
+    // Only this scope spares the account's other sessions.
+    if (!url.includes('scope=local')) server.auth = 400
+    return new Response(null, { status: 204 })
+  }
   if (isAuth) return json(sessionFor(3600))
   if (!url.includes('/progression')) return json([])
   if (init?.method !== 'POST') return json(server.row ? [server.row] : [])
@@ -139,6 +144,8 @@ async function open(device: Device | null) {
     signIn: () =>
       act(() => useAuthStore.getState().signIn({ email: 'a@example.com', password: 'secret' })),
     signOut: () => act(() => useAuthStore.getState().signOut()),
+    /** Signs out without waiting to be told that it is done. */
+    leave: () => void useAuthStore.getState().signOut(),
     xp: () => useProgressionStore.getState().xp,
     owner: () => useProgressionStore.getState().ownerId,
     gain: () =>
@@ -374,6 +381,74 @@ describe('two devices', () => {
     await computer.wait(2 * SECOND)
     expect(server.row?.xp).toBe(phoneXp)
     expect(computer.xp()).toBe(phoneXp)
+  })
+})
+
+describe('signing out', () => {
+  /** A player with progress and an unfinished game, and a server slow to answer a sign-out. */
+  async function leaveSlowly() {
+    const page = await open(new Device().signIn())
+    await page.gain()
+    await page.wait(2 * SECOND)
+    page.battle.setState({ game: 'unfinished', ownerId: page.owner() })
+    const earned = page.xp()
+
+    let release = () => {}
+    const held = new Promise<void>((resolve) => (release = resolve))
+    vi.stubGlobal('fetch', async (...request: Parameters<typeof answer>) => {
+      if (String(request[0]).includes('/logout')) await held
+      return answer(...request)
+    })
+    page.leave()
+    await page.wait(2 * SECOND)
+    return { page, earned, release }
+  }
+
+  it('is not what a session that ends by itself does', async () => {
+    const page = await open(new Device().signIn(120))
+    await page.gain()
+    await page.wait(2 * SECOND)
+    const earned = page.xp()
+    server.auth = 400
+    await page.wait(3 * MINUTE)
+    expect(page.session()).toBeNull()
+    expect(page.xp()).toBe(earned)
+    expect(page.owner()).toBe('player-1')
+  })
+
+  it('leaves the other devices signed in', async () => {
+    const computer = await open(new Device().signIn())
+    await computer.gain()
+    await computer.wait(2 * SECOND)
+    const earned = computer.xp()
+    await computer.signOut()
+    expect(computer.session()).toBeNull()
+    computer.close()
+
+    // Its key has run out, so the server is asked whether the session goes on.
+    const phone = await open(new Device().signIn(-3600))
+    await phone.wait(2 * SECOND)
+    expect(phone.session()).not.toBeNull()
+    expect(phone.xp()).toBe(earned)
+  })
+
+  it('empties the page without waiting for the answer', async () => {
+    const { page } = await leaveSlowly()
+    expect(page.session()).toBeNull()
+    expect(page.owner()).toBeNull()
+    expect(page.xp()).toBe(0)
+    expect(page.battle.getState().game).toBeNull()
+  })
+
+  it('lets the player back in before the answer, and keeps them in after it', async () => {
+    const { page, earned, release } = await leaveSlowly()
+    await page.signIn()
+    await page.wait(2 * SECOND)
+    release()
+    await page.wait(2 * SECOND)
+    expect(page.session()).not.toBeNull()
+    expect(page.xp()).toBe(earned)
+    expect(server.row?.xp).toBe(earned)
   })
 })
 

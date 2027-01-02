@@ -40,6 +40,7 @@ interface AuthState {
   signUp: (input: { email: string; password: string; username: string }) => Promise<SignUpOutcome>
   signIn: (input: { email: string; password: string }) => Promise<boolean>
   signInWithGoogle: () => Promise<void>
+  /** Leaves this device. The account's other sessions go on. */
   signOut: () => Promise<void>
   /**
    * Emails a recovery link. Resolves true whether or not the address has an
@@ -134,14 +135,29 @@ async function photoFailure(error: unknown): Promise<PhotoFailure> {
   return 'failed'
 }
 
-/** Signs the player out, and hands the page to a guest. */
-async function leave(client: NonNullable<typeof supabase>) {
-  await client.auth.signOut()
+/** True from a player asking to leave until the page has let them go. */
+let isLeaving = false
+
+/** Hands the page to a guest, and counts the departure. */
+function depart() {
+  isLeaving = false
   useAuthStore.setState((state) => ({
     session: null,
     profile: null,
     departures: state.departures + 1,
   }))
+}
+
+/**
+ * Signs the player out of this device; the client's default is all of them.
+ *
+ * The page lets go on the client's event, not on the server's answer: a player
+ * who signs in again in between would be shown out by the answer.
+ */
+async function leave(client: NonNullable<typeof supabase>) {
+  isLeaving = true
+  await client.auth.signOut({ scope: 'local' })
+  if (isLeaving) depart()
 }
 
 /**
@@ -208,6 +224,7 @@ export const useAuthStore = create<AuthState>()((set, get) => ({
       // Every later event is the client's answer. The initial one only repeats
       // what it found in storage, with no session during an outage.
       if (event !== 'INITIAL_SESSION') set({ isUnreachable: false })
+      if (event === 'SIGNED_OUT' && isLeaving) depart()
       // The only signal that this session came from a recovery link rather than
       // an ordinary sign-in.
       if (event === 'PASSWORD_RECOVERY') set({ isRecovering: true })
