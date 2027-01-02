@@ -1,5 +1,6 @@
 import type { Session } from '@supabase/supabase-js'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { PROGRESSION_KEY } from '@/store/useProgressionStore'
 
 /**
  * Progress across outages, devices and tabs, with the real Supabase client and
@@ -7,7 +8,6 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
  * each loss covered here, so a fake client would prove nothing.
  */
 
-const PROGRESSION_KEY = 'chesstrainer.progression'
 const SESSION_KEY = 'sb-project-auth-token'
 
 /** How one half of the server answers: a status, or no answer at all. */
