@@ -1,5 +1,6 @@
 import { useEffect, useRef } from 'react'
 import { useLocation } from 'react-router-dom'
+import { syncFingerprint } from '@/features/progression/sync'
 import { LOCALES } from '@/i18n/locale'
 import { PATHS } from '@/routes'
 import { useAuthStore } from '@/store/useAuthStore'
@@ -37,7 +38,12 @@ function reload() {
   // A session that ended leaves its progress on the page alone, and a load
   // without a session empties the device.
   const userId = useAuthStore.getState().session?.user.id ?? null
-  if (useProgressionStore.getState().ownerId === userId) window.location.reload()
+  const progression = useProgressionStore.getState()
+  if (progression.ownerId !== userId) return
+  // An account's has to be sent first: only this page knows which of its saves
+  // were never answered, and the next one could take them for another device's.
+  if (userId && syncFingerprint(progression) !== progression.syncedFingerprint) return
+  window.location.reload()
 }
 
 /**

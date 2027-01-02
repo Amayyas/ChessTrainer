@@ -2,6 +2,7 @@ import { act, render } from '@testing-library/react'
 import type { Session } from '@supabase/supabase-js'
 import { MemoryRouter, useNavigate, type NavigateFunction } from 'react-router-dom'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { syncFingerprint } from '@/features/progression/sync'
 import { useFreshPage } from '@/hooks/useFreshPage'
 import { PATHS } from '@/routes'
 import { useAuthStore } from '@/store/useAuthStore'
@@ -25,6 +26,12 @@ const open = (path: string) =>
       <Page />
     </MemoryRouter>,
   )
+
+/** The account's row now holds all there is here. */
+const allSent = () => {
+  const store = useProgressionStore.getState()
+  store.markSynced(syncFingerprint(store))
+}
 
 /** Leaves the tab for a while, then comes back to it. */
 async function leaveFor(ms: number) {
@@ -111,10 +118,35 @@ describe('useFreshPage', () => {
     expect(fetched).not.toHaveBeenCalled()
   })
 
+  it('waits for an account’s progress to be sent', async () => {
+    // Only this page knows which saves were never answered. Loaded afresh, it
+    // would take its own for another device's, and lose what came after.
+    useProgressionStore.getState().adoptOwner('player-1')
+    useAuthStore.setState({ session: { user: { id: 'player-1' } } as Session })
+    allSent()
+    useProgressionStore.getState().recordPuzzle({ flawless: false, streak: 1 })
+    open(PATHS.fr.home)
+    await leaveFor(HOUR)
+    expect(fetched).toHaveBeenCalledOnce()
+    expect(reload).not.toHaveBeenCalled()
+
+    allSent()
+    act(() => void navigate(PATHS.fr.dashboard))
+    expect(reload).toHaveBeenCalledOnce()
+  })
+
+  it('does not wait for a guest’s, which has nowhere to go', async () => {
+    useProgressionStore.getState().recordPuzzle({ flawless: false, streak: 1 })
+    open(PATHS.fr.home)
+    await leaveFor(HOUR)
+    expect(reload).toHaveBeenCalledOnce()
+  })
+
   it('never reloads over progress whose session has ended', async () => {
     // The load would find no session and empty the device. Signed in again, the
     // progress is safe, and the next page may be the new one.
     useProgressionStore.getState().adoptOwner('player-1')
+    allSent()
     open(PATHS.fr.home)
     await leaveFor(HOUR)
     act(() => void navigate(PATHS.fr.login))
