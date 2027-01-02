@@ -1,5 +1,37 @@
 # Changelog
 
+## [3.0.2](https://github.com/Amayyas/ChessTrainer/compare/v3.0.1...v3.0.2) (2027-01-02)
+
+
+### Bug Fixes
+
+* **app:** hold the reload while an account's progress is unsent ([790ba10](https://github.com/Amayyas/ChessTrainer/commit/790ba1098491dd7f0179cd5473ddd47497c19e34))
+* **app:** load the new version in a page left open ([fb5ba48](https://github.com/Amayyas/ChessTrainer/commit/fb5ba48dab73d0ae9f0c783dd03faad5d81b04b9))
+* **auth:** reset per-session state when the account changes ([10a68c9](https://github.com/Amayyas/ChessTrainer/commit/10a68c94713a693320dd7549472c106a3d3b2b52))
+* **auth:** reset per-session state when the account changes ([ea381ac](https://github.com/Amayyas/ChessTrainer/commit/ea381ac2ee5e4cbbbeb1c72a654c335a483ac62f))
+* **auth:** say when the session has ended ([652e8a8](https://github.com/Amayyas/ChessTrainer/commit/652e8a899757bbfaf6daec5607a22e5487c17163))
+* **auth:** sign out of this device only ([0579123](https://github.com/Amayyas/ChessTrainer/commit/057912377fc946cbd1caad9932d17ba05c9279d2))
+* **auth:** sign out of this device only ([7c1af0d](https://github.com/Amayyas/ChessTrainer/commit/7c1af0d95914b4466e86e078ae4b1151f0ecde9c))
+* **auth:** treat an unreachable server as an outage, not a sign-out ([2f777f9](https://github.com/Amayyas/ChessTrainer/commit/2f777f90d52a3883909afc90379c91b73e713c8f))
+* **db:** bound the size of account metadata ([c86b98c](https://github.com/Amayyas/ChessTrainer/commit/c86b98c66d703c3b1146b6963849566a95de092e))
+* **db:** bound the size of account metadata ([4fded98](https://github.com/Amayyas/ChessTrainer/commit/4fded98c03adf7780ba809723e7ed11eb6b4afa4))
+* **db:** give accounts without a username a neutral one ([e631e67](https://github.com/Amayyas/ChessTrainer/commit/e631e6724fac2f77b70828e55bc20bcd3fe66a1e))
+* give accounts without a username a neutral one ([9e4a4a2](https://github.com/Amayyas/ChessTrainer/commit/9e4a4a2748e732ec04d9178da32c6c16013d9b80))
+* **profile:** say when a username is a placeholder ([5e8ce1a](https://github.com/Amayyas/ChessTrainer/commit/5e8ce1a2cfcc3faf609d8b9b665b231ea2636d10))
+* **progression:** follow what another tab stores ([9fafd47](https://github.com/Amayyas/ChessTrainer/commit/9fafd4767d4657e0f00a8a0025466b07aab02654))
+* **progression:** keep playing when the storage is blocked, full or unreadable ([b7104df](https://github.com/Amayyas/ChessTrainer/commit/b7104dfbfc146c4b3a68d4b7a9e10aaa13942bc8))
+* **progression:** let a mistake learnt on another device stay learnt ([f660e1a](https://github.com/Amayyas/ChessTrainer/commit/f660e1a954ac53b778a578204c072b639e3a9ed1))
+* **progression:** read the account's row again before writing over it ([2a0d2d2](https://github.com/Amayyas/ChessTrainer/commit/2a0d2d2aaed3c090d655af11dd90d9f04f4874ab))
+* **progression:** read the row before the gain that follows a refused save ([498ad08](https://github.com/Amayyas/ChessTrainer/commit/498ad08c18d4a4015b7a498ac3499d3148af7b4a))
+* **progression:** recognise this browser's own saves in every order ([cb3826a](https://github.com/Amayyas/ChessTrainer/commit/cb3826a0287bf7a97cc24ed96adce45ac1b34774))
+* **progression:** stop losing progress between devices, tabs and outages ([5f51933](https://github.com/Amayyas/ChessTrainer/commit/5f51933dc7adf05acb1cad4d3a62a32f79cea5ca))
+* **progression:** wait out an outage instead of giving up on it ([34b3bcd](https://github.com/Amayyas/ChessTrainer/commit/34b3bcdb549dc91a05b698fd309272587f899b41))
+
+
+### Refactoring
+
+* **auth:** leave the same way from every sign-out ([851275f](https://github.com/Amayyas/ChessTrainer/commit/851275f9bdc5a6501814014c2b54c9f0156604ea))
+
 ## [3.0.1](https://github.com/Amayyas/ChessTrainer/compare/v3.0.0...v3.0.1) (2027-01-01)
 
 
