@@ -23,6 +23,11 @@ export function normalizeUsername(raw: string): string {
   return raw.normalize('NFC').trim()
 }
 
+/** Whether this is the name handle_new_user() gives an account that sent none. */
+export function isPlaceholderUsername({ id, username }: { id: string; username: string }): boolean {
+  return username === `joueur${id.slice(0, 6)}`
+}
+
 /** Why a name cannot be used. */
 export type UsernameProblem = 'tooShort' | 'tooLong' | 'format' | 'taken'
 

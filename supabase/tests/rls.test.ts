@@ -1,7 +1,11 @@
 import { randomUUID } from 'node:crypto'
 import { Client } from 'pg'
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it } from 'vitest'
-import { USERNAME_ACCENTED_LETTERS, USERNAME_MAX_LENGTH } from '../../src/lib/username'
+import {
+  isPlaceholderUsername,
+  USERNAME_ACCENTED_LETTERS,
+  USERNAME_MAX_LENGTH,
+} from '../../src/lib/username'
 import { ENGINE_LEVELS } from '@/engine/levels'
 import { SCOREBOARD_SIZE } from '@/features/hunt/scoring'
 import { HISTORY_LIMIT, MAX_LEVEL_LENGTH } from '@/features/progression/accuracyHistory'
@@ -102,12 +106,11 @@ beforeEach(async () => {
   await db.query('delete from auth.users')
   // Inserting a user is what a sign-up does, and the trigger on this table
   // creates the profile from it — so the tests never insert a profile by hand.
-  await db.query('insert into auth.users (id, email) values ($1, $2), ($3, $4)', [
-    alice,
-    'alice@example.test',
-    bob,
-    'bob@example.test',
-  ])
+  await db.query(
+    `insert into auth.users (id, email, raw_user_meta_data)
+     values ($1, $2, '{"username":"alice"}'), ($3, $4, '{"username":"bob"}')`,
+    [alice, 'alice@example.test', bob, 'bob@example.test'],
+  )
 })
 
 afterEach(async () => {
@@ -295,6 +298,28 @@ describe('the name a player may take', () => {
     ])
     const { rows } = await db.query('select username from profiles where id = $1', [zoe])
     expect(rows[0].username).toBe('Zoé')
+  })
+
+  it.each([
+    [
+      'Google sends none',
+      { name: 'Ana Lopez', full_name: 'Ana Lopez', email: 'ana.lopez@example.test' },
+    ],
+    ['nothing is sent at all', {}],
+  ])('gives a neutral name when %s', async (_, metadata) => {
+    const id = randomUUID()
+    await db.query('insert into auth.users (id, email, raw_user_meta_data) values ($1, $2, $3)', [
+      id,
+      'ana.lopez@example.test',
+      metadata,
+    ])
+    const [profile] = await asAnon<{ id: string; username: string }>(
+      'select id, username from profiles where id = $1',
+      [id],
+    )
+    expect(profile.username).toBe(`joueur${id.slice(0, 6)}`)
+    // The profile page recognises this name to suggest choosing another.
+    expect(isPlaceholderUsername(profile)).toBe(true)
   })
 })
 
@@ -922,7 +947,7 @@ describe('the size of the account metadata', () => {
     await addMetadata(half)
     await addMetadata({ second: 'x'.repeat(LIMIT / 2) })
     await addMetadata({ third: 'x'.repeat(LIMIT) })
-    expect(await stored()).toEqual(half)
+    expect(await stored()).toEqual({ username: 'alice', ...half })
   })
 
   it('lets a Google sign-in through on an account near the limit', async () => {
