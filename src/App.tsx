@@ -6,6 +6,7 @@ import RouteFallback from '@/components/Layout/RouteFallback'
 import RequireAuth from '@/features/auth/RequireAuth'
 import HomeRoute from '@/features/home/HomeRoute'
 import { useProgressionSync } from '@/features/progression/useProgressionSync'
+import { useFreshPage } from '@/hooks/useFreshPage'
 import LocaleProvider from '@/i18n/LocaleProvider'
 import { LOCALES } from '@/i18n/locale'
 import { PATHS, localeOf, type RouteKey } from '@/routes'
@@ -74,6 +75,9 @@ export default function App() {
 
   // Mirrors the progression to Supabase for a signed-in account (deliverable 5).
   useProgressionSync()
+
+  // Brings a page left open for long onto the version in production.
+  useFreshPage()
 
   // Prints the page in the edition the player chose, or the system's.
   useEdition()
